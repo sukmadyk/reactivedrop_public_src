@@ -16,8 +16,9 @@ param(
 	[string]$Configuration = 'Release',
 	# Build without RD_SPLITSCREEN_ENABLED.
 	[switch]$FlagOff,
-	# Skip whole program optimization. Links much faster; do not use for performance measurements.
-	[switch]$Fast,
+	# Use whole program optimization, as release builds do. Links slowly, and needs the same compiler version that
+	# built the static libraries in the repository (vpx_mt.lib).
+	[switch]$WholeProgram,
 	# Compiler processes per project.
 	[int]$Jobs = [Math]::Max( 1, [int]( [Environment]::ProcessorCount * 5 / 12 ) )
 )
@@ -34,7 +35,7 @@ $msbuild = & $vswhere -latest -prerelease -version '[18.0,' -requires Microsoft.
 if ( !$msbuild ) { throw 'MSBuild from Visual Studio 2026 was not found.' }
 
 $variant = if ( $FlagOff ) { 'nosplit' } else { 'split' }
-if ( $Fast ) { $variant += '_fast' }
+if ( $WholeProgram ) { $variant += '_wpo' }
 $intDir = "${Configuration}_swarm\$variant\"
 
 # The source needs a newer steam_api.dll than some released versions of the game have.
@@ -57,7 +58,7 @@ $old_CL_ = $env:_CL_
 try
 {
 	$env:CL = "$defines $oldCL".Trim()
-	if ( $Fast ) { $env:_CL_ = "$old_CL_ /GL-" }
+	if ( !$WholeProgram ) { $env:_CL_ = "$old_CL_ /GL-" }
 
 	foreach ( $p in $projects )
 	{
