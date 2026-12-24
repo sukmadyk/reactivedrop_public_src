@@ -37,6 +37,16 @@ $variant = if ( $FlagOff ) { 'nosplit' } else { 'split' }
 if ( $Fast ) { $variant += '_fast' }
 $intDir = "${Configuration}_swarm\$variant\"
 
+# The source needs a newer steam_api.dll than some released versions of the game have.
+$defines = @()
+if ( !$FlagOff ) { $defines += '/DRD_SPLITSCREEN_ENABLED' }
+$steamApi = [Text.Encoding]::ASCII.GetString( [IO.File]::ReadAllBytes( "$GameDir\bin\steam_api.dll" ) )
+if ( !$steamApi.Contains( 'SteamInternal_GameServer_Init_V2' ) )
+{
+	$defines += '/DRD_OLD_STEAMAPI'
+	Write-Output 'The game has an older steam_api.dll: building with RD_OLD_STEAMAPI.'
+}
+
 $projects = @(
 	@{ Name = 'client'; Path = "$repo\src\game\client\swarm_sdk_client.vcxproj" }
 	@{ Name = 'server'; Path = "$repo\src\game\server\swarm_sdk_server.vcxproj" }
@@ -46,7 +56,7 @@ $oldCL = $env:CL
 $old_CL_ = $env:_CL_
 try
 {
-	$env:CL = if ( $FlagOff ) { $oldCL } else { "/DRD_SPLITSCREEN_ENABLED $oldCL" }
+	$env:CL = "$defines $oldCL".Trim()
 	if ( $Fast ) { $env:_CL_ = "$old_CL_ /GL-" }
 
 	foreach ( $p in $projects )
