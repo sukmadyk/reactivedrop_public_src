@@ -44,12 +44,13 @@ void CASWInput::ResetMouse( void )
 {
 	int x, y;
 	HACK_GETLOCALPLAYER_GUARD( "Mouse behavior is tied to a specific player's status - splitscreen player would depend on which player (if any) is using mouse control" );
+	ASWPerUserInput_t &user = GetASWPerUser();
 	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
 	if ( MarineControllingTurret() || ( pPlayer && pPlayer->GetASWControls() != ASWC_TOPDOWN && IsGameplayCrosshair() ) )
 	{
 		GetWindowCenter( x, y );
-		m_flJoypadStartMouseX = x;
-		m_flJoypadStartMouseY = y;
+		user.m_flJoypadStartMouseX = x;
+		user.m_flJoypadStartMouseY = y;
 		SetMousePos( x, y );
 	}
 	else
@@ -194,15 +195,19 @@ void CASWInput::GetFullscreenMousePos( int *mx, int *my, int *unclampedx /*=NULL
 
 void CASWInput::SetFullscreenMousePos( int mx, int my )
 {
-	m_flJoypadStartMouseX = mx;
-	m_flJoypadStartMouseY = my;
+	ASWPerUserInput_t &user = GetASWPerUser();
+
+	user.m_flJoypadStartMouseX = mx;
+	user.m_flJoypadStartMouseY = my;
 	CInput::SetFullscreenMousePos( mx, my );
 }
 
 void CASWInput::SetMouseOverEntity( C_BaseEntity* pEnt )
 {	
+	ASWPerUserInput_t &user = GetASWPerUser();
+
 	// highlight the next entity
-	m_hMouseOverEntity = pEnt;
+	user.m_hMouseOverEntity = pEnt;
 
 	//m_MouseOverGlowObject.SetEntity( pEnt );
 
@@ -249,11 +254,13 @@ void CASWInput::SetMouseOverEntity( C_BaseEntity* pEnt )
 
 void CASWInput::SetHighlightEntity( C_BaseEntity* pEnt, bool bGlow )
 {	
+	ASWPerUserInput_t &user = GetASWPerUser();
+
 	// if we're currently highlighting something, stop
 	/*
-	if ( m_hHighlightEntity.Get() )
+	if ( user.m_hHighlightEntity.Get() )
 	{
-		C_BaseAnimating *pAnimating = m_hHighlightEntity.Get()->GetBaseAnimating();
+		C_BaseAnimating *pAnimating = user.m_hHighlightEntity.Get()->GetBaseAnimating();
 		if (pAnimating)
 		{
 			// ASWTODO - put this back in when we have a material proxy that supports lighting a specific marine
@@ -262,27 +269,29 @@ void CASWInput::SetHighlightEntity( C_BaseEntity* pEnt, bool bGlow )
 	}
 	*/
 	// highlight the next entity
-	m_hHighlightEntity = pEnt;
-	m_HighLightGlowObject.SetEntity( pEnt );
+	user.m_hHighlightEntity = pEnt;
+	user.m_HighLightGlowObject.SetEntity( pEnt );
 
-	if ( m_hHighlightEntity.Get() )
+	if ( user.m_hHighlightEntity.Get() )
 	{
 		if ( bGlow )
 		{
-			m_HighLightGlowObject.SetColor( glow_outline_color_active.GetColorAsVector() );
-			m_HighLightGlowObject.SetAlpha( 0.7f );
+			user.m_HighLightGlowObject.SetColor( glow_outline_color_active.GetColorAsVector() );
+			user.m_HighLightGlowObject.SetAlpha( 0.7f );
 		}
 		else
 		{
-			m_HighLightGlowObject.SetColor( glow_outline_color_inactive.GetColorAsVector() );
-			m_HighLightGlowObject.SetAlpha( 0.5f );
+			user.m_HighLightGlowObject.SetColor( glow_outline_color_inactive.GetColorAsVector() );
+			user.m_HighLightGlowObject.SetAlpha( 0.5f );
 		}
 	}
 }
 
 C_BaseEntity* CASWInput::GetHighlightEntity() const
 {
-	return m_hHighlightEntity.Get();
+	ASWPerUserInput_t &user = GetASWPerUser();
+
+	return user.m_hHighlightEntity.Get();
 }
 
 void CASWInput::UpdateHighlightEntity()
@@ -311,11 +320,13 @@ void CASWInput::UpdateHighlightEntity()
 
 void CASWInput::SetUseGlowEntity( C_BaseEntity *pEnt )
 {
+	ASWPerUserInput_t &user = GetASWPerUser();
+
 	// if we're currently highlighting something, stop
 	/*
-	if ( m_hUseGlowEntity.Get() )
+	if ( user.m_hUseGlowEntity.Get() )
 	{
-		C_BaseAnimating *pAnimating = m_hUseGlowEntity.Get()->GetBaseAnimating();
+		C_BaseAnimating *pAnimating = user.m_hUseGlowEntity.Get()->GetBaseAnimating();
 		if ( pAnimating )
 		{
 			// ASWTODO - put this back in when we have a material proxy that supports lighting a specific marine
@@ -324,9 +335,9 @@ void CASWInput::SetUseGlowEntity( C_BaseEntity *pEnt )
 	}
 	*/
 	// highlight the next entity
-	m_hUseGlowEntity = pEnt;
+	user.m_hUseGlowEntity = pEnt;
 	bool bIsAllowed = true;
-	if ( m_hUseGlowEntity.Get() )
+	if ( user.m_hUseGlowEntity.Get() )
 	{
 		C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
 		if ( !pPlayer )
@@ -353,11 +364,11 @@ void CASWInput::SetUseGlowEntity( C_BaseEntity *pEnt )
 		ASWUseAction action;
 		if ( IASW_Client_Usable_Entity *pUsable = dynamic_cast< IASW_Client_Usable_Entity * >( pEnt ) )
 			pUsable->GetUseAction( action, pNPC );
-		m_UseGlowObject.SetColor( action.vecUseHighlightColor );
+		user.m_UseGlowObject.SetColor( action.vecUseHighlightColor );
 	}
 
 	if ( bIsAllowed )
-		m_UseGlowObject.SetEntity( pEnt );
+		user.m_UseGlowObject.SetEntity( pEnt );
 	else
-		m_UseGlowObject.SetEntity( NULL );
+		user.m_UseGlowObject.SetEntity( NULL );
 }

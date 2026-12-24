@@ -494,4 +494,90 @@ static bool VerifyGuestData( CFmtStr &strReason )
 }
 RD_SPLITSCREEN_CHECK( guestdata, ASW_GS_BRIEFING, NULL, 0.5f, &VerifyGuestData );
 
+#ifdef CLIENT_DLL
+//-----------------------------------------------------------------------------
+// aim: every player aims in a different direction at the same time
+//-----------------------------------------------------------------------------
+static void SetupAim()
+{
+	RD_SplitScreenTest_SetFakeAxes( 0, 0, 0, 0, 1 );
+	RD_SplitScreenTest_SetFakeAxes( 1, 0, 0, 1, 0 );
+	RD_SplitScreenTest_SetFakeAxes( 2, 0, 0, 0, -1 );
+	RD_SplitScreenTest_SetFakeAxes( 3, 0, 0, -1, 0 );
+}
+
+static bool VerifyAim( CFmtStr &strReason )
+{
+	const float flOffset[4] = { 0.0f, -90.0f, 180.0f, 90.0f };
+	float flYaw[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+	bool bPass = true;
+	for ( int n = 0; n < 4; n++ )
+	{
+		C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( n );
+		C_ASW_Inhabitable_NPC *pNPC = pPlayer ? pPlayer->GetNPC() : NULL;
+		if ( !pNPC )
+		{
+			strReason.sprintf( "player %d has no marine", n + 1 );
+			return false;
+		}
+		flYaw[n] = pNPC->EyeAngles().y;
+		bPass &= fabsf( AngleDiff( flYaw[n], flYaw[0] + flOffset[n] ) ) <= 10.0f;
+	}
+
+	strReason.sprintf( "yaw %.1f %.1f %.1f %.1f, expected +0 -90 +180 +90 from the first", flYaw[0], flYaw[1], flYaw[2], flYaw[3] );
+	for ( int n = 0; n < 4; n++ )
+	{
+		const ASWPerUserInput_t &user = ASWInput()->GetASWPerUser( n );
+		C_ASW_Inhabitable_NPC *pNPC = C_ASW_Player::GetLocalASWPlayer( n )->GetNPC();
+		strReason.AppendFormat( "; player %d: controller=%d stick=%.1f,%.1f wanted=%.1f buttons=%x speed=%.0f", n + 1, user.m_bControllerModeMouse ? 1 : 0, user.m_fJoypadYaw, user.m_fJoypadPitch,
+			user.m_fJoypadFacingYaw, C_ASW_Player::GetLocalASWPlayer( n )->m_nButtons, pNPC->GetAbsVelocity().Length() );
+	}
+	return bPass;
+}
+RD_SPLITSCREEN_CHECK( aim, ASW_GS_INGAME, &SetupAim, 2.0f, &VerifyAim );
+
+//-----------------------------------------------------------------------------
+// mouse: the first player aims to the right with the mouse
+//-----------------------------------------------------------------------------
+static int s_nMouseX, s_nMouseY;
+
+static void SetupMouse()
+{
+	int x, y, w, h;
+	VGui_GetHudBounds( 0, x, y, w, h );
+	s_nMouseX = x + w / 2 + h / 4;
+	s_nMouseY = y + h / 2;
+
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+	ASWInput()->SetControllerModeMouse( false );
+	ASWInput()->SetFullscreenMousePos( s_nMouseX, s_nMouseY );
+}
+
+static bool VerifyMouse( CFmtStr &strReason )
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+	int x, y;
+	ASWInput()->GetFullscreenMousePos( &x, &y );
+	if ( !engine->IsActiveApp() || abs( x - s_nMouseX ) > 2 || abs( y - s_nMouseY ) > 2 )
+	{
+		strReason.sprintf( "the game window lost focus or something moved the mouse (active=%d, mouse at %d,%d, expected %d,%d), run the check again", engine->IsActiveApp() ? 1 : 0, x, y, s_nMouseX, s_nMouseY );
+		return false;
+	}
+
+	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( 0 );
+	C_ASW_Inhabitable_NPC *pNPC = pPlayer ? pPlayer->GetNPC() : NULL;
+	if ( !pNPC )
+	{
+		strReason.sprintf( "no marine" );
+		return false;
+	}
+
+	float flYaw = pNPC->EyeAngles().y;
+	float flExpected = ASWInput()->ASW_GetCameraYaw() - 90.0f;
+	strReason.sprintf( "yaw %.1f, expected %.1f", flYaw, AngleNormalize( flExpected ) );
+	return fabsf( AngleDiff( flYaw, flExpected ) ) <= 10.0f;
+}
+RD_SPLITSCREEN_CHECK( mouse, ASW_GS_INGAME, &SetupMouse, 1.5f, &VerifyMouse );
+#endif
+
 #endif // RD_SPLITSCREEN_ENABLED

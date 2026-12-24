@@ -18,11 +18,14 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# Name, number of local players, map, how the game is started, result expected with -Check all
+# Name, number of local players, map, how the game is started. ShouldFail: result expected with -Check all.
+# Focus: the game ignores the mouse unless its window is active, so don't use the computer during these checks.
 $Checks = @(
 	@{ Name = 'selftest_pass'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'selftest_fail'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map'; ShouldFail = $true }
 	@{ Name = 'guestdata'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'mouse'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map'; Focus = $true }
+	@{ Name = 'aim'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 )
 
 if ( !$GameDir ) { $GameDir = [Environment]::GetEnvironmentVariable( 'RD_SPLIT_TEST_DIR', 'User' ) }
@@ -46,7 +49,7 @@ function Read-Log
 }
 
 $exitCode = 0
-foreach ( $group in $selected | Group-Object { "$( $_.Start ) $( $_.Map ) $( $_.Players )" } )
+foreach ( $group in $selected | Group-Object { "$( $_.Start ) $( $_.Map ) $( $_.Players ) $( $_.Focus )" } )
 {
 	$first = $group.Group[0]
 	$names = @( $group.Group | ForEach-Object { $_.Name } )
@@ -60,9 +63,11 @@ foreach ( $group in $selected | Group-Object { "$( $_.Start ) $( $_.Map ) $( $_.
 	$process = Start-Process "$GameDir\reactivedrop.exe" -WorkingDirectory $GameDir -ArgumentList $gameArgs -PassThru
 	$watch = [Diagnostics.Stopwatch]::StartNew()
 	$done = $false
+	$shell = New-Object -ComObject WScript.Shell
 	while ( !$done -and !$process.HasExited -and $watch.Elapsed.TotalSeconds -lt $TimeoutSeconds )
 	{
 		Start-Sleep -Milliseconds 500
+		if ( $first.Focus ) { $null = $shell.AppActivate( $process.Id ) }
 		$done = @( Read-Log ) -contains '[SS-DONE]'
 	}
 	# The game quits on its own after the last check.

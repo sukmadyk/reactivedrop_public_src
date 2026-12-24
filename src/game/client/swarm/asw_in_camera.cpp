@@ -80,6 +80,8 @@ extern ConVar joy_pan_camera;
 //-----------------------------------------------------------------------------
 float CASWInput::ASW_GetCameraPitch( const float *pfDeathCamInterp /*= NULL*/ )
 {
+	ASWPerUserInput_t &user = GetASWPerUser();
+
 	// Get the given pitch.
 	float flPitch = asw_cam_marine_pitch.GetFloat();
 
@@ -120,13 +122,13 @@ float CASWInput::ASW_GetCameraPitch( const float *pfDeathCamInterp /*= NULL*/ )
 		}
 	}
 
-	if ( m_fCurrentCameraPitch != flPitch )
+	if ( user.m_fCurrentCameraPitch != flPitch )
 	{
 		float flDelta = MIN( 0.2f, gpGlobals->frametime );
-		m_fCurrentCameraPitch = ASW_ClampYaw( asw_cam_marine_pitch_rate.GetFloat(), m_fCurrentCameraPitch, flPitch, flDelta );
+		user.m_fCurrentCameraPitch = ASW_ClampYaw( asw_cam_marine_pitch_rate.GetFloat(), user.m_fCurrentCameraPitch, flPitch, flDelta );
 	}
 
-	return m_fCurrentCameraPitch;
+	return user.m_fCurrentCameraPitch;
 }
 
 //-----------------------------------------------------------------------------
@@ -134,6 +136,8 @@ float CASWInput::ASW_GetCameraPitch( const float *pfDeathCamInterp /*= NULL*/ )
 //-----------------------------------------------------------------------------
 float CASWInput::ASW_GetCameraYaw( const float *pfDeathCamInterp /*= NULL*/ )
 {
+	ASWPerUserInput_t &user = GetASWPerUser();
+
 	float fDeathCamInterp;
 	if ( pfDeathCamInterp )
 	{
@@ -179,21 +183,21 @@ float CASWInput::ASW_GetCameraYaw( const float *pfDeathCamInterp /*= NULL*/ )
 		rd_cam_marine_yaw_desired.SetValue( pPlayer->m_flMovementAxisYaw );
 		g_bSendDesiredYaw = true;
 
-		if ( !m_fCamYawRotStartTime )
-			m_fCamYawRotStartTime = gpGlobals->realtime;
+		if ( !user.m_fCamYawRotStartTime )
+			user.m_fCamYawRotStartTime = gpGlobals->realtime;
 
-		float fCamYawRotEndTime = m_fCamYawRotStartTime + rd_cam_marine_yaw_rate.GetFloat();
+		float fCamYawRotEndTime = user.m_fCamYawRotStartTime + rd_cam_marine_yaw_rate.GetFloat();
 
 		if ( gpGlobals->realtime >= fCamYawRotEndTime )
 		{
 			// finish rotation
 			asw_cam_marine_yaw.SetValue( pPlayer->m_flMovementAxisYaw );
-			m_fCamYawRotStartTime = 0.0f;
+			user.m_fCamYawRotStartTime = 0.0f;
 		}
 		else
 		{
 			// a value from 0 to 1
-			float fRotProgress = ( gpGlobals->realtime - m_fCamYawRotStartTime ) / ( fCamYawRotEndTime - m_fCamYawRotStartTime );
+			float fRotProgress = ( gpGlobals->realtime - user.m_fCamYawRotStartTime ) / ( fCamYawRotEndTime - user.m_fCamYawRotStartTime );
 			float fTotalDegreesToChange = 0.0f;
 
 			// handle special situations for 0 and 360 angles
@@ -225,6 +229,8 @@ extern ConVar fov_desired;
 //-----------------------------------------------------------------------------
 float CASWInput::ASW_GetCameraDist( const float *pfDeathCamInterp /*= NULL*/ )
 {
+	ASWPerUserInput_t &user = GetASWPerUser();
+
 #ifdef VARIABLE_CAMERA
 	// Are we using a valid FOV, if not use the default distance.
 	float flFOV = fov_desired.GetFloat();
@@ -252,35 +258,35 @@ float CASWInput::ASW_GetCameraDist( const float *pfDeathCamInterp /*= NULL*/ )
 		flDesiredDist = s_flCameraHeights55[pRoom->GetTileType()];
 	}
 
-	float flCameraDelta = fabs( m_flCurrentCameraDist - flDesiredDist );
+	float flCameraDelta = fabs( user.m_flCurrentCameraDist - flDesiredDist );
 	// Check against a tolerance so we don't oscillate forever.
 	if ( flCameraDelta > 0.2f )
 	{
 		// Get frametime = delta time
 		float flFrameTime = gpGlobals->frametime;
 
-		float flAccel = fabs( flDesiredDist - m_flCurrentCameraDist ) * asw_cam_marine_spring_const.GetFloat();
-		float flZDampening = asw_cam_marine_spring_dampening.GetFloat() * m_vecCameraVelocity.z;
+		float flAccel = fabs( flDesiredDist - user.m_flCurrentCameraDist ) * asw_cam_marine_spring_const.GetFloat();
+		float flZDampening = asw_cam_marine_spring_dampening.GetFloat() * user.m_vecCameraVelocity.z;
 		flAccel -= flZDampening;
 		float flZVelocity = flAccel * flFrameTime;
-		m_vecCameraVelocity.z += flZVelocity;
-		m_vecCameraVelocity.z = clamp( m_vecCameraVelocity.z, 0.1f, asw_cam_marine_spring_vel_max.GetFloat() );
-		if ( m_flCurrentCameraDist < flDesiredDist )
+		user.m_vecCameraVelocity.z += flZVelocity;
+		user.m_vecCameraVelocity.z = clamp( user.m_vecCameraVelocity.z, 0.1f, asw_cam_marine_spring_vel_max.GetFloat() );
+		if ( user.m_flCurrentCameraDist < flDesiredDist )
 		{
-			m_flCurrentCameraDist += m_vecCameraVelocity.z * flFrameTime;
+			user.m_flCurrentCameraDist += user.m_vecCameraVelocity.z * flFrameTime;
 		}
 		else
 		{
-			m_flCurrentCameraDist -= m_vecCameraVelocity.z * flFrameTime;
+			user.m_flCurrentCameraDist -= user.m_vecCameraVelocity.z * flFrameTime;
 		}
 	}
 	else
 	{
-		m_vecCameraVelocity.z = 0.0f;
-		m_flCurrentCameraDist = flDesiredDist;
+		user.m_vecCameraVelocity.z = 0.0f;
+		user.m_flCurrentCameraDist = flDesiredDist;
 	}
 
-	return m_flCurrentCameraDist;
+	return user.m_flCurrentCameraDist;
 #else
 	float fDeathCamInterp;
 	if ( pfDeathCamInterp )
@@ -420,6 +426,8 @@ extern int g_asw_iTabbedGridDetailsOpen;
 //-----------------------------------------------------------------------------
 void CASWInput::CalculateCameraShift( C_ASW_Player *pPlayer, float flDeltaX, float flDeltaY, float &flShiftX, float &flShiftY )
 {
+	ASWPerUserInput_t &user = GetASWPerUser();
+
 	// Init.
 	flShiftX = 0.0f;
 	flShiftY = 0.0f;
@@ -431,23 +439,23 @@ void CASWInput::CalculateCameraShift( C_ASW_Player *pPlayer, float flDeltaX, flo
 	if ( pMarine && pMarine->IsInVehicle() && !asw_vehicle_cam_shift_enable.GetBool() )
 		return;
 
-	if ( m_bCameraFixed || Holdout_Resupply_Frame::HasResupplyFrameOpen() || g_asw_iPlayerListOpen > 0 || g_asw_iTabbedGridDetailsOpen > 0 || ( pPlayer && pPlayer->GetSpectatingNPC() && !pPlayer->GetSpectatingNPC()->IsInhabited() ) )
+	if ( user.m_bCameraFixed || Holdout_Resupply_Frame::HasResupplyFrameOpen() || g_asw_iPlayerListOpen > 0 || g_asw_iTabbedGridDetailsOpen > 0 || ( pPlayer && pPlayer->GetSpectatingNPC() && !pPlayer->GetSpectatingNPC()->IsInhabited() ) )
 	{
-		m_fShiftFraction = Approach( 0.0f, m_fShiftFraction, gpGlobals->frametime );
+		user.m_fShiftFraction = Approach( 0.0f, user.m_fShiftFraction, gpGlobals->frametime );
 	}
 	else
 	{
-		m_fShiftFraction = Approach( 1.0f, m_fShiftFraction, gpGlobals->frametime );
+		user.m_fShiftFraction = Approach( 1.0f, user.m_fShiftFraction, gpGlobals->frametime );
 	}
 
 	if ( ASWGameRules() )
 	{
-		m_fShiftFraction = m_fShiftFraction * ( 1.0f - ASWGameRules()->GetMarineDeathCamInterp() );
+		user.m_fShiftFraction = user.m_fShiftFraction * ( 1.0f - ASWGameRules()->GetMarineDeathCamInterp() );
 	}
 
-	flShiftX = flDeltaX * asw_cam_marine_shift_maxx.GetFloat() * m_fShiftFraction;
+	flShiftX = flDeltaX * asw_cam_marine_shift_maxx.GetFloat() * user.m_fShiftFraction;
 	float camshifty = ( flDeltaY < 0 ) ? asw_cam_marine_shift_maxy.GetFloat() : asw_cam_marine_shift_maxy_south.GetFloat();
-	flShiftY = flDeltaY * camshifty * m_fShiftFraction;
+	flShiftY = flDeltaY * camshifty * user.m_fShiftFraction;
 }
 
 //-----------------------------------------------------------------------------
@@ -592,13 +600,14 @@ void CASWInput::Init_Camera( void )
 	{
 		m_PerUser[i].m_fCameraInThirdPerson = true;
 		m_PerUser[i].m_CameraIsOrthographic = false;
-		// TODO: make this part of the per user data
-		m_fCurrentCameraPitch = 0.0f;
-		m_flCurrentCameraDist = asw_cam_marine_dist.GetFloat();
-		m_vecCameraVelocity.Init();
 
-		m_fShiftFraction = 1.0f;
-		m_bCameraFixed = false;
+		ASWPerUserInput_t &user = GetASWPerUser( i );
+		user.m_fCurrentCameraPitch = 0.0f;
+		user.m_flCurrentCameraDist = asw_cam_marine_dist.GetFloat();
+		user.m_vecCameraVelocity.Init();
+
+		user.m_fShiftFraction = 1.0f;
+		user.m_bCameraFixed = false;
 	}
 }
 
