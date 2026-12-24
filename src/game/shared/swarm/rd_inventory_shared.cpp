@@ -835,17 +835,17 @@ public:
 	{
 		if ( CASW_Weapon *pASWWeapon = dynamic_cast< CASW_Weapon * >( pWeapon ) )
 		{
-			s_RD_Inventory_Manager.IncrementStrangePropertyOnWeaponAndGlobals( pNPC, pASWWeapon, iAccessoryID, iAmount, iPropertyIndex, bRelative );
+			IncrementStrangePropertyOnWeaponAndGlobals( pNPC, pASWWeapon, iAccessoryID, iAmount, iPropertyIndex, bRelative );
 		}
 		else if ( CASW_Sentry_Base *pSentry = dynamic_cast< CASW_Sentry_Base * >( pWeapon ) )
 		{
-			s_RD_Inventory_Manager.IncrementStrangePropertyOnWeaponAndGlobals( pNPC, pSentry, iAccessoryID, iAmount, iPropertyIndex, bRelative );
+			IncrementStrangePropertyOnWeaponAndGlobals( pNPC, pSentry, iAccessoryID, iAmount, iPropertyIndex, bRelative );
 		}
 		else if ( CASW_Sentry_Top *pTop = dynamic_cast< CASW_Sentry_Top * >( pWeapon ) )
 		{
 			if ( CASW_Sentry_Base *pBase = pTop->GetSentryBase() )
 			{
-				s_RD_Inventory_Manager.IncrementStrangePropertyOnWeaponAndGlobals( pNPC, pBase, iAccessoryID, iAmount, iPropertyIndex, bRelative );
+				IncrementStrangePropertyOnWeaponAndGlobals( pNPC, pBase, iAccessoryID, iAmount, iPropertyIndex, bRelative );
 			}
 		}
 		else if ( IRD_Has_Projectile_Data *pProjectile = dynamic_cast< IRD_Has_Projectile_Data * >( pWeapon ) )
@@ -853,13 +853,13 @@ public:
 			CRD_ProjectileData *pData = const_cast< CRD_ProjectileData * >( pProjectile->GetProjectileData() );
 			if ( pData->m_bFiredByOwner )
 			{
-				s_RD_Inventory_Manager.IncrementStrangePropertyOnWeaponAndGlobals( pNPC, pData, iAccessoryID, iAmount, iPropertyIndex, bRelative );
+				IncrementStrangePropertyOnWeaponAndGlobals( pNPC, pData, iAccessoryID, iAmount, iPropertyIndex, bRelative );
 			}
 		}
 		else if ( pWeapon && pWeapon->IsInhabitableNPC() && pNPC == pWeapon )
 		{
 			// unarmed melee
-			s_RD_Inventory_Manager.IncrementStrangePropertyOnWeaponAndGlobals< CASW_Weapon >( pNPC, NULL, iAccessoryID, iAmount, iPropertyIndex, bRelative );
+			IncrementStrangePropertyOnWeaponAndGlobals< CASW_Weapon >( pNPC, NULL, iAccessoryID, iAmount, iPropertyIndex, bRelative );
 		}
 #ifdef DBGFLAG_ASSERT
 		else if ( pWeapon )
@@ -1222,7 +1222,7 @@ public:
 				CBaseEntity *pWeapon = Ent( event->GetInt( "weapon" ) );
 				if ( pTarget && pAttacker && pAttacker->IsInhabitableNPC() && pWeapon )
 				{
-					s_RD_Inventory_Manager.IncrementStrangePropertiesForWeapon( assert_cast< CASW_Inhabitable_NPC * >( pAttacker ), pWeapon, 5005, 1 ); // Enemies Frozen
+					IncrementStrangePropertiesForWeapon( assert_cast< CASW_Inhabitable_NPC * >( pAttacker ), pWeapon, 5005, 1 ); // Enemies Frozen
 				}
 				return;
 			}
@@ -1235,11 +1235,11 @@ public:
 
 				if ( !pWeapon && pTarget && pTarget->IsElectrifiedArmorActive() )
 				{
-					s_RD_Inventory_Manager.IncrementStrangePropertyOnWeaponAndGlobals( pTarget, &pTarget->m_ElectrifiedArmorProjectileData, 5008, 1, 0, true, false, true ); // Infestations Cured
+					IncrementStrangePropertyOnWeaponAndGlobals( pTarget, &pTarget->m_ElectrifiedArmorProjectileData, 5008, 1, 0, true, false, true ); // Infestations Cured
 				}
 				else if ( pTarget && pHealer && pWeapon )
 				{
-					s_RD_Inventory_Manager.IncrementStrangePropertiesForWeapon( pHealer, pWeapon, 5008, 1 ); // Infestations Cured
+					IncrementStrangePropertiesForWeapon( pHealer, pWeapon, 5008, 1 ); // Infestations Cured
 				}
 
 				return;
@@ -1253,7 +1253,7 @@ public:
 
 				if ( pTarget && pHealer && pWeapon )
 				{
-					s_RD_Inventory_Manager.IncrementStrangePropertiesForWeapon( pHealer, pWeapon, 5006, 1 ); // Allies Extinguished
+					IncrementStrangePropertiesForWeapon( pHealer, pWeapon, 5006, 1 ); // Allies Extinguished
 				}
 
 				return;
@@ -1268,7 +1268,7 @@ public:
 
 				if ( pTarget && pHealer && pWeapon && iAmount > 0 )
 				{
-					s_RD_Inventory_Manager.IncrementStrangePropertiesForWeapon( pHealer, pWeapon, 5003, iAmount ); // Healing
+					IncrementStrangePropertiesForWeapon( pHealer, pWeapon, 5003, iAmount ); // Healing
 				}
 
 				return;
@@ -1285,7 +1285,7 @@ public:
 
 			if ( pNPC && pNPC->IsInhabitableNPC() && pWeapon )
 			{
-				s_RD_Inventory_Manager.IncrementStrangePropertiesForWeaponUntrusted( assert_cast<CASW_Inhabitable_NPC *>( pNPC ), pWeapon, iAccessoryID, iPropertyIndex, iAmount );
+				IncrementStrangePropertiesForWeaponUntrusted( assert_cast<CASW_Inhabitable_NPC *>( pNPC ), pWeapon, iAccessoryID, iPropertyIndex, iAmount );
 			}
 		}
 
