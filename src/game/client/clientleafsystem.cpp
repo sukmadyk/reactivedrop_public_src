@@ -182,6 +182,12 @@ private:
 		RENDER_FLAGS_BOUNDS_ALWAYS_RECOMPUTE = 0x40,
 	};
 
+	enum
+	{
+		SPLITSCREEN_ENABLED_BITS = MAX_SPLITSCREEN_PLAYERS > 2 ? MAX_SPLITSCREEN_PLAYERS : 2,
+		SPLITSCREEN_ENABLED_MASK = ( 1 << SPLITSCREEN_ENABLED_BITS ) - 1,
+	};
+
 	// All the information associated with a particular handle
 	struct RenderableInfo_t
 	{
@@ -193,7 +199,7 @@ private:
 		unsigned short		m_LeafList;					// What leafs is it in?
 		short				m_Area;						// -1 if the renderable spans multiple areas.
 		uint16				m_Flags : 10;				// rendering flags
-		uint16				m_nSplitscreenEnabled : 2;	// splitscreen rendering flags
+		uint16				m_nSplitscreenEnabled : SPLITSCREEN_ENABLED_BITS;	// splitscreen rendering flags
 		uint16				m_nTranslucencyType : 2;	// RenderableTranslucencyType_t
 		uint16				m_nModelType : 2;			// RenderableModelType_t
 		Vector				m_vecBloatedAbsMins;		// Use this for tree insertion
@@ -778,7 +784,7 @@ void CClientLeafSystem::CreateRenderableHandle( IClientRenderable* pRenderable, 
 	info.m_Flags = 0;
 	info.m_nRenderFrame = -1;
 	info.m_EnumCount = 0;
-	info.m_nSplitscreenEnabled = nSplitscreenEnabled & 0x3;
+	info.m_nSplitscreenEnabled = nSplitscreenEnabled & SPLITSCREEN_ENABLED_MASK;
 	info.m_nTranslucencyType = nType;
 	info.m_nModelType = nModelType;
 	info.m_vecBloatedAbsMins.Init( FLT_MAX, FLT_MAX, FLT_MAX );
@@ -819,7 +825,7 @@ void CClientLeafSystem::EnableSplitscreenRendering( ClientRenderHandle_t handle,
 		return;
 
 	RenderableInfo_t &info = m_Renderables[handle];
-	info.m_nSplitscreenEnabled = nFlags & 0x3;
+	info.m_nSplitscreenEnabled = nFlags & SPLITSCREEN_ENABLED_MASK;
 }
 
 void CClientLeafSystem::SetModelType( ClientRenderHandle_t handle, RenderableModelType_t nModelType )

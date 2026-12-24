@@ -25,6 +25,7 @@
 #include "asw_trace_filter.h"
 #include "rd_steam_input.h"
 #include "radialmenu.h"
+#include "rd_splitscreen_test.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -1621,6 +1622,11 @@ void CASWInput::ControllerMove( int nSlot, float frametime, CUserCmd *cmd )
 		}
 	}
 
+	// without a controller, nothing sets the sample time
+	float flUnused;
+	if ( RD_SplitScreenTest_GetFakeAxes( nSlot, &flUnused, &flUnused, &flUnused, &flUnused ) )
+		GetPerUser( nSlot ).m_flRemainingJoystickSampleTime = frametime;
+
 	JoyStickMove( frametime, cmd);
 
 	if ( engine->GetActiveSplitScreenPlayerSlot() == in_forceuser.GetInt() )
@@ -1898,6 +1904,10 @@ void CASWInput::JoyStickTurn( CUserCmd *cmd, float &yaw, float &pitch, float fra
 // allow the joystick to be active even if VGUI cursor is up
 bool CASWInput::JoyStickActive()
 {
+	float flUnused;
+	if ( RD_SplitScreenTest_GetFakeAxes( GET_ACTIVE_SPLITSCREEN_SLOT(), &flUnused, &flUnused, &flUnused, &flUnused ) )
+		return true;
+
 	// verify joystick is available and that the user wants to use it
 	if ( !in_joystick.GetInt() || 0 == g_RD_Steam_Input.GetJoystickCount() )
 		return false; 

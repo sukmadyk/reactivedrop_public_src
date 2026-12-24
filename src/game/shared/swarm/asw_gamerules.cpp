@@ -5502,7 +5502,7 @@ void CAlienSwarm::AlienKilled(CBaseEntity *pAlien, const CTakeDamageInfo &info)
 		if ( pCommander && pMarine->IsInhabited() )
 		{
 			int iClassIndex = GetAlienClassIndex( pAlien );
-			if ( iClassIndex >= 0 )
+			if ( iClassIndex >= 0 && pCommander->ShouldSaveProgress() )
 			{
 				CSingleUserRecipientFilter filter( pCommander );
 				// allow dropping packets for the most common alien types

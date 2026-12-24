@@ -199,6 +199,10 @@ void CBaseAchievement::Event_EntityKilled( CBaseEntity *pVictim, CBaseEntity *pA
 //-----------------------------------------------------------------------------
 void CBaseAchievement::IncrementCount()
 {
+	// other slots have no progress of their own, and would overwrite the one in the Steam account
+	if ( m_nUserSlot != STEAM_PLAYER_SLOT )
+		return;
+
 #ifdef INFESTED_DLL
 #ifndef _DEBUG
 	// No incrementing if they cheated!
@@ -389,6 +393,10 @@ void CBaseAchievement::OnMapEvent( const char *pEventName )
 //-----------------------------------------------------------------------------
 void CBaseAchievement::AwardAchievement()
 {
+	// other slots have no progress of their own, and would overwrite the one in the Steam account
+	if ( m_nUserSlot != STEAM_PLAYER_SLOT )
+		return;
+
 #ifdef INFESTED_DLL
 #ifndef _DEBUG
 	// No awarding if they cheated!
@@ -432,6 +440,10 @@ void CBaseAchievement::OnComponentEvent( const char *pchComponentName )
 //-----------------------------------------------------------------------------
 void CBaseAchievement::EnsureComponentBitSetAndEvaluate( int iBitNumber )
 {
+	// other slots have no progress of their own, and would overwrite the one in the Steam account
+	if ( m_nUserSlot != STEAM_PLAYER_SLOT )
+		return;
+
 #ifdef INFESTED_DLL
 #ifndef _DEBUG
 	// No incrementing if they cheated!

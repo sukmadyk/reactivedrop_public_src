@@ -237,7 +237,7 @@ void CExperienceReport::OnThink()
 			const char *szWeaponClassUnlocked = pPlayer->GetWeaponUnlockedAtLevel( nNewLevel );
 			if ( szWeaponClassUnlocked )
 			{
-				if ( GetMedalStore() )
+				if ( pPlayer->ShouldSaveProgress() && GetMedalStore() )
 				{
 					GetMedalStore()->OnUnlockedEquipment( szWeaponClassUnlocked );
 				}

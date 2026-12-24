@@ -390,7 +390,7 @@ static void __MsgFunc_ASWCampaignCompleted( bf_read &msg )
 			}
 		}
 #ifdef USE_MEDAL_STORE
-		if (iMarines > 0 && GetMedalStore() && ASWGameRules() && !ASWGameRules()->m_bCheated
+		if (iMarines > 0 && pPlayer->ShouldSaveProgress() && GetMedalStore() && ASWGameRules() && !ASWGameRules()->m_bCheated
 			&& !engine->IsPlayingDemo())
 			GetMedalStore()->OnIncreaseCounts(0,1,0, (gpGlobals->maxClients <= 1));
 #endif

@@ -1,0 +1,497 @@
+#include "cbase.h"
+#include "rd_splitscreen_test.h"
+
+#ifdef RD_SPLITSCREEN_ENABLED
+
+#include "igamesystem.h"
+#include "asw_gamerules.h"
+#include "asw_shareddefs.h"
+
+#ifdef CLIENT_DLL
+#include "asw_input.h"
+#include "c_asw_game_resource.h"
+#include "c_asw_marine.h"
+#include "c_asw_marine_resource.h"
+#include "c_asw_player.h"
+#include "rd_steam_input.h"
+#include "vgui_int.h"
+#else
+#include "asw_player.h"
+#endif
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+#ifdef CLIENT_DLL
+#define SS_DLL_NAME "client"
+#else
+#define SS_DLL_NAME "server"
+#endif
+
+RD_SplitScreenCheck_t *RD_SplitScreenCheck_t::s_pFirst = NULL;
+
+RD_SplitScreenCheck_t::RD_SplitScreenCheck_t( const char *szName, int iGameState, void ( *pfnSetup )(), float flDelay, bool ( *pfnVerify )( CFmtStr &strReason ) )
+	: m_szName( szName ), m_iGameState( iGameState ), m_pfnSetup( pfnSetup ), m_flDelay( flDelay ), m_pfnVerify( pfnVerify ), m_pNext( s_pFirst )
+{
+	s_pFirst = this;
+}
+
+RD_SplitScreenCheck_t *RD_SplitScreenCheck_t::Find( const char *szName )
+{
+	for ( RD_SplitScreenCheck_t *pCheck = s_pFirst; pCheck; pCheck = pCheck->m_pNext )
+	{
+		if ( !V_stricmp( pCheck->m_szName, szName ) )
+			return pCheck;
+	}
+
+	return NULL;
+}
+
+// Runs one check at a time. Uses real time, so checks also work while the game is paused.
+class CRD_SplitScreenCheckRunner
+{
+public:
+	bool IsRunning() const { return m_pCheck != NULL; }
+
+	bool Start( const char *szName )
+	{
+		m_pCheck = RD_SplitScreenCheck_t::Find( szName );
+		if ( !m_pCheck || !m_pCheck->m_pfnVerify )
+		{
+			Msg( "[SS-NONE] " SS_DLL_NAME " %s\n", szName );
+			m_pCheck = NULL;
+			return false;
+		}
+
+		if ( m_pCheck->m_pfnSetup )
+			m_pCheck->m_pfnSetup();
+		m_flVerifyTime = Plat_FloatTime() + m_pCheck->m_flDelay;
+		return true;
+	}
+
+	// returns true when a check ends
+	bool Think()
+	{
+		if ( !m_pCheck || Plat_FloatTime() < m_flVerifyTime )
+			return false;
+
+		CFmtStr strReason;
+		if ( m_pCheck->m_pfnVerify( strReason ) )
+			Msg( "[SS-PASS] " SS_DLL_NAME " %s\n", m_pCheck->m_szName );
+		else
+			Msg( "[SS-FAIL] " SS_DLL_NAME " %s: %s\n", m_pCheck->m_szName, strReason.Access() );
+		m_pCheck = NULL;
+		return true;
+	}
+
+private:
+	RD_SplitScreenCheck_t *m_pCheck = NULL;
+	double m_flVerifyTime = 0;
+};
+
+static CRD_SplitScreenCheckRunner s_Runner;
+
+#ifdef CLIENT_DLL
+
+//-----------------------------------------------------------------------------
+// Helpers for checks
+//-----------------------------------------------------------------------------
+struct QueuedCommand_t
+{
+	double m_flTime;
+	CUtlString m_strCommand;
+};
+static CUtlVector<QueuedCommand_t> s_QueuedCommands;
+
+void RD_SplitScreenTest_QueueCommand( float flDelay, const char *pszCommand )
+{
+	QueuedCommand_t &queued = s_QueuedCommands[s_QueuedCommands.AddToTail()];
+	queued.m_flTime = Plat_FloatTime() + flDelay;
+	queued.m_strCommand = pszCommand;
+}
+
+static bool s_bFakeAxes[MAX_SPLITSCREEN_PLAYERS];
+static float s_flFakeAxes[MAX_SPLITSCREEN_PLAYERS][4];
+
+void RD_SplitScreenTest_SetFakeAxes( int nSlot, float flMoveX, float flMoveY, float flLookX, float flLookY )
+{
+	s_bFakeAxes[nSlot] = true;
+	s_flFakeAxes[nSlot][0] = clamp( flMoveX, -1.0f, 1.0f );
+	s_flFakeAxes[nSlot][1] = clamp( flMoveY, -1.0f, 1.0f );
+	s_flFakeAxes[nSlot][2] = clamp( flLookX, -1.0f, 1.0f );
+	s_flFakeAxes[nSlot][3] = clamp( flLookY, -1.0f, 1.0f );
+
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( nSlot );
+	ASWInput()->EngageControllerMode();
+}
+
+void RD_SplitScreenTest_ClearFakeAxes()
+{
+	V_memset( s_bFakeAxes, 0, sizeof( s_bFakeAxes ) );
+}
+
+bool RD_SplitScreenTest_GetFakeAxes( int nSlot, float *flMoveX, float *flMoveY, float *flLookX, float *flLookY )
+{
+	if ( nSlot < 0 || nSlot >= MAX_SPLITSCREEN_PLAYERS || !s_bFakeAxes[nSlot] )
+		return false;
+
+	*flMoveX = s_flFakeAxes[nSlot][0];
+	*flMoveY = s_flFakeAxes[nSlot][1];
+	*flLookX = s_flFakeAxes[nSlot][2];
+	*flLookY = s_flFakeAxes[nSlot][3];
+	return true;
+}
+
+static int CountLocalPlayers()
+{
+	int nPlayers = 0;
+	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		if ( IsValidSplitScreenSlot( i ) && C_ASW_Player::GetLocalASWPlayer( i ) )
+			nPlayers++;
+	}
+
+	return nPlayers;
+}
+
+//-----------------------------------------------------------------------------
+// Gets the game to the state that a list of checks needs, runs them, and quits
+//-----------------------------------------------------------------------------
+class CRD_SplitScreenAutoTest : public CAutoGameSystemPerFrame
+{
+public:
+	CRD_SplitScreenAutoTest() : CAutoGameSystemPerFrame( "CRD_SplitScreenAutoTest" ) {}
+
+	void Start( int nPlayers, const CCommand &args, int iFirstCheck )
+	{
+		m_Checks.Purge();
+		for ( int i = iFirstCheck; i < args.ArgC(); i++ )
+			m_Checks.AddToTail( args[i] );
+		m_nPlayers = clamp( nPlayers, 1, MAX_SPLITSCREEN_PLAYERS );
+		m_iCheck = 0;
+		m_bServerDone = true;
+		m_flGiveUpTime = Plat_FloatTime() + 150;
+		SetPhase( PHASE_LOAD, 0 );
+	}
+
+	void ServerDone() { m_bServerDone = true; }
+
+	virtual void Update( float frametime )
+	{
+		double flNow = Plat_FloatTime();
+		for ( int i = 0; i < s_QueuedCommands.Count(); i++ )
+		{
+			if ( flNow < s_QueuedCommands[i].m_flTime )
+				continue;
+			CUtlString strCommand = s_QueuedCommands[i].m_strCommand;
+			s_QueuedCommands.Remove( i-- );
+			engine->ClientCmd_Unrestricted( strCommand );
+		}
+
+		s_Runner.Think();
+
+		if ( m_iPhase == PHASE_NONE || flNow < m_flNextThink )
+			return;
+
+		if ( flNow > m_flGiveUpTime )
+		{
+			Msg( "[SS-FAIL] client %s: timed out in phase %d with %d local players, game state %d\n", m_iCheck < m_Checks.Count() ? m_Checks[m_iCheck].Get() : "", m_iPhase, CountLocalPlayers(), ASWGameRules() ? ASWGameRules()->GetGameState() : -1 );
+			Finish();
+			return;
+		}
+
+		m_flNextThink = flNow + 0.2;
+		RunPhase();
+	}
+
+private:
+	enum Phase_t
+	{
+		PHASE_NONE,
+		PHASE_LOAD,
+		PHASE_PLAYERS,
+		PHASE_SELECT,
+		PHASE_READY,
+		PHASE_START,
+		PHASE_CHECK,
+		PHASE_CHECK_RUNNING,
+	};
+
+	void SetPhase( Phase_t iPhase, float flDelay )
+	{
+		m_iPhase = iPhase;
+		m_flNextThink = Plat_FloatTime() + flDelay;
+	}
+
+	void Finish()
+	{
+		Msg( "[SS-DONE]\n" );
+		m_iPhase = PHASE_NONE;
+		engine->ClientCmd_Unrestricted( "quit" );
+	}
+
+	bool NeedsMission() const
+	{
+		FOR_EACH_VEC( m_Checks, i )
+		{
+			RD_SplitScreenCheck_t *pCheck = RD_SplitScreenCheck_t::Find( m_Checks[i] );
+			if ( pCheck && pCheck->m_iGameState == ASW_GS_INGAME )
+				return true;
+		}
+		return false;
+	}
+
+	void RunPhase()
+	{
+		if ( m_iPhase == PHASE_LOAD )
+		{
+			if ( engine->IsInGame() && ASWGameRules() && ASWGameResource() && ASWGameRules()->GetGameState() == ASW_GS_BRIEFING && C_ASW_Player::GetLocalASWPlayer( 0 ) )
+				SetPhase( PHASE_PLAYERS, 1 );
+			return;
+		}
+
+		if ( !engine->IsInGame() || !ASWGameRules() || !ASWGameResource() )
+			return;
+
+		switch ( m_iPhase )
+		{
+		case PHASE_PLAYERS:
+		{
+			int nPlayers = CountLocalPlayers();
+			if ( nPlayers == m_nPlayers )
+			{
+				SetPhase( NeedsMission() ? PHASE_SELECT : PHASE_CHECK, 1 );
+				break;
+			}
+
+			if ( nPlayers < m_nPlayers )
+				engine->ClientCmd_Unrestricted( "ss_connect" );
+			else
+				engine->ClientCmd_Unrestricted( CFmtStr( "ss_disconnect %d", nPlayers - 1 ) );
+			m_flNextThink = Plat_FloatTime() + 1.5;
+			break;
+		}
+		case PHASE_SELECT:
+		{
+			// The default map can't be started without a tech, so the first player is one.
+			static const int s_iProfiles[] = { 3, 1, 0, 2 };
+			COMPILE_TIME_ASSERT( NELEMS( s_iProfiles ) == MAX_SPLITSCREEN_PLAYERS );
+
+			bool bAllSelected = true;
+			for ( int i = 0; i < m_nPlayers; i++ )
+			{
+				C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( i );
+				if ( !pPlayer || ASWGameResource()->GetNumMarines( pPlayer ) > 0 )
+					continue;
+
+				bAllSelected = false;
+				ACTIVE_SPLITSCREEN_PLAYER_GUARD( i );
+				pPlayer->RosterSelectMarine( s_iProfiles[i] );
+			}
+
+			SetPhase( bAllSelected ? PHASE_READY : PHASE_SELECT, 1 );
+			break;
+		}
+		case PHASE_READY:
+		{
+			for ( int i = 1; i < m_nPlayers; i++ )
+			{
+				ACTIVE_SPLITSCREEN_PLAYER_GUARD( i );
+				C_ASW_Player::GetLocalASWPlayer( i )->StartReady();
+			}
+			SetPhase( PHASE_START, 1 );
+			break;
+		}
+		case PHASE_START:
+		{
+			if ( ASWGameRules()->GetGameState() == ASW_GS_BRIEFING )
+			{
+				ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+				C_ASW_Player::GetLocalASWPlayer( 0 )->StartReady();
+				m_flNextThink = Plat_FloatTime() + 3;
+				break;
+			}
+
+			bool bAllSpawned = ASWGameRules()->GetGameState() == ASW_GS_INGAME;
+			for ( int i = 0; i < m_nPlayers; i++ )
+			{
+				C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( i );
+				bAllSpawned = bAllSpawned && pPlayer && pPlayer->GetNPC();
+			}
+
+			if ( bAllSpawned )
+			{
+				engine->ClientCmd_Unrestricted( "god 1" );
+				SetPhase( PHASE_CHECK, 2 );
+			}
+			break;
+		}
+		case PHASE_CHECK:
+		{
+			if ( m_iCheck >= m_Checks.Count() )
+			{
+				Finish();
+				break;
+			}
+
+			RD_SplitScreenTest_ClearFakeAxes();
+			m_bServerDone = false;
+			s_Runner.Start( m_Checks[m_iCheck] );
+			engine->ClientCmd_Unrestricted( CFmtStr( "rd_ss_check_sv %s", m_Checks[m_iCheck].Get() ) );
+			SetPhase( PHASE_CHECK_RUNNING, 0 );
+			break;
+		}
+		case PHASE_CHECK_RUNNING:
+			if ( !s_Runner.IsRunning() && m_bServerDone )
+			{
+				m_iCheck++;
+				SetPhase( PHASE_CHECK, 0 );
+			}
+			break;
+		}
+	}
+
+	CUtlVector<CUtlString> m_Checks;
+	int m_nPlayers = 1;
+	int m_iCheck = 0;
+	bool m_bServerDone = true;
+	Phase_t m_iPhase = PHASE_NONE;
+	double m_flNextThink = 0;
+	double m_flGiveUpTime = 0;
+};
+static CRD_SplitScreenAutoTest s_AutoTest;
+
+//-----------------------------------------------------------------------------
+// Console commands
+//-----------------------------------------------------------------------------
+CON_COMMAND_F( rd_ss_autotest, "<players 1-4> <check> [more checks]: prepare the game for the checks, run them, and quit", FCVAR_CHEAT )
+{
+	if ( args.ArgC() < 3 )
+	{
+		Msg( "Usage: rd_ss_autotest <players 1-4> <check> [more checks]\n" );
+		return;
+	}
+
+	s_AutoTest.Start( V_atoi( args[1] ), args, 2 );
+}
+
+CON_COMMAND_F( rd_ss_server_done, "Used by rd_ss_autotest", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	s_AutoTest.ServerDone();
+}
+
+CON_COMMAND_F( rd_ss_check, "<check>: run a split-screen check in the current game (client part)", FCVAR_CHEAT )
+{
+	if ( args.ArgC() < 2 )
+	{
+		for ( RD_SplitScreenCheck_t *pCheck = RD_SplitScreenCheck_t::s_pFirst; pCheck; pCheck = pCheck->m_pNext )
+			Msg( "%s\n", pCheck->m_szName );
+		return;
+	}
+
+	s_Runner.Start( args[1] );
+}
+
+CON_COMMAND_F( rd_ss_fake_axes, "<player 1-4> <moveX> <moveY> <lookX> <lookY>: simulate controller sticks (-1 to 1, positive Y is up). Without values, stop simulating.", FCVAR_CHEAT )
+{
+	int nSlot = V_atoi( args[1] ) - 1;
+	if ( args.ArgC() < 2 || nSlot < 0 || nSlot >= MAX_SPLITSCREEN_PLAYERS )
+	{
+		Msg( "Usage: rd_ss_fake_axes <player 1-4> <moveX> <moveY> <lookX> <lookY>\n" );
+		return;
+	}
+
+	if ( args.ArgC() < 6 )
+		s_bFakeAxes[nSlot] = false;
+	else if ( IsValidSplitScreenSlot( nSlot ) )
+		RD_SplitScreenTest_SetFakeAxes( nSlot, V_atof( args[2] ), V_atof( args[3] ), V_atof( args[4] ), V_atof( args[5] ) );
+}
+
+CON_COMMAND_F( rd_ss_status, "Show the state of each local player", FCVAR_CHEAT )
+{
+	Msg( "map=%s state=%d paused=%d\n", engine->GetLevelName(), ASWGameRules() ? ASWGameRules()->GetGameState() : -1, engine->IsPaused() ? 1 : 0 );
+	FOR_EACH_VEC( g_RD_Steam_Input.m_Controllers, i )
+	{
+		Msg( "controller %d: connected=%d player=%d\n", i, g_RD_Steam_Input.m_Controllers[i]->m_bConnected ? 1 : 0, g_RD_Steam_Input.m_Controllers[i]->m_SplitScreenPlayerIndex + 1 );
+	}
+
+	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		C_ASW_Player *pPlayer = IsValidSplitScreenSlot( i ) ? C_ASW_Player::GetLocalASWPlayer( i ) : NULL;
+		if ( !pPlayer )
+			continue;
+
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( i );
+		int x, y, w, h;
+		VGui_GetHudBounds( i, x, y, w, h );
+		C_ASW_Inhabitable_NPC *pNPC = pPlayer->GetNPC();
+		Msg( "player %d: entindex=%d name=\"%s\" saves=%d view=%d,%d %dx%d controllermode=%d fakeaxes=%d npc=%d yaw=%.1f\n", i + 1, pPlayer->entindex(), pPlayer->GetPlayerName(),
+			pPlayer->ShouldSaveProgress() ? 1 : 0, x, y, w, h, ASWInput()->ControllerModeActive() ? 1 : 0, s_bFakeAxes[i] ? 1 : 0, pNPC ? pNPC->entindex() : -1, pNPC ? pNPC->EyeAngles().y : 0.0f );
+	}
+}
+
+#else // CLIENT_DLL
+
+class CRD_SplitScreenServerChecks : public CAutoGameSystemPerFrame
+{
+public:
+	CRD_SplitScreenServerChecks() : CAutoGameSystemPerFrame( "CRD_SplitScreenServerChecks" ) {}
+
+	virtual void FrameUpdatePreEntityThink()
+	{
+		if ( s_Runner.Think() )
+			engine->ServerCommand( "rd_ss_server_done\n" );
+	}
+};
+static CRD_SplitScreenServerChecks s_ServerChecks;
+
+CON_COMMAND_F( rd_ss_check_sv, "<check>: run a split-screen check in the current game (server part)", FCVAR_CHEAT )
+{
+	if ( args.ArgC() >= 2 && !s_Runner.Start( args[1] ) )
+		engine->ServerCommand( "rd_ss_server_done\n" );
+}
+
+#endif // CLIENT_DLL
+
+//-----------------------------------------------------------------------------
+// selftest_pass, selftest_fail: is the test script able to tell the difference?
+//-----------------------------------------------------------------------------
+static bool SelfTestPass( CFmtStr &strReason )
+{
+	return true;
+}
+RD_SPLITSCREEN_CHECK( selftest_pass, ASW_GS_BRIEFING, NULL, 0.5f, &SelfTestPass );
+
+static bool SelfTestFail( CFmtStr &strReason )
+{
+	strReason.sprintf( "this check always fails" );
+	return false;
+}
+RD_SPLITSCREEN_CHECK( selftest_fail, ASW_GS_BRIEFING, NULL, 0.5f, &SelfTestFail );
+
+//-----------------------------------------------------------------------------
+// guestdata: only the first player can write to the Steam account. This only asks for the decision and never writes.
+//-----------------------------------------------------------------------------
+static bool VerifyGuestData( CFmtStr &strReason )
+{
+#ifdef CLIENT_DLL
+	CASW_Player *pPlayer0 = CASW_Player::GetLocalASWPlayer( 0 );
+	CASW_Player *pPlayer1 = CASW_Player::GetLocalASWPlayer( 1 );
+#else
+	CASW_Player *pPlayer0 = ToASW_Player( UTIL_PlayerByIndex( 1 ) );
+	CASW_Player *pPlayer1 = ToASW_Player( UTIL_PlayerByIndex( 2 ) );
+#endif
+	if ( !pPlayer0 || !pPlayer1 )
+	{
+		strReason.sprintf( "expected 2 players" );
+		return false;
+	}
+
+	bool bSave0 = pPlayer0->ShouldSaveProgress();
+	bool bSave1 = pPlayer1->ShouldSaveProgress();
+	strReason.sprintf( "slot 0 saves=%d (expected 1), slot 1 saves=%d (expected 0)", bSave0 ? 1 : 0, bSave1 ? 1 : 0 );
+	return bSave0 && !bSave1;
+}
+RD_SPLITSCREEN_CHECK( guestdata, ASW_GS_BRIEFING, NULL, 0.5f, &VerifyGuestData );
+
+#endif // RD_SPLITSCREEN_ENABLED

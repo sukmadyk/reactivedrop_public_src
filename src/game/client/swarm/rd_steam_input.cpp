@@ -17,6 +17,7 @@
 #include "gameui/swarm/basemodframe.h"
 #include "controller_focus.h"
 #include "gameui_interface.h"
+#include "rd_splitscreen_test.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -590,6 +591,16 @@ void CRD_Steam_Input::DrawLegacyControllerGlyph( const char *szKey, int x, int y
 
 bool CRD_Steam_Input::GetGameAxes( int nSlot, float *flMoveX, float *flMoveY, float *flLookX, float *flLookY )
 {
+	float flFakeAxes[4];
+	if ( RD_SplitScreenTest_GetFakeAxes( nSlot, &flFakeAxes[0], &flFakeAxes[1], &flFakeAxes[2], &flFakeAxes[3] ) )
+	{
+		*flMoveX = flFakeAxes[0] * MAX_BUTTONSAMPLE;
+		*flMoveY = -flFakeAxes[1] * MAX_BUTTONSAMPLE;
+		*flLookX = flFakeAxes[2] * MAX_BUTTONSAMPLE;
+		*flLookY = -flFakeAxes[3] * MAX_BUTTONSAMPLE;
+		return true;
+	}
+
 	ISteamInput *pSteamInput = SteamInput();
 	Assert( pSteamInput );
 	if ( !pSteamInput )

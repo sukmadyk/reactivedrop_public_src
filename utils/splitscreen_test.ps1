@@ -1,0 +1,95 @@
+<#
+.SYNOPSIS
+Runs split-screen checks in a test copy of the game.
+
+.DESCRIPTION
+Starts the game with rd_ss_autotest and waits for the results in console.log. Checks that need the same map and
+number of players share one run of the game. Exit codes: 0 all checks passed, 1 a check failed, 2 no result.
+
+.EXAMPLE
+utils/splitscreen_test.ps1 -Check aim
+#>
+[CmdletBinding()]
+param(
+	[string]$GameDir = $env:RD_SPLIT_TEST_DIR,
+	[Parameter( Mandatory )][string]$Check,
+	[int]$TimeoutSeconds = 180
+)
+
+$ErrorActionPreference = 'Stop'
+
+# Name, number of local players, map, how the game is started, result expected with -Check all
+$Checks = @(
+	@{ Name = 'selftest_pass'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'selftest_fail'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map'; ShouldFail = $true }
+	@{ Name = 'guestdata'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+)
+
+if ( !$GameDir ) { $GameDir = [Environment]::GetEnvironmentVariable( 'RD_SPLIT_TEST_DIR', 'User' ) }
+if ( !$GameDir ) { throw 'Pass -GameDir or set RD_SPLIT_TEST_DIR.' }
+if ( !( Test-Path "$GameDir\reactivedrop\bin" ) ) { throw "Not a copy of the game: $GameDir" }
+if ( $GameDir -match '[\\/]steamapps[\\/]' ) { throw "Refusing to run tests in a Steam installation: $GameDir" }
+if ( Get-Process reactivedrop -ErrorAction SilentlyContinue ) { throw 'The game is already running.' }
+
+$selected = @( $Checks | Where-Object { $Check -eq 'all' -or $_.Name -eq $Check } )
+if ( !$selected ) { throw "Unknown check: $Check. Known checks: $( ( $Checks | ForEach-Object { $_.Name } ) -join ', ' )" }
+
+$log = "$GameDir\reactivedrop\console.log"
+
+function Read-Log
+{
+	if ( !( Test-Path $log ) ) { return @() }
+	# the game keeps the file open
+	$stream = [IO.File]::Open( $log, 'Open', 'Read', 'ReadWrite, Delete' )
+	try { return ( New-Object IO.StreamReader $stream ).ReadToEnd() -split "`r?`n" }
+	finally { $stream.Dispose() }
+}
+
+$exitCode = 0
+foreach ( $group in $selected | Group-Object { "$( $_.Start ) $( $_.Map ) $( $_.Players )" } )
+{
+	$first = $group.Group[0]
+	$names = @( $group.Group | ForEach-Object { $_.Name } )
+	Remove-Item $log -ErrorAction SilentlyContinue
+
+	# The engine passes only one argument to commands on the command line, so the command goes to a config file.
+	[IO.File]::WriteAllText( "$GameDir\reactivedrop\cfg\splitscreen_test.cfg", "rd_ss_autotest $( $first.Players ) $( $names -join ' ' )`n" )
+
+	# -insecure, sv_cheats and cl_cloud_settings 0 keep test results and settings away from the Steam account.
+	$gameArgs = "-game reactivedrop -insecure -override_vpk -condebug -novid -windowed -w 1280 -h 720 +cl_cloud_settings 0 +sv_cheats 1 +exec splitscreen_test.cfg +map $( $first.Map )"
+	$process = Start-Process "$GameDir\reactivedrop.exe" -WorkingDirectory $GameDir -ArgumentList $gameArgs -PassThru
+	$watch = [Diagnostics.Stopwatch]::StartNew()
+	$done = $false
+	while ( !$done -and !$process.HasExited -and $watch.Elapsed.TotalSeconds -lt $TimeoutSeconds )
+	{
+		Start-Sleep -Milliseconds 500
+		$done = @( Read-Log ) -contains '[SS-DONE]'
+	}
+	# The game quits on its own after the last check.
+	if ( !$process.WaitForExit( 15000 ) ) { $process.Kill(); $process.WaitForExit() }
+
+	$lines = @( Read-Log )
+	foreach ( $c in $group.Group )
+	{
+		$name = [regex]::Escape( $c.Name )
+		$results = @( $lines | Where-Object { $_ -match "^\[SS-(PASS|FAIL|NONE)\] (client|server) $name(:|$)" } )
+		$passed = @( $results -match '^\[SS-PASS\]' ).Count
+		$failed = @( $results -match '^\[SS-FAIL\]' )
+		$expectFail = $Check -eq 'all' -and $c.ShouldFail
+
+		if ( $failed ) { $result = 'FAIL'; $code = 1 }
+		elseif ( $passed -and $results.Count -eq 2 ) { $result = 'PASS'; $code = 0 }
+		else { $result = 'NO RESULT'; $code = 2 }
+		if ( $expectFail )
+		{
+			# both DLLs have to report the failure
+			if ( $failed.Count -eq 2 ) { $result = 'PASS'; $code = 0; $failed = @( 'failed, as it should' ) }
+			else { $result = 'FAIL'; $code = 1; $failed = @( 'should have failed' ) }
+		}
+
+		Write-Output "$result $( $c.Name ) ($( [int]$watch.Elapsed.TotalSeconds ) s)"
+		$failed | ForEach-Object { Write-Output "  $_" }
+		$exitCode = [Math]::Max( $exitCode, $code )
+	}
+}
+exit $exitCode

@@ -668,7 +668,7 @@ void C_ASW_Player::LoadoutSendStored( C_ASW_Marine_Resource *pMR )
 
 void C_ASW_Player::LoadoutSendEquippedItems( C_ASW_Marine_Resource *pMR )
 {
-	if ( !pMR )
+	if ( !pMR || !ShouldSaveProgress() )
 		return;
 
 	int iMarineResourceIndex = ASWGameResource()->GetMarineResourceIndex( pMR );

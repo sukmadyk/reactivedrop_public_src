@@ -502,6 +502,16 @@ void CASW_Player::RequestExperience()
 #endif
 }
 
+// Only the owner of the Steam account can write to it. Local guests play with the same account.
+bool CASW_Player::ShouldSaveProgress()
+{
+#ifdef CLIENT_DLL
+	return IsLocalPlayer() && GetSplitScreenPlayerSlot() == 0 && !engine->IsPlayingDemo();
+#else
+	return !IsSplitScreenPlayer();
+#endif
+}
+
 void CASW_Player::AwardExperience()
 {
 #ifdef CLIENT_DLL
@@ -536,7 +546,7 @@ void CASW_Player::AwardExperience()
 	{
 		#if !defined(NO_STEAM)
 		// only upload if Steam is running
-		if ( SteamUserStats() )
+		if ( ShouldSaveProgress() && SteamUserStats() )
 		{
 			if( GetLocalASWPlayer() == this )
 				g_ASW_Steamstats.PrepStatsForSend( this );
@@ -789,7 +799,7 @@ void CASW_Player::AcceptPromotion()
 	if ( GetPromotion() >= ASW_PROMOTION_CAP )
 		return;
 
-	if ( engine->IsPlayingDemo() )
+	if ( engine->IsPlayingDemo() || !ShouldSaveProgress() )
 		return;
 
 	m_iExperience = 0;

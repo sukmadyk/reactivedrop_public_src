@@ -333,6 +333,7 @@ public:
 
 	void RequestExperience();				// asks Steam for your current XP
 	void AwardExperience();					// award experience for this mission
+	bool ShouldSaveProgress();				// false for local guests: they must not write to the Steam account
 	bool IsWeaponUnlocked( const char *szWeaponClass );
 	int GetWeaponLevelRequirement( const char *szWeaponClass );
 
