@@ -504,7 +504,8 @@ void CControllerFocus::ClickFocusPanel( bool bDown, bool bRightMouse )
 		vgui::Button *pButton = m_nSlot != 0 && !bRightMouse ? dynamic_cast<vgui::Button *>( pOther ) : NULL;
 		if ( pButton )
 		{
-			if ( bDown && pButton->IsEnabled() )
+			// once for each press, not again while the button of the controller is held
+			if ( bDown && !m_bKeyDown[JF_KEY_CONFIRM] && pButton->IsEnabled() )
 				pButton->DoClick();
 			return;
 		}

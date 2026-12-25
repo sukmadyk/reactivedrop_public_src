@@ -6,6 +6,7 @@
 #include "inputsystem/iinputsystem.h"
 #include "vgui/IInputInternal.h"
 #include <vgui/IVGui.h>
+#include <vgui_controls/Button.h>
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -102,7 +103,7 @@ static void ButtonPressHelper( ButtonCode_t eButton )
 	// VGUI has one keyboard focus, which belongs to the first player
 	if ( pFocus->m_nSlot == 0 )
 		g_InputInternal->InternalKeyCodePressed( eButton );
-	else if ( pFocus->GetFocusPanel() )
+	else if ( pFocus->GetFocusPanel() && !( eButton == KEY_XBUTTON_A && dynamic_cast<vgui::Button *>( pFocus->GetFocusPanel() ) ) )	// the controller focus clicks on buttons, and they would react to the key too
 		vgui::ivgui()->PostMessage( pFocus->GetFocusPanel()->GetVPanel(), new KeyValues( "KeyCodePressed", "code", eButton ), 0 );
 	pFocus->OnControllerButtonPressed( eButton );
 }
@@ -116,18 +117,18 @@ static void ButtonReleaseHelper( ButtonCode_t eButton )
 }
 
 #define RD_STEAM_INPUT_MENU_BIND( ActionName, ConCommandName, eButton, ... ) \
-	static bool s_b##eButton##WasPressed = false; \
+	static bool s_b##eButton##WasPressed[MAX_SPLITSCREEN_PLAYERS]; \
 	static void ConCommandName##_press( const CCommand &args ) \
 	{ \
-		s_b##eButton##WasPressed = true; \
+		s_b##eButton##WasPressed[GET_ACTIVE_SPLITSCREEN_SLOT()] = true; \
 		ButtonPressHelper( eButton ); \
 	} \
 	ConCommand ConCommandName##_press_command( "+" #ConCommandName, &ConCommandName##_press, "helper command for " #eButton, FCVAR_HIDDEN ); \
 	static void ConCommandName##_release( const CCommand &args ) \
 	{ \
-		if ( s_b##eButton##WasPressed ) \
+		if ( s_b##eButton##WasPressed[GET_ACTIVE_SPLITSCREEN_SLOT()] ) \
 			ButtonReleaseHelper( eButton ); \
-		s_b##eButton##WasPressed = false; \
+		s_b##eButton##WasPressed[GET_ACTIVE_SPLITSCREEN_SLOT()] = false; \
 	} \
 	ConCommand ConCommandName##_release_command( "-" #ConCommandName, &ConCommandName##_release, "helper command for " #eButton, FCVAR_HIDDEN ); \
 	RD_STEAM_INPUT_BIND( ActionName, "+" #ConCommandName, __VA_ARGS__ )

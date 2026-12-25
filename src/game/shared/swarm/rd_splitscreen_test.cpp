@@ -56,6 +56,8 @@
 #include "vgui/campaignframe.h"
 #include "vgui/campaignpanel.h"
 #include "vgui/nb_button.h"
+#include "vgui/briefingframe.h"
+#include "vgui/nb_main_panel.h"
 #include "vgui/forcereadypanel.h"
 #include "c_gameinstructor.h"
 #include "c_baselesson.h"
@@ -2671,6 +2673,81 @@ static bool VerifyConfirmLeave( CFmtStr &strReason )
 	return s_bStayed && CountLocalPlayers() == 1 && GetPadSlot( 1002 ) == -1;
 }
 RD_SPLITSCREEN_CHECK( confirmleave, ASW_GS_INGAME, &SetupConfirmLeave, 6.0f, &VerifyConfirmLeave );
+
+//-----------------------------------------------------------------------------
+// padready: the confirm button of a guest presses the ready button once, even when it's held or another player holds theirs
+//-----------------------------------------------------------------------------
+static bool s_bReadyBefore;
+static CUtlString s_strReady;
+static bool s_bRepeatStopped;
+
+static bool IsSecondPlayerReady()
+{
+	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( 1 );
+	return pPlayer && ASWGameResource() && ASWGameResource()->IsPlayerReady( pPlayer );
+}
+
+CON_COMMAND_F( rd_ss_test_ready, "<focus, remember or repeat>", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	if ( !V_strcmp( args[1], "remember" ) )
+	{
+		s_strReady += IsSecondPlayerReady() ? "1" : "0";
+		return;
+	}
+
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 1 );
+	CControllerFocus *pFocus = GetControllerFocus( 1 );
+	if ( !V_strcmp( args[1], "repeat" ) )
+	{
+		s_bRepeatStopped = pFocus->m_fNextKeyRepeatTime[CControllerFocus::JF_KEY_CONFIRM] == 0;
+		return;
+	}
+
+	BriefingFrame *pFrame = dynamic_cast<BriefingFrame *>( GetClientModeASW()->m_hBriefingFrame.Get() );
+	pFocus->SetControllerMode( true );
+	pFocus->SetFocusPanel( pFrame ? pFrame->m_pMainPanel->m_pReadyButton : NULL );
+	GetControllerFocus( 0 )->SetFocusPanel( NULL );
+}
+
+static void SetupPadReady()
+{
+	AddTestPad( 1001, 0 );
+	AddTestPad( 1002, 1 );
+	s_bReadyBefore = IsSecondPlayerReady();
+	s_strReady = "";
+	s_bRepeatStopped = false;
+	RD_SplitScreenTest_QueueCommand( 0.2f, "rd_ss_test_ready focus" );
+	ClickTestPad( 0.5f, 1002, "+rd_menu_confirm" );
+	RD_SplitScreenTest_QueueCommand( 1.2f, "rd_ss_test_ready remember" );
+
+	// held for a second
+	RD_SplitScreenTest_QueueCommand( 1.5f, "rd_ss_test_press 1002 1 +rd_menu_confirm" );
+	for ( int i = 0; i < 12; i++ )
+		RD_SplitScreenTest_QueueCommand( 1.8f + i * 0.07f, "rd_ss_test_ready remember" );
+	RD_SplitScreenTest_QueueCommand( 2.6f, "rd_ss_test_press 1002 0 +rd_menu_confirm" );
+
+	// both hold it, and the first player is the first one who stops
+	RD_SplitScreenTest_QueueCommand( 3.5f, "rd_ss_test_press 1001 1 +rd_menu_confirm" );
+	RD_SplitScreenTest_QueueCommand( 3.6f, "rd_ss_test_press 1002 1 +rd_menu_confirm" );
+	RD_SplitScreenTest_QueueCommand( 3.7f, "rd_ss_test_press 1001 0 +rd_menu_confirm" );
+	RD_SplitScreenTest_QueueCommand( 3.8f, "rd_ss_test_press 1002 0 +rd_menu_confirm" );
+	RD_SplitScreenTest_QueueCommand( 4.0f, "rd_ss_test_ready repeat" );
+	RD_SplitScreenTest_QueueCommand( 4.1f, "-rd_menu_confirm; cmd2 -rd_menu_confirm" );
+}
+
+static bool VerifyPadReady( CFmtStr &strReason )
+{
+	strReason.sprintf( "ready before %d, after a press and while holding %s, stopped repeating %d", s_bReadyBefore ? 1 : 0, s_strReady.Get(), s_bRepeatStopped ? 1 : 0 );
+	if ( IsSecondPlayerReady() )
+	{
+		// the next check makes them ready again
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( 1 );
+		C_ASW_Player::GetLocalASWPlayer( 1 )->StartReady();
+	}
+	// the first value is after one press, the others are after another one
+	return !s_bReadyBefore && !V_strcmp( s_strReady, "1000000000000" ) && s_bRepeatStopped;
+}
+RD_SPLITSCREEN_CHECK( padready, ASW_GS_BRIEFING, &SetupPadReady, 4.5f, &VerifyPadReady );
 #endif
 
 //-----------------------------------------------------------------------------
