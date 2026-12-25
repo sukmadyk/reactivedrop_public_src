@@ -39,6 +39,7 @@ $Checks = @(
 	@{ Name = 'layout_hud'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'sounds'; Server = $true; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'windows'; Players = 3; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'aimstep'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'sticks'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	# these two need a real controller and the window of the game in front, otherwise they are skipped
 	@{ Name = 'hints'; Server = $true; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }

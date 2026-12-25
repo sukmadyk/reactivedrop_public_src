@@ -2950,6 +2950,30 @@ static bool VerifyPadReady( CFmtStr &strReason )
 	return !s_bReadyBefore && !V_strcmp( s_strReady, "1000000000000" ) && s_bRepeatStopped;
 }
 RD_SPLITSCREEN_CHECK( padready, ASW_GS_BRIEFING, &SetupPadReady, 4.5f, &VerifyPadReady );
+
+//-----------------------------------------------------------------------------
+// aimstep: finding a point on the screen doesn't turn the crosshair of a controller
+//-----------------------------------------------------------------------------
+static void SetupAimStep()
+{
+	RD_SplitScreenTest_SetFakeAxes( 1, 0, 0, 0, 1 );
+}
+
+static bool VerifyAimStep( CFmtStr &strReason )
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 1 );
+	ASWPerUserInput_t &user = ASWInput()->GetASWPerUser();
+	float flOldYaw = user.m_flLastJoypadYaw;
+	user.m_flLastJoypadYaw = 200.0f;
+	Vector vecScreen;
+	for ( int i = 0; i < 20; i++ )
+		ASWInput()->WorldToScreen( C_ASW_Player::GetLocalASWPlayer( 1 )->GetAbsOrigin(), vecScreen );
+	float flYaw = user.m_flLastJoypadYaw;
+	user.m_flLastJoypadYaw = flOldYaw;
+	strReason.sprintf( "direction 200 -> %.1f", flYaw );
+	return flYaw == 200.0f;
+}
+RD_SPLITSCREEN_CHECK( aimstep, ASW_GS_INGAME, &SetupAimStep, 0.5f, &VerifyAimStep );
 #endif
 
 //-----------------------------------------------------------------------------
