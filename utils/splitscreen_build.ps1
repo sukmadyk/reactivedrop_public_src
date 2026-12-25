@@ -3,8 +3,8 @@
 Builds client.dll and server.dll and copies them to a test copy of the game.
 
 .DESCRIPTION
-Both projects are built at the same time. Split-screen is enabled by defining RD_SPLITSCREEN_ENABLED on the
-compiler command line, unless -FlagOff is given. Each variant has its own intermediate directory, so switching
+Both projects are built at the same time. Split-screen is enabled in rd_release_flags.h, and -FlagOff disables it on
+the compiler command line. Each variant has its own intermediate directory, so switching
 between them does not mix object files.
 
 .EXAMPLE
@@ -40,7 +40,7 @@ $intDir = "${Configuration}_swarm\$variant\"
 
 # The source needs a newer steam_api.dll than some released versions of the game have.
 $defines = @()
-if ( !$FlagOff ) { $defines += '/DRD_SPLITSCREEN_ENABLED' }
+if ( $FlagOff ) { $defines += '/DRD_SPLITSCREEN_DISABLED' }
 $steamApi = [Text.Encoding]::ASCII.GetString( [IO.File]::ReadAllBytes( "$GameDir\bin\steam_api.dll" ) )
 if ( !$steamApi.Contains( 'SteamInternal_GameServer_Init_V2' ) )
 {
