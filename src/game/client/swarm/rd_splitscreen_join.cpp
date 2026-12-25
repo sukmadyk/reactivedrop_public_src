@@ -82,6 +82,11 @@ void CRD_SplitScreen_Join::Update( float frametime )
 	if ( !m_bLocalCoop )
 		return;
 
+	// changes when somebody changes ss_splitmode
+	ConVarRef ss_verticalsplit( "ss_verticalsplit" );
+	if ( ss_verticalsplit.GetBool() )
+		ss_verticalsplit.SetValue( 0 );
+
 	RD_UpdateSplitScreenPrompts();
 
 	if ( !engine->IsInGame() || engine->IsDrawingLoadingImage() )
@@ -117,10 +122,10 @@ void CRD_SplitScreen_Join::OnLocalCoopStarted()
 	m_bLocalCoop = true;
 	AssignFirstControllers();
 
-	ConVarRef ss_splitmode( "ss_splitmode" ), sv_pausable( "sv_pausable" );
-	m_nOldSplitMode = ss_splitmode.GetInt();
+	ConVarRef ss_verticalsplit( "ss_verticalsplit" ), sv_pausable( "sv_pausable" );
+	m_nOldVerticalSplit = ss_verticalsplit.GetInt();
 	m_nOldPausable = sv_pausable.GetInt();
-	ss_splitmode.SetValue( 1 );	// two players are above each other
+	ss_verticalsplit.SetValue( 0 );	// two players are above each other; ss_splitmode would be saved in config.cfg
 	sv_pausable.SetValue( 1 );
 }
 
@@ -140,7 +145,7 @@ void CRD_SplitScreen_Join::OnLocalCoopEnded()
 	RD_UpdateSplitScreenPrompts();
 	g_RD_Steam_Input.AssignAllToFirstPlayer();
 
-	ConVarRef( "ss_splitmode" ).SetValue( m_nOldSplitMode );
+	ConVarRef( "ss_verticalsplit" ).SetValue( m_nOldVerticalSplit );
 	ConVarRef( "sv_pausable" ).SetValue( m_nOldPausable );
 }
 

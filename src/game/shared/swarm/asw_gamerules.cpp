@@ -508,6 +508,12 @@ static void UpdateMatchmakingTagsCallback( IConVar *pConVar, const char *pOldVal
 #endif
 }
 
+#ifdef RD_SPLITSCREEN_ENABLED
+// A network variable would change the network tables, and then builds with and without split-screen couldn't play together.
+// Local co-op always has the server and the client in one process, so they can share a value.
+ConVar rd_local_coop( "rd_local_coop", "0", FCVAR_REPLICATED | FCVAR_HIDDEN, "Set by the game when it is local co-op. Changing it does nothing useful." );
+#endif
+
 // moved here for deathmatch
 ConVar asw_marine_names("asw_marine_names", "1", FCVAR_CHEAT | FCVAR_REPLICATED, "Whether to show the marine name");
 ConVar asw_world_healthbars("asw_world_healthbars", "1", FCVAR_CHEAT | FCVAR_REPLICATED, "Shows health bars in the game world");

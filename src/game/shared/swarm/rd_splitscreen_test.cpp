@@ -56,6 +56,10 @@
 #include "vgui/campaignframe.h"
 #include "vgui/campaignpanel.h"
 #include "vgui/nb_button.h"
+#include "c_gameinstructor.h"
+#include "c_baselesson.h"
+#include "hud_basechat.h"
+#include "client_class.h"
 #include "vgui/asw_mission_chooser_frame.h"
 #include <vgui/IInputInternal.h>
 #include <vgui/IVGui.h>
@@ -628,6 +632,8 @@ private:
 			{
 				if ( !IsAccountSafe() )
 				{
+					if ( m_bFromMenu )
+						return;	// KeepMenuGamesSafe goes back to the main menu
 					FOR_EACH_VEC( m_Checks, i )
 						Msg( "[SS-FAIL] client %s: this game could write to the Steam account (maxclients %d, sv_cheats %d)\n", m_Checks[i].Get(), gpGlobals->maxClients, ConVarRef( "sv_cheats" ).GetInt() );
 					Finish();
@@ -995,6 +1001,24 @@ static bool VerifyGuestData( CFmtStr &strReason )
 	bool bSave0 = pPlayer0->ShouldSaveProgress();
 	bool bSave1 = pPlayer1->ShouldSaveProgress();
 	strReason.sprintf( "slot 0 saves=%d (expected 1), slot 1 saves=%d (expected 0)", bSave0 ? 1 : 0, bSave1 ? 1 : 0 );
+#ifdef CLIENT_DLL
+	// all slots have the same file for the hints that were shown
+	const char *szFile = "save/game_instructor_counts.txt";
+	CUtlBuffer before, after;
+	g_pFullFileSystem->ReadFile( szFile, "MOD", before );
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( 1 );
+		C_GameInstructor &instructor = GetGameInstructor();
+		instructor.MarkDisplayed( "Killed By Infestation" );
+		instructor.MarkDisplayed( "Extinguish" );
+		instructor.MarkDisplayed( "Friendly Fire" );
+		instructor.WriteSaveData();
+	}
+	g_pFullFileSystem->ReadFile( szFile, "MOD", after );
+	bool bSame = before.TellPut() == after.TellPut() && !V_memcmp( before.Base(), after.Base(), before.TellPut() );
+	strReason.AppendFormat( ", player 2 changed the saved hints=%d (expected 0)", bSame ? 0 : 1 );
+	bSave1 |= !bSame;
+#endif
 	return bSave0 && !bSave1;
 }
 RD_SPLITSCREEN_CHECK( guestdata, ASW_GS_BRIEFING, NULL, 0.5f, &VerifyGuestData );
@@ -1839,6 +1863,15 @@ static bool VerifyResults( CFmtStr &strReason )
 		VGui_GetHudBounds( n, bx, by, bw, bh );
 		bPass &= pFrame && nSlot == n && x == bx && y == by;
 		strReason.AppendFormat( "player %d: window of player %d at %d,%d; ", n + 1, nSlot + 1, x, y );
+
+		// each player gets their experience once, so nobody else's window may have given it to them again
+		for ( int i = 0; i < 2; i++ )
+		{
+			bool bAwarded = GetClientModeASW()->HasAwardedExperience( C_ASW_Player::GetLocalASWPlayer( i ) );
+			bPass &= bAwarded == ( i == n );
+			if ( bAwarded != ( i == n ) )
+				strReason.AppendFormat( "experience of player %d %s by the window of player %d; ", i + 1, bAwarded ? "added" : "not added", n + 1 );
+		}
 	}
 	return bPass;
 }
@@ -1970,8 +2003,9 @@ static bool VerifySession( CFmtStr &strReason )
 	bool bPass = gpGlobals->maxClients == 4 && ASWGameResource()->IsLocalCoopGame() && !ASWGameResource()->IsOfflineGame();
 #ifdef CLIENT_DLL
 	static ConVarRef ss_splitmode( "ss_splitmode" );
-	strReason.sprintf( "maxclients %d, local co-op %d, offline %d, ss_splitmode %d", gpGlobals->maxClients, ASWGameResource()->IsLocalCoopGame() ? 1 : 0, ASWGameResource()->IsOfflineGame() ? 1 : 0, ss_splitmode.GetInt() );
-	return bPass && ss_splitmode.GetInt() == 1 && CountLocalPlayers() == 4;
+	strReason.sprintf( "maxclients %d, local co-op %d, offline %d, ss_splitmode %d (before %d), ss_verticalsplit %d", gpGlobals->maxClients, ASWGameResource()->IsLocalCoopGame() ? 1 : 0, ASWGameResource()->IsOfflineGame() ? 1 : 0, ss_splitmode.GetInt(), s_nOriginalSplitMode, ConVarRef( "ss_verticalsplit" ).GetInt() );
+	// ss_splitmode is saved in config.cfg
+	return bPass && ss_splitmode.GetInt() == s_nOriginalSplitMode && !ConVarRef( "ss_verticalsplit" ).GetBool() && CountLocalPlayers() == 4;
 #else
 	bool bFirstPlayer = RD_CanClientConnect( "loopback", false, true );
 	bool bGuest = RD_CanClientConnect( "0.0.0.0:0", true, true ) && RD_CanClientConnect( "loopback", true, true );
@@ -2402,7 +2436,15 @@ static bool VerifyNextMission( CFmtStr &strReason )
 	int iState = ASWGameRules() ? ASWGameRules()->GetGameState() : -1;
 	strReason.sprintf( "game state %d, ", iState );
 	DescribePads( strReason );
-	return iState == ASW_GS_BRIEFING && CountLocalPlayers() == 3 && GetPadSlot( 1002 ) == 1 && GetPadSlot( 1003 ) == 2;
+	bool bPass = iState == ASW_GS_BRIEFING && CountLocalPlayers() == 3 && GetPadSlot( 1002 ) == 1 && GetPadSlot( 1003 ) == 2;
+	for ( int i = 0; i < 3; i++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( i );
+		bool bBriefing = GetClientModeASW()->m_hBriefingFrame.Get() != NULL;
+		strReason.AppendFormat( ", player %d has a briefing %d", i + 1, bBriefing ? 1 : 0 );
+		bPass &= bBriefing;
+	}
+	return bPass;
 }
 RD_SPLITSCREEN_CHECK( nextmission, ASW_GS_INGAME, &SetupNextMission, 10.0f, &VerifyNextMission );
 
@@ -3297,12 +3339,44 @@ static void SetupMultiplayer()
 		pPad->OnConnected();
 	ClickTestPad( 0.5f, 1002, "+attack" );
 	RD_SplitScreenTest_QueueCommand( 1.0f, "ss_connect" );
+
+	if ( IGameEvent *pEvent = gameeventmanager->CreateEvent( "player_changename" ) )
+	{
+		pEvent->SetInt( "userid", 1 );
+		pEvent->SetString( "oldname", "ss_old_name" );
+		pEvent->SetString( "newname", "ss_new_name" );
+		gameeventmanager->FireEventClientSide( pEvent );
+	}
+}
+
+// Other builds of the game can only play with this one when the network tables are the same.
+static bool IsNetworkTableChanged()
+{
+	for ( ClientClass *pClass = g_pClientClassHead; pClass; pClass = pClass->m_pNext )
+	{
+		if ( V_strcmp( pClass->GetName(), "CASW_Game_Resource" ) )
+			continue;
+		for ( int i = 0; i < pClass->m_pRecvTable->GetNumProps(); i++ )
+		{
+			if ( V_stristr( pClass->m_pRecvTable->GetProp( i )->GetName(), "localcoop" ) )
+				return true;
+		}
+		return false;
+	}
+	return true;
 }
 
 static bool VerifyMultiplayer( CFmtStr &strReason )
 {
 	strReason.sprintf( "%d places, local co-op %d, %d local players, the controller belongs to player %d", gpGlobals->maxClients, g_RD_SplitScreen_Join.IsLocalCoop() ? 1 : 0, CountLocalPlayers(), GetPadSlot( 1002 ) + 1 );
-	return gpGlobals->maxClients > 1 && engine->IsInGame() && !g_RD_SplitScreen_Join.IsLocalCoop() && CountLocalPlayers() == 1 && !IsValidSplitScreenSlot( 1 ) && GetPadSlot( 1002 ) == 0;
+	char szChat[4096] = "";
+	if ( CBaseHudChat *pChat = CBaseHudChat::GetHudChat() )
+		pChat->GetChatHistory()->GetText( 0, szChat, sizeof( szChat ) );
+	int nLines = 0;
+	for ( const char *szLine = szChat; ( szLine = V_strstr( szLine, "ss_old_name" ) ) != NULL; szLine++ )
+		nLines++;
+	strReason.AppendFormat( ", changed name is %d times in the chat, network tables %s", nLines, IsNetworkTableChanged() ? "changed" : "the same" );
+	return nLines == 1 && !IsNetworkTableChanged() && gpGlobals->maxClients > 1 && engine->IsInGame() && !g_RD_SplitScreen_Join.IsLocalCoop() && CountLocalPlayers() == 1 && !IsValidSplitScreenSlot( 1 ) && GetPadSlot( 1002 ) == 0;
 }
 RD_SPLITSCREEN_CHECK( multiplayer, ASW_GS_BRIEFING, &SetupMultiplayer, 6.0f, &VerifyMultiplayer );
 #endif

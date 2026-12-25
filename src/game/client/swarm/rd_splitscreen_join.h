@@ -68,7 +68,7 @@ private:
 
 	double m_flDisconnectedTime = 0;
 	double m_flNextPauseTime = 0;
-	int m_nOldSplitMode = 0;
+	int m_nOldVerticalSplit = 0;
 	int m_nOldPausable = 0;
 };
 extern CRD_SplitScreen_Join g_RD_SplitScreen_Join;

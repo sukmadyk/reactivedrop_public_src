@@ -15,6 +15,7 @@
 #include "ibriefing.h"
 #include "asw_medal_store.h"
 #include "asw_gamerules.h"
+#include "rd_splitscreen.h"
 #include "rd_steam_input.h"
 #include "briefingtooltip.h"
 #include "controller_focus.h"
@@ -1211,7 +1212,8 @@ void CRD_Collection_Panel_Equipment::OnCommand( const char *command )
 			}
 		}
 
-		if ( C_ASW_Medal_Store *pMedalStore = GetMedalStore() )
+		C_ASW_Medal_Store *pMedalStore = GetMedalStore();
+		if ( pMedalStore && RD_GetPanelSplitScreenSlot( GetVPanel() ) <= 0 )	// guests don't change what the first player has seen
 		{
 			pMedalStore->OnSelectedEquipment( m_bExtra, m_iEquipIndex );
 		}

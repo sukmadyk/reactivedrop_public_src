@@ -47,8 +47,7 @@ public:
 
 	// Is this a game of up to 4 players on one computer? It uses the rules for multiplayer, so IsOfflineGame() is false.
 #ifdef RD_SPLITSCREEN_ENABLED
-	bool IsLocalCoopGame() const { return m_bLocalCoopGame; }
-	CNetworkVar( bool, m_bLocalCoopGame );
+	bool IsLocalCoopGame() const;
 #else
 	bool IsLocalCoopGame() const { return false; }
 #endif

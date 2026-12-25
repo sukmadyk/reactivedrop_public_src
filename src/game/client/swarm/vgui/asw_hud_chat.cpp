@@ -430,7 +430,8 @@ void CHudChat::MsgFunc_RDItemPickupMsg( bf_read &msg )
 	if ( iMessage == 2 )
 	{
 		C_ASW_Player *pLocalPlayer = C_ASW_Player::GetLocalASWPlayer();
-		if ( pLocalPlayer && pPlayer != pLocalPlayer && pLocalPlayer->GetNPC() && pLocalPlayer->GetNPC()->GetHealth() > 0 )
+		// every local player gets this message, but only the first one has an inventory
+		if ( pLocalPlayer && pLocalPlayer->GetSplitScreenPlayerSlot() == 0 && pPlayer != pLocalPlayer && pLocalPlayer->GetNPC() && pLocalPlayer->GetNPC()->GetHealth() > 0 )
 		{
 			for ( int i = 0; i < NUM_RD_CRAFTING_MATERIAL_TYPES; i++ )
 			{

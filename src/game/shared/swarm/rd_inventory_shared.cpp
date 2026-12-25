@@ -4104,7 +4104,7 @@ namespace ReactiveDropInventory
 					s_RD_Inventory_Manager.IncrementStrangePropertyOnEquippedItems( pInhabitableTarget, 42, 1 );
 #ifdef CLIENT_DLL
 					static bool s_bRequestedWormToucherMedal = false;
-					if ( !s_bRequestedWormToucherMedal && pInhabitableTarget->GetCommander() && pInhabitableTarget->GetCommander()->IsLocalPlayer() )
+					if ( !s_bRequestedWormToucherMedal && pInhabitableTarget->GetCommander() && pInhabitableTarget->GetCommander()->IsLocalPlayer() && pInhabitableTarget->GetCommander()->GetSplitScreenPlayerSlot() == 0 )
 					{
 						AddPromoItem( 42 );
 						s_bRequestedWormToucherMedal = true;

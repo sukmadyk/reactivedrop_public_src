@@ -516,6 +516,8 @@ bool CASW_Player::ShouldSaveProgress()
 void CASW_Player::AwardExperience()
 {
 #ifdef CLIENT_DLL
+	// Every local player opens their own results and awards everybody there. The slot of this player remembers that it was done.
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( IsLocalPlayer() ? GetSplitScreenPlayerSlot() : engine->GetActiveSplitScreenPlayerSlot() );
 	if ( !GetClientModeASW() || GetClientModeASW()->HasAwardedExperience( this ) || !ASWGameRules() || !ASWGameResource() )
 		return;
 #else

@@ -773,6 +773,28 @@ void ClientModeASW::FireGameEvent( IGameEvent *event )
 {
 	const char *eventname = event->GetName();
 
+#ifdef RD_SPLITSCREEN_ENABLED
+	// Every slot has a client mode that gets all events, also when nobody plays in the slot.
+	const int nSlot = this == GetFullscreenClientMode() ? 0 : GetSplitScreenPlayerSlot();
+	if ( nSlot > 0 && !IsValidSplitScreenSlot( nSlot ) )
+	{
+		if ( Q_strcmp( "asw_mission_restart", eventname ) == 0 )
+		{
+			// for a guest who joins later
+			m_bLaunchedBriefing = false;
+			m_bLaunchedDebrief = false;
+			m_bTechFailure = false;
+			m_aAchievementsEarned.Purge();
+			m_aAwardedExperience.Purge();
+		}
+		return;
+	}
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( nSlot );
+	const bool bOncePerComputer = nSlot == 0;
+#else
+	const bool bOncePerComputer = true;
+#endif
+
 	if ( Q_strcmp( "mission_failed", eventname ) == 0 )
 	{
 		C_ASW_Player* pPlayer = C_ASW_Player::GetLocalASWPlayer();
@@ -784,7 +806,9 @@ void ClientModeASW::FireGameEvent( IGameEvent *event )
 
 	if ( Q_strcmp( "asw_mission_restart", eventname ) == 0 )
 	{
-		( GET_HUDELEMENT( CHudChat ) )->m_bSkipNextReset = true;
+		// the chat is only there once per computer
+		if ( CHudChat *pChat = GET_HUDELEMENT( CHudChat ) )
+			pChat->m_bSkipNextReset = true;
 
 		ASW_CloseAllWindows();
 		C_ASW_Player* pPlayer = C_ASW_Player::GetLocalASWPlayer();
@@ -794,8 +818,9 @@ void ClientModeASW::FireGameEvent( IGameEvent *event )
 		}
 
 		// re-init some systems
-		GameTimescale()->LevelInitPostEntity();
-		if ( rd_auto_record_stop_on_retry.GetBool() )
+		if ( bOncePerComputer )
+			GameTimescale()->LevelInitPostEntity();
+		if ( bOncePerComputer && rd_auto_record_stop_on_retry.GetBool() )
 		{
 			g_RD_Auto_Record_System.LevelShutdownPreEntity();
 			g_RD_Auto_Record_System.LevelInitPostEntity();
@@ -805,7 +830,7 @@ void ClientModeASW::FireGameEvent( IGameEvent *event )
 		m_aAchievementsEarned.Purge();
 		m_aAwardedExperience.Purge();
 
-		if ( asw_instant_restart_cleanup.GetBool() )
+		if ( bOncePerComputer && asw_instant_restart_cleanup.GetBool() )
 		{
 			// remove all decals
 			engine->ClientCmd( "r_cleardecals\n" );
@@ -823,9 +848,10 @@ void ClientModeASW::FireGameEvent( IGameEvent *event )
 		}
 
 		// Remove any left over particle effects
-		ParticleMgr()->SetRemoveAllParticleEffects();
+		if ( bOncePerComputer )
+			ParticleMgr()->SetRemoveAllParticleEffects();
 	}
-	else if ( Q_strcmp( "game_newmap", eventname ) == 0 )
+	else if ( bOncePerComputer && Q_strcmp( "game_newmap", eventname ) == 0 )
 	{
 		engine->ClientCmd("execifexists newmapsettings\n");
 
@@ -854,7 +880,7 @@ void ClientModeASW::FireGameEvent( IGameEvent *event )
 		{
 			m_aAchievementsEarned.AddToTail( iAchievement );
 		}
-		else
+		else if ( bOncePerComputer )
 		{
 			pPlayer->m_aNonLocalPlayerAchievementsEarned.AddToTail( iAchievement );
 		}
