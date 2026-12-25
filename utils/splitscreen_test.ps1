@@ -47,6 +47,7 @@ $Checks = @(
 	@{ Name = 'solo'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'offline' }
 	@{ Name = 'session'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'prompt_full'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'guests'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'assign'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'prompt_join'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'join'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }

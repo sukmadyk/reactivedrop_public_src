@@ -46,6 +46,8 @@ private:
 	void UpdateJoining();
 	void UpdateMissingPlayers();
 	void UpdateMarineTimes();
+	void UpdateNames();
+	void OnGuestGone( int nSlot );
 	void FreeControllers( int nSlot );
 
 	void OnLocalCoopStarted();
@@ -56,6 +58,10 @@ private:
 	bool m_bConfirmingLeave[MAX_SPLITSCREEN_PLAYERS]{};
 	float m_flLastMarineTime[MAX_SPLITSCREEN_PLAYERS]{};
 	double m_flSlotGoneTime[MAX_SPLITSCREEN_PLAYERS]{};
+	char m_szSentNames[MAX_SPLITSCREEN_PLAYERS][MAX_PLAYER_NAME_LENGTH]{};
+	int m_nNameAttempts[MAX_SPLITSCREEN_PLAYERS]{};
+	double m_flNextNameTime = 0;
+
 	InputHandle_t m_hJoining = 0;
 	double m_flJoinTimeout = 0;
 	bool m_bSlotUsedBeforeJoin[MAX_SPLITSCREEN_PLAYERS]{};

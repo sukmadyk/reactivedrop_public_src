@@ -921,8 +921,28 @@ int GetXPForMedal( int nMedal )
 	return 50;  // TODO: Different XP for different medal types?
 }
 
+#ifdef RD_SPLITSCREEN_ENABLED
+static CASW_Player *GetFirstPlayerOfGuest( CASW_Player *pPlayer )
+{
+	if ( !pPlayer->IsSplitScreenPlayer() )
+		return NULL;
+#ifdef CLIENT_DLL
+	CASW_Player *pFirstPlayer = CASW_Player::GetLocalASWPlayer( 0 );
+#else
+	CASW_Player *pFirstPlayer = ToASW_Player( pPlayer->GetSplitScreenPlayerOwner() );
+#endif
+	return pFirstPlayer != pPlayer ? pFirstPlayer : NULL;
+}
+#endif
+
 int CASW_Player::GetExperience()
 {
+#ifdef RD_SPLITSCREEN_ENABLED
+	// guests have the level of the first player, so they can use the same weapons
+	if ( CASW_Player *pFirstPlayer = GetFirstPlayerOfGuest( this ) )
+		return pFirstPlayer->GetExperience();
+#endif
+
 #ifdef USE_XP_FROM_STEAM
 	return m_iExperience;		// stat taken from steam stats
 #else
@@ -940,6 +960,12 @@ int CASW_Player::GetExperience()
 
 int CASW_Player::GetPromotion()
 {
+#ifdef RD_SPLITSCREEN_ENABLED
+	// guests have the level of the first player, so they can use the same weapons
+	if ( CASW_Player *pFirstPlayer = GetFirstPlayerOfGuest( this ) )
+		return pFirstPlayer->GetPromotion();
+#endif
+
 #ifdef USE_XP_FROM_STEAM
 	return m_iPromotion;		// stat taken from steam stats
 #else

@@ -46,6 +46,7 @@
 #include <vgui_controls/Button.h>
 #include <vgui_controls/Label.h>
 #include "rd_splitscreen_join.h"
+#include "rd_loadout.h"
 #include "vgui/rd_splitscreen_prompt.h"
 #include <vgui/ILocalize.h>
 #include "gameui/swarm/basemodpanel.h"
@@ -689,14 +690,14 @@ private:
 					break;
 				}
 
-				// rd_ss_play: Controllers can't choose their player yet, so give them to the last players.
+				// rd_ss_play: Outside of local co-op, controllers can't choose their player, so give them to the last players.
 				int nControllers = 0;
 				FOR_EACH_VEC( g_RD_Steam_Input.m_Controllers, i )
 					nControllers += g_RD_Steam_Input.m_Controllers[i]->m_bConnected ? 1 : 0;
 				int iPlayer = MAX( m_nPlayers - nControllers, 0 );
 				FOR_EACH_VEC( g_RD_Steam_Input.m_Controllers, i )
 				{
-					if ( g_RD_Steam_Input.m_Controllers[i]->m_bConnected )
+					if ( g_RD_Steam_Input.m_Controllers[i]->m_bConnected && !ASWGameResource()->IsLocalCoopGame() )
 						g_RD_Steam_Input.m_Controllers[i]->m_SplitScreenPlayerIndex = MIN( iPlayer++, m_nPlayers - 1 );
 				}
 				m_iPhase = PHASE_NONE;
@@ -2369,5 +2370,98 @@ static bool VerifyConfirmLeave( CFmtStr &strReason )
 	return s_bStayed && CountLocalPlayers() == 1 && GetPadSlot( 1002 ) == -1;
 }
 RD_SPLITSCREEN_CHECK( confirmleave, ASW_GS_INGAME, &SetupConfirmLeave, 6.0f, &VerifyConfirmLeave );
+#endif
+
+//-----------------------------------------------------------------------------
+// guests: names, weapons and identity are their own, and weapons of the first player don't change
+//-----------------------------------------------------------------------------
+#ifdef CLIENT_DLL
+static int s_iGuestProfile, s_iOldEquip, s_iNewEquip;
+static bool s_bSaveBefore;
+
+static C_ASW_Marine_Resource *GetFirstMarineResource( int nSlot, int *pIndex = NULL )
+{
+	for ( int i = 0; i < ASWGameResource()->GetMaxMarineResources(); i++ )
+	{
+		C_ASW_Marine_Resource *pMR = ASWGameResource()->GetMarineResource( i );
+		if ( !pMR || pMR->GetCommander() != C_ASW_Player::GetLocalASWPlayer( nSlot ) )
+			continue;
+		if ( pIndex )
+			*pIndex = i;
+		return pMR;
+	}
+	return NULL;
+}
+
+static void SetupGuests()
+{
+	s_iGuestProfile = -1;
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 1 );
+	C_ASW_Player::GetLocalASWPlayer( 1 )->RosterSelectMarine( 0 );
+	RD_SplitScreenTest_QueueCommand( 1.5f, "rd_ss_test_change_weapon" );
+}
+
+CON_COMMAND_F( rd_ss_test_change_weapon, "the second player chooses another weapon", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	int iIndex;
+	C_ASW_Marine_Resource *pMR = GetFirstMarineResource( 1, &iIndex );
+	if ( !pMR )
+		return;
+
+	s_iGuestProfile = pMR->GetProfileIndex();
+	s_iOldEquip = RD_GetDefaultEquip( 0, s_iGuestProfile, ASW_INVENTORY_SLOT_PRIMARY );
+	s_iNewEquip = pMR->m_iWeaponsInSlots[ASW_INVENTORY_SLOT_PRIMARY] == ASW_EQUIP_RIFLE ? ASW_EQUIP_SHOTGUN : ASW_EQUIP_RIFLE;
+	s_bSaveBefore = ASWGameRules()->m_bShouldSaveChangedLoadout;
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 1 );
+	C_ASW_Player::GetLocalASWPlayer( 1 )->LoadoutSelectEquip( iIndex, ASW_INVENTORY_SLOT_PRIMARY, s_iNewEquip, k_SteamItemInstanceIDInvalid );
+}
+
+static bool VerifyGuests( CFmtStr &strReason )
+{
+	if ( CountLocalPlayers() != 4 || s_iGuestProfile == -1 || !GetFirstMarineResource( 1 ) )
+	{
+		strReason.sprintf( "%d players, profile %d", CountLocalPlayers(), s_iGuestProfile );
+		return false;
+	}
+
+	int iFirst = RD_GetDefaultEquip( 0, s_iGuestProfile, ASW_INVENTORY_SLOT_PRIMARY );
+	int iGuest = RD_GetDefaultEquip( 1, s_iGuestProfile, ASW_INVENTORY_SLOT_PRIMARY );
+	int iOther = RD_GetDefaultEquip( 2, s_iGuestProfile, ASW_INVENTORY_SLOT_PRIMARY );
+	int iCarried = GetFirstMarineResource( 1 )->m_iWeaponsInSlots[ASW_INVENTORY_SLOT_PRIMARY];
+	bool bSave = ASWGameRules()->m_bShouldSaveChangedLoadout;
+	bool bPass = iFirst == s_iOldEquip && iGuest == s_iNewEquip && iOther == s_iOldEquip && iCarried == s_iNewEquip && bSave == s_bSaveBefore;
+	strReason.sprintf( "weapon %d -> %d: player 1 %d, player 2 %d (carries %d), player 3 %d, save %d (%d)", s_iOldEquip, s_iNewEquip, iFirst, iGuest, iCarried, iOther, bSave ? 1 : 0, s_bSaveBefore ? 1 : 0 );
+
+	const char *szFirstName = C_ASW_Player::GetLocalASWPlayer( 0 )->GetPlayerName();
+	for ( int i = 0; i < 4; i++ )
+	{
+		C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( i );
+		bPass &= pPlayer->GetLevel() == C_ASW_Player::GetLocalASWPlayer( 0 )->GetLevel() && pPlayer->GetExperience() >= 0 && pPlayer->HasFullyJoined();
+		if ( i > 0 )
+			bPass &= !V_strcmp( pPlayer->GetPlayerName(), CFmtStr( "%s (%d)", szFirstName, i + 1 ) );
+		strReason.AppendFormat( "; %s, level %d, joined %d", pPlayer->GetPlayerName(), pPlayer->GetLevel(), pPlayer->HasFullyJoined() ? 1 : 0 );
+	}
+	return bPass;
+}
+RD_SPLITSCREEN_CHECK( guests, ASW_GS_BRIEFING, &SetupGuests, 4.0f, &VerifyGuests );
+#else
+static bool VerifyGuests( CFmtStr &strReason )
+{
+	CUtlVector<CUtlString> IDs;
+	bool bPass = true;
+	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+	{
+		CASW_Player *pPlayer = ToASW_Player( UTIL_PlayerByIndex( i ) );
+		if ( !pPlayer )
+			continue;
+		CUtlString strID = pPlayer->GetASWNetworkID();
+		bPass &= IDs.Find( strID ) == IDs.InvalidIndex();
+		// only what the IDs end with, because the rest is about the user's account
+		strReason.AppendFormat( "player %d is %s, ID ends with \"%s\"; ", i, bPass ? "different" : "the same as somebody", strchr( strID.Get(), '#' ) ? strchr( strID.Get(), '#' ) : "" );
+		IDs.AddToTail( strID );
+	}
+	return bPass && IDs.Count() == 4;
+}
+RD_SPLITSCREEN_CHECK( guests, ASW_GS_BRIEFING, NULL, 4.0f, &VerifyGuests );
 #endif
 #endif

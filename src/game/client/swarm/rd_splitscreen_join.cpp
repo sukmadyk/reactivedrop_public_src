@@ -11,6 +11,7 @@
 #include "rd_steam_input.h"
 #include "matchmaking/imatchframework.h"
 #include "gameui/swarm/basemodpanel.h"
+#include "rd_loadout.h"
 #include "asw_util_shared.h"
 #include "vgui/rd_splitscreen_prompt.h"
 
@@ -93,6 +94,7 @@ void CRD_SplitScreen_Join::Update( float frametime )
 	UpdateJoining();
 	UpdateMissingPlayers();
 	UpdateMarineTimes();
+	UpdateNames();
 
 	if ( m_bWaiting[0] )
 	{
@@ -130,6 +132,11 @@ void CRD_SplitScreen_Join::OnLocalCoopEnded()
 	V_memset( m_bWaiting, 0, sizeof( m_bWaiting ) );
 	V_memset( m_bConfirmingLeave, 0, sizeof( m_bConfirmingLeave ) );
 	V_memset( m_flSlotGoneTime, 0, sizeof( m_flSlotGoneTime ) );
+	V_memset( m_szSentNames, 0, sizeof( m_szSentNames ) );
+	for ( int i = 1; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		RD_ResetGuestEquip( i );
+	}
 	RD_UpdateSplitScreenPrompts();
 	g_RD_Steam_Input.AssignAllToFirstPlayer();
 
@@ -197,10 +204,63 @@ void CRD_SplitScreen_Join::RequestLeave( int nSlot )
 	if ( !m_bLocalCoop || nSlot < 1 || nSlot >= MAX_SPLITSCREEN_PLAYERS || !IsValidSplitScreenSlot( nSlot ) )
 		return;
 
+	OnGuestGone( nSlot );
+	engine->ClientCmd_Unrestricted( CFmtStr( "ss_disconnect %d", nSlot ) );
+}
+
+void CRD_SplitScreen_Join::OnGuestGone( int nSlot )
+{
 	SetConfirmingLeave( nSlot, false );
 	FreeControllers( nSlot );
 	StopWaiting( nSlot );
-	engine->ClientCmd_Unrestricted( CFmtStr( "ss_disconnect %d", nSlot ) );
+	RD_ResetGuestEquip( nSlot );
+	m_szSentNames[nSlot][0] = '\0';
+}
+
+void CRD_SplitScreen_Join::UpdateNames()
+{
+	C_ASW_Player *pFirstPlayer = C_ASW_Player::GetLocalASWPlayer( 0 );
+	if ( !pFirstPlayer || Plat_FloatTime() < m_flNextNameTime )
+		return;
+	m_flNextNameTime = Plat_FloatTime() + 0.5;
+
+	for ( int i = 1; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		C_ASW_Player *pPlayer = IsValidSplitScreenSlot( i ) ? C_ASW_Player::GetLocalASWPlayer( i ) : NULL;
+		if ( !pPlayer )
+			continue;
+
+		// "name (2)", with a shorter name if it doesn't fit
+		char szName[MAX_PLAYER_NAME_LENGTH];
+		CFmtStr strSuffix( " (%d)", i + 1 );
+		V_strncpy( szName, pFirstPlayer->GetPlayerName(), sizeof( szName ) );
+		int nLength = MIN( V_strlen( szName ), int( sizeof( szName ) ) - 1 - strSuffix.Length() );
+		while ( nLength > 0 && ( szName[nLength] & 0xC0 ) == 0x80 )
+			nLength--;	// not in the middle of a character
+		szName[nLength] = '\0';
+		for ( char *p = szName; *p; p++ )
+		{
+			if ( *p == '"' )
+				*p = '\'';
+		}
+		V_strncat( szName, strSuffix, sizeof( szName ) );
+
+		if ( !V_strcmp( pPlayer->GetPlayerName(), szName ) )
+			continue;
+
+		// the server can refuse a name
+		if ( V_strcmp( m_szSentNames[i], szName ) )
+		{
+			V_strncpy( m_szSentNames[i], szName, sizeof( m_szSentNames[i] ) );
+			m_nNameAttempts[i] = 0;
+		}
+		else if ( m_nNameAttempts[i] >= 5 )
+		{
+			continue;
+		}
+		m_nNameAttempts[i]++;
+		engine->ClientCmd_Unrestricted( CFmtStr( "cmd%d name \"%s\"", i + 1, szName ) );
+	}
 }
 
 void CRD_SplitScreen_Join::FreeControllers( int nSlot )
@@ -228,9 +288,7 @@ void CRD_SplitScreen_Join::UpdateMissingPlayers()
 		}
 		else if ( Plat_FloatTime() > m_flSlotGoneTime[i] )
 		{
-			SetConfirmingLeave( i, false );
-			FreeControllers( i );
-			StopWaiting( i );
+			OnGuestGone( i );
 		}
 	}
 }

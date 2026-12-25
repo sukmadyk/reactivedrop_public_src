@@ -3456,6 +3456,18 @@ void CASW_Player::RagdollBlendTest()
 
 const char* CASW_Player::GetASWNetworkID()
 {
+#ifdef RD_SPLITSCREEN_ENABLED
+	CASW_Player *pFirstPlayer = IsSplitScreenPlayer() ? ToASW_Player( GetSplitScreenPlayerOwner() ) : NULL;
+	if ( pFirstPlayer && pFirstPlayer != this )
+	{
+		// Guests share the connection and the Steam account of the first player, but not their marines and place in a saved campaign.
+		static char s_szGuestIDs[MAX_SPLITSCREEN_PLAYERS][64];
+		int nSlot = GetSplitScreenPlayerSlot();
+		V_snprintf( s_szGuestIDs[nSlot], sizeof( s_szGuestIDs[nSlot] ), "%s#%d", pFirstPlayer->GetASWNetworkID(), nSlot + 1 );
+		return s_szGuestIDs[nSlot];
+	}
+#endif
+
 	const char *pszNetworkID = GetNetworkIDString();	
 	if (!Q_strcmp(pszNetworkID, "UNKNOWN") || !Q_strcmp(pszNetworkID, "HLTV") ||
 		!Q_strcmp(pszNetworkID, "STEAM_ID_LAN") || !Q_strcmp(pszNetworkID, "STEAM_ID_PENDING") || 

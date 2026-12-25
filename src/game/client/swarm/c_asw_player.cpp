@@ -102,6 +102,7 @@
 #include "rd_player_reporting.h"
 #include "rd_crafting_defs.h"
 #include "rd_inventory_command.h"
+#include "rd_loadout.h"
 
 #if defined( CASW_Player )
 #undef CASW_Player
@@ -131,9 +132,6 @@ ConVar asw_marine_switch_blend_speed( "asw_marine_switch_blend_speed", "2.5", 0,
 ConVar asw_marine_switch_blend_max_dist( "asw_marine_switch_blend_max_dist", "1500", 0, "Maximum distance apart marines can be for a camera blend to occur" );
 
 // default inventory convars
-extern ConVar asw_default_primary[ASW_NUM_MARINES_PER_LOADOUT];
-extern ConVar asw_default_secondary[ASW_NUM_MARINES_PER_LOADOUT];
-extern ConVar asw_default_extra[ASW_NUM_MARINES_PER_LOADOUT];
 extern ConVar rd_loadout_auto_update;
 
 ConVar asw_particle_count( "asw_particle_count", "0", 0, "Shows how many particles are being drawn" );
@@ -511,9 +509,10 @@ void C_ASW_Player::SendRosterSelectCommand( const char *command, int i, int nPre
 	{
 		COMPILE_TIME_ASSERT( ASW_NUM_MARINE_PROFILES == 8 );
 		// grab default inventory numbers
-		int iPrimary = asw_default_primary[i].GetInt();
-		int iSecondary = asw_default_secondary[i].GetInt();
-		int iExtra = asw_default_extra[i].GetInt();
+		int nSlot = GetSplitScreenPlayerSlot();
+		int iPrimary = RD_GetDefaultEquip( nSlot, i, ASW_INVENTORY_SLOT_PRIMARY );
+		int iSecondary = RD_GetDefaultEquip( nSlot, i, ASW_INVENTORY_SLOT_SECONDARY );
+		int iExtra = RD_GetDefaultEquip( nSlot, i, ASW_INVENTORY_SLOT_EXTRA );
 
 		CASW_EquipItem *pPrimary = g_ASWEquipmentList.GetRegular( iPrimary );
 		if ( pPrimary )
@@ -625,24 +624,9 @@ void C_ASW_Player::LoadoutSelectEquip( int iMarineIndex, int iInvSlot, int iEqui
 			iProfileIndex = pMR->GetProfileIndex();
 			if ( iProfileIndex >= 0 && iProfileIndex < ASW_NUM_MARINE_PROFILES && iInvSlot >= 0 && iInvSlot <= 2 && rd_loadout_auto_update.GetBool() )
 			{
-				COMPILE_TIME_ASSERT( ASW_NUM_MARINE_PROFILES == 8 );
-				ConVar *pEquipIndex = NULL;
-				if ( iInvSlot == 0 )
-				{
-					pEquipIndex = &asw_default_primary[iProfileIndex];
-				}
-				else if ( iInvSlot == 1 )
-				{
-					pEquipIndex = &asw_default_secondary[iProfileIndex];
-				}
-				else
-				{
-					pEquipIndex = &asw_default_extra[iProfileIndex];
-				}
-
-				pEquipIndex->SetValue( iEquipIndex );
-
-				if ( ASWGameRules() )
+				RD_SetDefaultEquip( GetSplitScreenPlayerSlot(), iProfileIndex, iInvSlot, iEquipIndex );
+				// weapons of guests aren't in the settings
+				if ( ASWGameRules() && !IsSplitScreenPlayer() )
 				{
 					ASWGameRules()->m_bShouldSaveChangedLoadout = true;
 				}
@@ -1505,6 +1489,10 @@ void C_ASW_Player::OnDataChanged( DataUpdateType_t updateType )
 
 		if ( IsLocalPlayer( this ) )
 		{
+			// commands for the server go to the active player
+			int nSlot = C_BasePlayer::GetSplitScreenSlotForPlayer( this );
+			ACTIVE_SPLITSCREEN_PLAYER_GUARD( nSlot );
+
 #ifndef USE_XP_FROM_STEAM
 			KeyValues *kv = new KeyValues( "XPUpdate" );
 			kv->SetInt( "xp", m_iExperience );
@@ -1512,7 +1500,8 @@ void C_ASW_Player::OnDataChanged( DataUpdateType_t updateType )
 			engine->ServerCmdKeyValues( kv );		// kv gets deleted in here
 #endif
 
-			if ( ASWGameRules()->GetGameState() == ASW_GS_INGAME && !engine->IsPlayingDemo() )
+			// guests join without loading, and the first player hears the game the whole time
+			if ( nSlot == 0 && ASWGameRules()->GetGameState() == ASW_GS_INGAME && !engine->IsPlayingDemo() )
 			{
 				// we're loading into a game in progress. temporarily block game audio so we don't blow up the player's ears.
 				CLocalPlayerFilter filter;
