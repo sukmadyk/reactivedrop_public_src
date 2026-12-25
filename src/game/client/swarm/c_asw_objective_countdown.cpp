@@ -46,9 +46,9 @@ void C_ASW_Objective_Countdown::OnDataChanged( DataUpdateType_t updateType )
 		// create panel to show countdown timer
 		m_bLaunchedPanel = true;
 
-		FOR_EACH_VALID_SPLITSCREEN_PLAYER( hh )
+		// the countdown is the same for everybody, so it's only in the first player's part of the screen
 		{
-			ACTIVE_SPLITSCREEN_PLAYER_GUARD( hh );
+			ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( 0 );
 
 			CASW_VGUI_Countdown_Panel *pCountdownPanel = new CASW_VGUI_Countdown_Panel( GetClientMode()->GetViewport(), "CountdownPanel", this );
 			vgui::HScheme scheme = RD_LoadSwarmScheme();

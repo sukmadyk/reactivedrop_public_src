@@ -8756,6 +8756,7 @@ void CAlienSwarm::BroadcastSound( const char *sound )
 {
 	CBroadcastRecipientFilter filter;
 	filter.MakeReliable();
+	filter.RemoveSplitScreenPlayers();	// they hear the first player's copy
 
 	UserMessageBegin ( filter, "BroadcastAudio" );
 		WRITE_STRING( sound );
