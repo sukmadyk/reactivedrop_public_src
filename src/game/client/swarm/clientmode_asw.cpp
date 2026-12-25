@@ -769,6 +769,23 @@ void ClientModeASW::LevelShutdown( void )
 	m_fNextProgressUpdate = 0;
 }
 
+void ClientModeASW::OnGuestGone()
+{
+	// the next guest in this slot needs new windows
+	ASW_CloseAllWindows();
+	vgui::DHANDLE<vgui::Frame> *pFrames[] = { &m_hBriefingFrame, &m_hMissionCompleteFrame, &m_hCampaignFrame, &m_hOutroFrame, &m_hInGameBriefingFrame };
+	for ( int i = 0; i < NELEMS( pFrames ); i++ )
+	{
+		if ( pFrames[i]->Get() )
+			pFrames[i]->Get()->MarkForDeletion();
+		*pFrames[i] = NULL;
+	}
+	m_bLaunchedBriefing = false;
+	m_bLaunchedDebrief = false;
+	m_bLaunchedCampaignMap = false;
+	m_bLaunchedOutro = false;
+}
+
 void ClientModeASW::FireGameEvent( IGameEvent *event )
 {
 	const char *eventname = event->GetName();

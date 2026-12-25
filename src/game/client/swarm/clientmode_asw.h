@@ -53,6 +53,8 @@ public:
 
 	void ToggleMessageMode();
 
+	void OnGuestGone();	// the slot of this guest is free
+
 	bool m_bLaunchedBriefing, m_bLaunchedDebrief, m_bLaunchedCampaignMap, m_bLaunchedOutro;
 	vgui::DHANDLE<vgui::Frame> m_hBriefingFrame;
 	vgui::DHANDLE<vgui::Frame> m_hMissionCompleteFrame;

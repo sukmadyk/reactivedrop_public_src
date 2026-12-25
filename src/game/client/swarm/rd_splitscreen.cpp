@@ -128,8 +128,15 @@ public:
 		int nPlayers = 0;
 		for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
 		{
-			if ( IsValidSplitScreenSlot( i ) )
+			bool bValid = IsValidSplitScreenSlot( i );
+			if ( bValid )
 				nPlayers++;
+			if ( i > 0 && m_bValid[i] && !bValid )
+			{
+				ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( i );
+				GetClientModeASW()->OnGuestGone();
+			}
+			m_bValid[i] = bValid;
 		}
 
 		if ( nPlayers != m_nPlayers )
@@ -184,6 +191,7 @@ private:
 	}
 
 	int m_nPlayers = 1;
+	bool m_bValid[MAX_SPLITSCREEN_PLAYERS]{};
 	double m_flApplyTime = 0;
 };
 static CRD_SplitScreenLayout s_SplitScreenLayout;

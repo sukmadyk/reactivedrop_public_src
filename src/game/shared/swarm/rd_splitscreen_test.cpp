@@ -2953,6 +2953,19 @@ static bool VerifyPadReady( CFmtStr &strReason )
 RD_SPLITSCREEN_CHECK( padready, ASW_GS_BRIEFING, &SetupPadReady, 4.5f, &VerifyPadReady );
 
 //-----------------------------------------------------------------------------
+// leavewindows: a guest who left has no windows, and a new one gets them again
+//-----------------------------------------------------------------------------
+static bool VerifyLeaveWindows( CFmtStr &strReason )
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 1 );
+	bool bWindow = GetClientModeASW()->m_hBriefingFrame.Get() != NULL;
+	bool bLaunched = GetClientModeASW()->m_bLaunchedBriefing;
+	strReason.sprintf( "%d players, window of player 2 %d, already opened %d", CountLocalPlayers(), bWindow ? 1 : 0, bLaunched ? 1 : 0 );
+	return CountLocalPlayers() == 1 && !bWindow && !bLaunched;
+}
+RD_SPLITSCREEN_CHECK( leavewindows, ASW_GS_BRIEFING, &SetupLeave, 3.0f, &VerifyLeaveWindows );
+
+//-----------------------------------------------------------------------------
 // tooltips: every player has their own tooltip
 //-----------------------------------------------------------------------------
 static bool VerifyTooltips( CFmtStr &strReason )
