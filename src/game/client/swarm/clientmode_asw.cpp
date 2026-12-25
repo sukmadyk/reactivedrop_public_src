@@ -889,14 +889,13 @@ void ClientModeASW::FireGameEvent( IGameEvent *event )
 }
 
 
-extern vgui::DHANDLE<vgui::Frame> g_hBriefingFrame;
 
 // Close all ASW specific VGUI windows that the player might have open
 void ClientModeASW::ASW_CloseAllWindows()
 {
 	ASW_CloseAllWindowsFrom(GetViewport());
 
-	g_hBriefingFrame = NULL;
+	GetClientModeASW()->m_hBriefingFrame = NULL;
 	m_hMissionCompleteFrame = NULL;
 	GET_FULLSCREEN_HUDELEMENT( CHudMenu )->Reset();
 
@@ -939,6 +938,10 @@ void ClientModeASW::ASW_CloseAllWindowsFrom(vgui::Panel* pPanel)
 
 void ClientModeASW::StartBriefingMusic()
 {
+	// every player has a briefing, one of them plays the music
+	if ( engine->GetActiveSplitScreenPlayerSlot() != 0 )
+		return;
+
 	CLocalPlayerFilter filter;
 	
 	if (!m_pBriefingMusic)		

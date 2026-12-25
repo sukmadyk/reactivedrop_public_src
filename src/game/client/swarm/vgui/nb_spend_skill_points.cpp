@@ -64,6 +64,7 @@ CNB_Spend_Skill_Points::~CNB_Spend_Skill_Points()
 
 void CNB_Spend_Skill_Points::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	LoadControlSettings( "resource/ui/nb_spend_skill_points.res" );
@@ -88,6 +89,7 @@ void CNB_Spend_Skill_Points::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Spend_Skill_Points::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
@@ -98,6 +100,7 @@ void CNB_Spend_Skill_Points::Init()
 
 void CNB_Spend_Skill_Points::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	CASW_Marine_Profile *pProfile = Briefing()->GetMarineProfileByProfileIndex( m_nProfileIndex );
@@ -132,6 +135,7 @@ void CNB_Spend_Skill_Points::OnThink()
 
 void CNB_Spend_Skill_Points::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_stricmp( command, "BackButton" ) )
 	{
 		CNB_Main_Panel::RemoveFromSpendQueue( m_nProfileIndex );

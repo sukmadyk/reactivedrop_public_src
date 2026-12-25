@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_suggest_difficulty.h"
 #include "nb_button.h"
 #include "asw_model_panel.h"
@@ -25,6 +26,7 @@ CNB_Suggest_Difficulty::CNB_Suggest_Difficulty( vgui::Panel *parent, const char 
 
 void CNB_Suggest_Difficulty::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	LoadControlSettings( "resource/ui/nb_suggest_difficulty.res" );
@@ -38,6 +40,7 @@ void CNB_Suggest_Difficulty::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Suggest_Difficulty::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	KeyValues *pKV = new KeyValues( "ItemModelPanel" );
 	pKV->SetInt( "fov", 20 );
 	pKV->SetInt( "start_framed", 0 );
@@ -48,6 +51,7 @@ void CNB_Suggest_Difficulty::PerformLayout()
 
 void CNB_Suggest_Difficulty::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_stricmp( command, "NoButton" ) )
 	{
 		MarkForDeletion();

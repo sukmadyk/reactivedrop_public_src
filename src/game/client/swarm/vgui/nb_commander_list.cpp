@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_commander_list.h"
 #include "vgui_controls/Label.h"
 #include "nb_commander_list_entry.h"
@@ -31,6 +32,7 @@ CNB_Commander_List::~CNB_Commander_List()
 
 void CNB_Commander_List::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	LoadControlSettings( "resource/ui/nb_commander_list.res" );
@@ -38,11 +40,13 @@ void CNB_Commander_List::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Commander_List::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
 void CNB_Commander_List::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	int nSlot = 0;
@@ -71,5 +75,6 @@ void CNB_Commander_List::OnThink()
 
 void CNB_Commander_List::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnCommand( command );
 }

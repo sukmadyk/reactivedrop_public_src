@@ -43,7 +43,6 @@ extern ConVar cam_idealpitch;
 extern ConVar cam_idealyaw;
 extern ConVar rd_deathmatch_loadout_allowed;
 
-extern vgui::DHANDLE<vgui::Frame> g_hBriefingFrame;
 
 // displays the mission objectives in the game resource
 void ListObjectives(void)
@@ -520,8 +519,8 @@ void ShowPlayerList()
 		return;
 	}
 
-	if ( g_hBriefingFrame.Get() )
-		pContainer = new PlayerListContainer( g_hBriefingFrame.Get(), "g_PlayerListFrame" );
+	if ( GetClientModeASW()->m_hBriefingFrame.Get() )
+		pContainer = new PlayerListContainer( GetClientModeASW()->m_hBriefingFrame.Get(), "g_PlayerListFrame" );
 	else if ( GetClientModeASW()->m_hCampaignFrame.Get() )
 		pContainer = new PlayerListContainer( GetClientModeASW()->m_hCampaignFrame.Get(), "g_PlayerListFrame" );
 	else if ( GetClientModeASW()->m_hMissionCompleteFrame.Get() )
@@ -570,7 +569,7 @@ void ShowInGameBriefing()
 		return;
 	}
 
-	BriefingFrame *pBriefingFrame = assert_cast<BriefingFrame *>( g_hBriefingFrame.Get() );
+	BriefingFrame *pBriefingFrame = assert_cast<BriefingFrame *>( GetClientModeASW()->m_hBriefingFrame.Get() );
 	if ( pBriefingFrame )
 	{
 		if ( pBriefingFrame->m_pMainPanel->m_hSubScreen )
@@ -637,23 +636,23 @@ void SelectLoadout( bool bKeepOpen )
 		}
 
 		// now check a team deathmatch panel, if it is shown close it and return
-		if ( g_hBriefingFrame.Get() )
+		if ( GetClientModeASW()->m_hBriefingFrame.Get() )
 		{
 			if ( !bKeepOpen )
 			{
-				// close it // g_hBriefingFrame->Close
+				// close it // GetClientModeASW()->m_hBriefingFrame->Close
 				if ( GetClientModeASW() )
 					GetClientModeASW()->StopBriefingMusic();
-				g_hBriefingFrame->SetDeleteSelfOnClose( true );
-				g_hBriefingFrame->Close();
-				g_hBriefingFrame = NULL;
+				GetClientModeASW()->m_hBriefingFrame->SetDeleteSelfOnClose( true );
+				GetClientModeASW()->m_hBriefingFrame->Close();
+				GetClientModeASW()->m_hBriefingFrame = NULL;
 			}
 		}
 		else
 		{
-			g_hBriefingFrame = new BriefingFrame( GetClientMode()->GetViewport(), "g_BriefingFrame" );
+			GetClientModeASW()->m_hBriefingFrame = new BriefingFrame( GetClientMode()->GetViewport(), "g_BriefingFrame" );
 
-			if ( !g_hBriefingFrame.Get() )
+			if ( !GetClientModeASW()->m_hBriefingFrame.Get() )
 			{
 				Warning( "Error: Briefing frame was closed immediately on opening - game isn't in briefing state?\n" );
 			}
@@ -664,14 +663,14 @@ void SelectLoadout( bool bKeepOpen )
 		/*	At first we check if there is an unclosed panel from team
 			deathmatch and close it
 		*/
-		if ( g_hBriefingFrame.Get() )
+		if ( GetClientModeASW()->m_hBriefingFrame.Get() )
 		{
-			// close it // g_hBriefingFrame->Close
+			// close it // GetClientModeASW()->m_hBriefingFrame->Close
 			if ( GetClientModeASW() )
 				GetClientModeASW()->StopBriefingMusic();
-			g_hBriefingFrame->SetDeleteSelfOnClose( true );
-			g_hBriefingFrame->Close();
-			g_hBriefingFrame = NULL;
+			GetClientModeASW()->m_hBriefingFrame->SetDeleteSelfOnClose( true );
+			GetClientModeASW()->m_hBriefingFrame->Close();
+			GetClientModeASW()->m_hBriefingFrame = NULL;
 		}
 
 		// now check a select marine panel, if it is shown close it and return
@@ -684,8 +683,8 @@ void SelectLoadout( bool bKeepOpen )
 			return;
 		}
 
-		if ( g_hBriefingFrame.Get() )
-			pContainer = new PlayerListContainer( g_hBriefingFrame.Get(), "g_PlayerListFrame" );
+		if ( GetClientModeASW()->m_hBriefingFrame.Get() )
+			pContainer = new PlayerListContainer( GetClientModeASW()->m_hBriefingFrame.Get(), "g_PlayerListFrame" );
 		else if ( GetClientModeASW()->m_hCampaignFrame.Get() )
 			pContainer = new PlayerListContainer( GetClientModeASW()->m_hCampaignFrame.Get(), "g_PlayerListFrame" );
 		else if ( GetClientModeASW()->m_hMissionCompleteFrame.Get() )

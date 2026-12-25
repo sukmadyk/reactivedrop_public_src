@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_promotion_panel.h"
 #include "nb_button.h"
 #include <vgui/ISurface.h>
@@ -42,6 +43,7 @@ CNB_Promotion_Panel::~CNB_Promotion_Panel()
 
 void CNB_Promotion_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	LoadControlSettings( "resource/ui/nb_promotion_panel.res" );
@@ -52,6 +54,7 @@ void CNB_Promotion_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Promotion_Panel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	if ( GetControllerFocus() )
@@ -62,6 +65,7 @@ void CNB_Promotion_Panel::PerformLayout()
 
 void CNB_Promotion_Panel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 
@@ -76,6 +80,7 @@ void CNB_Promotion_Panel::OnThink()
 
 void CNB_Promotion_Panel::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_stricmp( command, "BackButton" ) )
 	{
 		MarkForDeletion();

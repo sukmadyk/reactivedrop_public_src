@@ -97,6 +97,7 @@ void CNB_Select_Marine_Panel::InitMarineList()
 
 void CNB_Select_Marine_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	LoadControlSettings( "resource/ui/nb_select_marine_panel.res" );
@@ -107,6 +108,7 @@ void CNB_Select_Marine_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Select_Marine_Panel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int titlex, titley, titlew, titleh;
@@ -145,6 +147,7 @@ void CNB_Select_Marine_Panel::PerformLayout()
 
 void CNB_Select_Marine_Panel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( GetControllerFocus()->IsControllerMode() )
@@ -230,6 +233,7 @@ vgui::Panel* CNB_Select_Marine_Panel::GetHighlightedEntry()
 
 void CNB_Select_Marine_Panel::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_stricmp( command, "BackButton" ) )
 	{
 		Briefing()->SetChangingWeaponSlot( -1, 0 );

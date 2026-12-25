@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_mission_panel.h"
 #include "vgui_controls/Label.h"
 #include "vgui_controls/ImagePanel.h"
@@ -105,6 +106,7 @@ CNB_Mission_Panel::~CNB_Mission_Panel()
 
 void CNB_Mission_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	LoadControlSettings( "resource/ui/nb_mission_panel.res" );
@@ -134,6 +136,7 @@ void CNB_Mission_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Mission_Panel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	m_pObjectiveList->InvalidateLayout( true );
@@ -155,6 +158,7 @@ void CNB_Mission_Panel::PerformLayout()
 
 void CNB_Mission_Panel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if (!m_bSelectedFirstObjective && GetAlpha()>=200)
@@ -351,6 +355,7 @@ void CNB_Mission_Panel::OnThink()
 
 void CNB_Mission_Panel::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_stricmp( command, "BackButton" ) )
 	{
 		InGameMissionPanelFrame *pParent = dynamic_cast<InGameMissionPanelFrame*>( GetParent() );
@@ -539,6 +544,7 @@ InGameMissionPanelFrame::~InGameMissionPanelFrame()
 
 void InGameMissionPanelFrame::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int border = 0;
@@ -569,6 +575,7 @@ void InGameMissionPanelFrame::PerformLayout()
 
 void InGameMissionPanelFrame::ApplySchemeSettings(vgui::IScheme *scheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(scheme);
 
 	SetPaintBackgroundEnabled(false);

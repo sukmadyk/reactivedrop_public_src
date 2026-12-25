@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "BriefingFrame.h"
 #include "vgui\BriefingImagePanel.h"
 #include "vgui\nb_mission_panel.h"
@@ -93,7 +94,15 @@ void BriefingFrame::OnClose()
 
 void BriefingFrame::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
+
+	// Frames are popups, so they don't follow their parent when the split-screen layout moves it.
+	int x, y, parentX = 0, parentY = 0;
+	GetPos( x, y );
+	GetParent()->LocalToScreen( parentX, parentY );
+	if ( x != parentX || y != parentY )
+		SetPos( 0, 0 );
 
 	for ( int i = 0; i < rd_waste_cpu_in_briefing.GetInt(); i++ )
 	{
@@ -107,8 +116,9 @@ void BriefingFrame::OnThink()
 
 void BriefingFrame::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	SetSize( ScreenWidth() + 1, ScreenHeight() + 1 );
-	SetPos(0,0);
+	SetPos( 0, 0 );
 }
 
 BriefingPreLaunchPanel::BriefingPreLaunchPanel(Panel *parent, const char *panelName) : vgui::Panel(parent, panelName)
@@ -119,12 +129,14 @@ BriefingPreLaunchPanel::BriefingPreLaunchPanel(Panel *parent, const char *panelN
 
 void BriefingPreLaunchPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 	SetBounds(0, 0, ScreenWidth() + 1, ScreenHeight() + 1);
 }
 
 void BriefingPreLaunchPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	m_fFadeAlpha += (gpGlobals->frametime * 255.0f);	// 1 second fade out
 	if (m_fFadeAlpha > 255.0f)
 		m_fFadeAlpha = 255.0f;
@@ -133,10 +145,10 @@ void BriefingPreLaunchPanel::OnThink()
 
 void BriefingPreLaunchPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	SetPaintBackgroundEnabled(true);
 	SetPaintBackgroundType(0);
 	SetBgColor(Color(0,0,0,m_fFadeAlpha));
 }
 
-extern vgui::DHANDLE<vgui::Frame> g_hBriefingFrame;

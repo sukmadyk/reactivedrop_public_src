@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_mission_summary.h"
 #include "vgui_controls/Panel.h"
 #include "vgui_controls/Label.h"
@@ -45,6 +46,7 @@ CNB_Mission_Summary::~CNB_Mission_Summary()
 
 void CNB_Mission_Summary::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	LoadControlSettings( "resource/ui/nb_mission_summary.res" );
@@ -67,6 +69,7 @@ void CNB_Mission_Summary::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Mission_Summary::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	//m_pObjectivesLabel->GetTextImage()->ResizeImageToContent();
@@ -103,6 +106,7 @@ void CNB_Mission_Summary::PerformLayout()
 
 void CNB_Mission_Summary::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( !ASWGameResource() )
@@ -205,6 +209,7 @@ void CNB_Mission_Summary::OnThink()
 
 void CNB_Mission_Summary::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	CNB_Main_Panel *pMainPanel = dynamic_cast<CNB_Main_Panel*>( GetParent() );
 	if ( !pMainPanel )
 	{

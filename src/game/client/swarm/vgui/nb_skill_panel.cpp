@@ -40,6 +40,7 @@ CNB_Skill_Panel::~CNB_Skill_Panel()
 
 void CNB_Skill_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	m_szLastSkillImage[0] = 0;
 
 	BaseClass::ApplySchemeSettings( pScheme );
@@ -49,11 +50,13 @@ void CNB_Skill_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Skill_Panel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
 void CNB_Skill_Panel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( !MarineSkills() || !Briefing() || m_nSkillType == ASW_MARINE_SKILL_INVALID )
@@ -138,6 +141,7 @@ bool CNB_Skill_Panel::CanSpendPoint()
 // NOTE: This function breaks IBriefing abstraction
 void CNB_Skill_Panel::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_stricmp( command, "SpendPoint" ) )
 	{
 		if ( CanSpendPoint() )
@@ -164,6 +168,7 @@ CNB_Skill_Panel_Spending::~CNB_Skill_Panel_Spending()
 
 void CNB_Skill_Panel_Spending::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	m_szLastSkillImage[0] = 0;
 
 	BaseClass::BaseClass::ApplySchemeSettings( pScheme );

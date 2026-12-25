@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 
 #include "nb_main_panel.h"
 #include "vgui_controls/Label.h"
@@ -163,6 +164,7 @@ void CNB_Main_Panel::OnFinishedSpendingSkillPoints()
 
 void CNB_Main_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	if ( rd_legacy_ui.GetString()[0] != '\0' )
@@ -210,11 +212,13 @@ void CNB_Main_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Main_Panel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
 void CNB_Main_Panel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( !Briefing() )
@@ -330,6 +334,7 @@ void CNB_Main_Panel::OnThink()
 
 void CNB_Main_Panel::OnTick()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnTick();
 
 	if ( !rd_draw_briefing_ui.GetBool() )
@@ -495,10 +500,10 @@ void CNB_Main_Panel::SpendSkillPointsOnMarine( int nProfileIndex )
 	m_hSubScreen = pPanel;
 }
 
-extern vgui::DHANDLE<vgui::Frame> g_hBriefingFrame;
 
 void CNB_Main_Panel::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_stricmp( command, "ReadyButton" ) )
 	{
 		// Firstly check if we are in the deathmatch 
@@ -506,12 +511,12 @@ void CNB_Main_Panel::OnCommand( const char *command )
 		{
 			// because briefing frame fades out slowly a user can click the
 			// Ready button one more time and get a crash here, so we do this check
-			if ( g_hBriefingFrame.Get() )
+			if ( GetClientModeASW()->m_hBriefingFrame.Get() )
 			{
 				// for DM we only close the briefing panel
-				g_hBriefingFrame->SetDeleteSelfOnClose( true );
-				g_hBriefingFrame->Close();
-				g_hBriefingFrame = NULL;
+				GetClientModeASW()->m_hBriefingFrame->SetDeleteSelfOnClose( true );
+				GetClientModeASW()->m_hBriefingFrame->Close();
+				GetClientModeASW()->m_hBriefingFrame = NULL;
 			}
 		}
 		else if ( m_bLocalLeader )

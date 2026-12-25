@@ -54,6 +54,7 @@ public:
 	void ToggleMessageMode();
 
 	bool m_bLaunchedBriefing, m_bLaunchedDebrief, m_bLaunchedCampaignMap, m_bLaunchedOutro;
+	vgui::DHANDLE<vgui::Frame> m_hBriefingFrame;
 	vgui::DHANDLE<vgui::Frame> m_hMissionCompleteFrame;
 	vgui::DHANDLE<vgui::Frame> m_hCampaignFrame;
 	vgui::DHANDLE<vgui::Frame> m_hOutroFrame;

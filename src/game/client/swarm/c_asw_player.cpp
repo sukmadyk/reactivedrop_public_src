@@ -291,7 +291,6 @@ BEGIN_ENT_SCRIPTDESC( C_ASW_Player, C_BaseAnimating, "Alien Swarm: Reactive Drop
 	DEFINE_SCRIPTFUNC_NAMED( Script_GetViewNPC, "GetViewNPC", "Returns the currently controlled or spectated NPC." )
 END_SCRIPTDESC();
 
-vgui::DHANDLE<vgui::Frame> g_hBriefingFrame;
 
 C_ASW_Player::C_ASW_Player() :
 	m_iv_angEyeAngles( "C_ASW_Player::m_iv_angEyeAngles" ),
@@ -787,6 +786,8 @@ void C_ASW_Player::LaunchBriefingFrame( void )
 {
 	using namespace vgui;
 
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( GetSplitScreenPlayerSlot() );
+
 	if ( engine->IsLevelMainMenuBackground() )		// don't show briefing on main menu
 	{
 		::input->CAM_ToFirstPerson();
@@ -795,9 +796,9 @@ void C_ASW_Player::LaunchBriefingFrame( void )
 
 	// create the basic frame which holds our briefing panels
 	//Msg("[%d] Assigning briefing frame\n", entindex());
-	g_hBriefingFrame = new BriefingFrame( GetClientMode()->GetViewport(), "g_BriefingFrame" );
+	GetClientModeASW()->m_hBriefingFrame = new BriefingFrame( GetClientMode()->GetViewport(), "g_BriefingFrame" );
 
-	if ( !g_hBriefingFrame.Get() )
+	if ( !GetClientModeASW()->m_hBriefingFrame.Get() )
 	{
 		Msg( "Error: Briefing frame was closed immediately on opening - game isn't in briefing state?\n" );
 	}
@@ -862,14 +863,14 @@ void C_ASW_Player::LaunchCampaignFrame( void )
 
 void C_ASW_Player::CloseBriefingFrame()
 {
-	if ( g_hBriefingFrame.Get() )
+	if ( GetClientModeASW()->m_hBriefingFrame.Get() )
 	{
 		Msg( "C_ASW_Player::CloseBriefingFrame stopping music\n" );
 		if ( GetClientModeASW() )
 			GetClientModeASW()->StopBriefingMusic();
-		g_hBriefingFrame->SetDeleteSelfOnClose( true );
-		g_hBriefingFrame->Close();
-		g_hBriefingFrame = NULL;
+		GetClientModeASW()->m_hBriefingFrame->SetDeleteSelfOnClose( true );
+		GetClientModeASW()->m_hBriefingFrame->Close();
+		GetClientModeASW()->m_hBriefingFrame = NULL;
 
 		FadeInPanel *pFadeIn = dynamic_cast< FadeInPanel * >( GetClientMode()->GetViewport()->FindChildByName( "FadeIn", true ) );
 		if ( pFadeIn )
@@ -1132,7 +1133,7 @@ void C_ASW_Player::ClientThink()
 		if ( ASWGameRules()->GetGameState() != last_state )
 			DevMsg( "[%d] Game rules state changed to %d\n", entindex(), ASWGameRules()->GetGameState() );
 		last_state = ASWGameRules()->GetGameState();
-		if ( ASWGameRules()->GetGameState() == ASW_GS_BRIEFING && !g_hBriefingFrame.Get() && !GetClientModeASW()->m_bLaunchedBriefing )
+		if ( ASWGameRules()->GetGameState() == ASW_GS_BRIEFING && !GetClientModeASW()->m_hBriefingFrame.Get() && !GetClientModeASW()->m_bLaunchedBriefing )
 		{
 			GetClientModeASW()->m_bLaunchedBriefing = true;
 			//Msg("[%d] Launching briefing frame\n", entindex());

@@ -115,6 +115,7 @@ CNB_Lobby_Row::~CNB_Lobby_Row()
 
 void CNB_Lobby_Row::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	if ( rd_legacy_ui.GetString()[0] != '\0' )
@@ -132,11 +133,13 @@ void CNB_Lobby_Row::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Lobby_Row::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
 void CNB_Lobby_Row::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	UpdateDetails();
@@ -468,6 +471,7 @@ extern ConVar developer;
 
 void CNB_Lobby_Row::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	CNB_Main_Panel *pMainPanel = GetMainPanel();
 	if ( !pMainPanel )
 		return;

@@ -31,6 +31,7 @@ BriefingTooltip::~BriefingTooltip()
 
 void BriefingTooltip::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( !m_pTooltipPanel || ( !m_bTooltipIgnoresCursor && !RD_IsCursorOver( m_pTooltipPanel ) ) || !m_bTooltipsEnabled || !m_pTooltipPanel->IsFullyVisible() )
@@ -46,6 +47,7 @@ void BriefingTooltip::OnThink()
 
 void BriefingTooltip::ApplySchemeSettings( IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	SetZPos( 200 );
@@ -131,6 +133,7 @@ void BriefingTooltip::SetTooltip( vgui::Panel *pPanel, const wchar_t *szMainText
 
 void BriefingTooltip::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int mainwide, maintall, subwide, subtall;

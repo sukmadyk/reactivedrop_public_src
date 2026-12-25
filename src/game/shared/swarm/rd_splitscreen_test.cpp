@@ -20,6 +20,9 @@
 #include "rd_splitscreen.h"
 #include "vgui/controller_focus.h"
 #include "clientmode_shared.h"
+#include "clientmode_asw.h"
+#include "asw_briefing.h"
+#include <vgui_controls/Frame.h>
 #include <vgui/IInput.h>
 #include <vgui_controls/Button.h>
 #else
@@ -88,6 +91,10 @@ public:
 			Msg( "[SS-PASS] " SS_DLL_NAME " %s\n", m_pCheck->m_szName );
 		else
 			Msg( "[SS-FAIL] " SS_DLL_NAME " %s: %s\n", m_pCheck->m_szName, strReason.Access() );
+#ifdef CLIENT_DLL
+		// for looking at what the players saw
+		engine->ClientCmd_Unrestricted( CFmtStr( "jpeg ss_%s", m_pCheck->m_szName ) );
+#endif
 		m_pCheck = NULL;
 		return true;
 	}
@@ -989,4 +996,50 @@ static bool VerifyFocus( CFmtStr &strReason )
 	return bFirst && bSecond && bOver && bMouse;
 }
 RD_SPLITSCREEN_CHECK( focus, ASW_GS_BRIEFING, &SetupFocus, 0.5f, &VerifyFocus );
+#endif
+
+#if defined( RD_SPLITSCREEN_ENABLED ) && defined( CLIENT_DLL )
+//-----------------------------------------------------------------------------
+// briefing: every player has a briefing window and selects their own marine
+//-----------------------------------------------------------------------------
+static void SetupBriefing()
+{
+	for ( int n = 0; n < 4; n++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( n );
+		Briefing( n )->SelectMarine( 0, n, -1 );
+	}
+}
+
+static bool VerifyBriefing( CFmtStr &strReason )
+{
+	bool bPass = true;
+	for ( int n = 0; n < 4; n++ )
+	{
+		C_ASW_Player *pPlayer = IsValidSplitScreenSlot( n ) ? C_ASW_Player::GetLocalASWPlayer( n ) : NULL;
+		if ( !pPlayer )
+		{
+			strReason.sprintf( "expected 4 players" );
+			return false;
+		}
+
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( n );
+		vgui::Frame *pFrame = GetClientModeASW()->m_hBriefingFrame.Get();
+		int nSlot = pFrame ? RD_GetPanelSplitScreenSlot( pFrame->GetVPanel() ) : -1;
+		C_ASW_Marine_Resource *pMR = ASWGameResource()->GetFirstMarineResourceForPlayer( pPlayer );
+		int nProfile = pMR ? pMR->GetProfileIndex() : -1;
+		int x = -1, y = -1, bx, by, bw, bh;
+		VGui_GetHudBounds( n, bx, by, bw, bh );
+		if ( pFrame )
+			pFrame->GetPos( x, y );
+		bPass &= pFrame && pFrame->IsVisible() && nSlot == n && nProfile == n && x == bx && y == by;
+
+		int w = 0, h = 0;
+		if ( pFrame )
+			pFrame->GetSize( w, h );
+		strReason.AppendFormat( "player %d: window of player %d at %d,%d %dx%d, marine %d; ", n + 1, nSlot + 1, x, y, w, h, nProfile );
+	}
+	return bPass;
+}
+RD_SPLITSCREEN_CHECK( briefing, ASW_GS_BRIEFING, &SetupBriefing, 3.0f, &VerifyBriefing );
 #endif

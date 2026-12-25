@@ -27,29 +27,34 @@ extern ConVar asw_ignore_need_two_player_requirement;
 extern ConVar asw_marines_max_per_profile;
 extern ConVar asw_marines_max_by_class[NUM_MARINE_CLASSES];
 
-CASW_Briefing* g_pBriefing = NULL;
+static CASW_Briefing *s_pBriefing[MAX_SPLITSCREEN_PLAYERS];
 
-IBriefing* Briefing()
+IBriefing *Briefing( int nSlot )
 {
-	if ( !g_pBriefing )
+	if ( nSlot < 0 )
+		nSlot = engine->GetActiveSplitScreenPlayerSlot();
+	nSlot = clamp( nSlot, 0, MAX_SPLITSCREEN_PLAYERS - 1 );
+
+	if ( !s_pBriefing[nSlot] )
 	{
 		// could return different briefings here to support briefing outside of a map
-		g_pBriefing = new CASW_Briefing();
+		s_pBriefing[nSlot] = new CASW_Briefing( nSlot );
 	}
-	return g_pBriefing;
+	return s_pBriefing[nSlot];
 }
 
-CASW_Briefing::CASW_Briefing()
+CASW_Briefing::CASW_Briefing( int nSlot )
 {
+	m_nSlot = nSlot;
 	m_nLastLobbySlotMappingFrame = -1;
 	m_flLastSelectionChatterTime = 0.0f;
 }
 
 CASW_Briefing::~CASW_Briefing()
 {
-	if ( g_pBriefing == this )
+	if ( s_pBriefing[m_nSlot] == this )
 	{
-		g_pBriefing = NULL;
+		s_pBriefing[m_nSlot] = NULL;
 	}
 }
 
@@ -63,7 +68,7 @@ void CASW_Briefing::UpdateLobbySlotMapping()
 	if ( !ASWGameResource() )
 		return;
 
-	C_ASW_Player *pLocalPlayer = C_ASW_Player::GetLocalASWPlayer();
+	C_ASW_Player *pLocalPlayer = C_ASW_Player::GetLocalASWPlayer( m_nSlot );
 	if ( !pLocalPlayer )
 		return;
 
