@@ -15,7 +15,9 @@
 #include "c_asw_player.h"
 #include "rd_steam_input.h"
 #include "vgui_int.h"
+#include "iasw_client_aim_target.h"
 #else
+#include "asw_inhabitable_npc.h"
 #include "asw_player.h"
 #endif
 
@@ -142,6 +144,28 @@ bool RD_SplitScreenTest_GetFakeAxes( int nSlot, float *flMoveX, float *flMoveY, 
 	return true;
 }
 
+static int s_nOriginalFov;	// before other local players joined
+
+static bool s_bFakeMouse;
+static int s_nFakeMouseX, s_nFakeMouseY;
+
+bool RD_SplitScreenTest_GetFakeMouse( int &x, int &y )
+{
+	if ( s_bFakeMouse )
+	{
+		x = s_nFakeMouseX;
+		y = s_nFakeMouseY;
+	}
+	return s_bFakeMouse;
+}
+
+bool RD_SplitScreenTest_MoveFakeMouse( int x, int y )
+{
+	s_nFakeMouseX = x;
+	s_nFakeMouseY = y;
+	return s_bFakeMouse;
+}
+
 static int CountLocalPlayers()
 {
 	int nPlayers = 0;
@@ -188,6 +212,16 @@ public:
 			engine->ClientCmd_Unrestricted( strCommand );
 		}
 
+		// a simulated controller stays in use even if somebody touches the real mouse or keyboard during the check
+		for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+		{
+			if ( !s_bFakeAxes[i] || !IsValidSplitScreenSlot( i ) )
+				continue;
+			ACTIVE_SPLITSCREEN_PLAYER_GUARD( i );
+			ASWInput()->SetControllerModeMouse( true );
+			ASWInput()->SetControllerModeKeyboard( true );
+		}
+
 		s_Runner.Think();
 
 		if ( m_iPhase == PHASE_NONE || flNow < m_flNextThink )
@@ -232,6 +266,9 @@ private:
 
 	bool NeedsMission() const
 	{
+		if ( !m_Checks.Count() )
+			return true;
+
 		FOR_EACH_VEC( m_Checks, i )
 		{
 			RD_SplitScreenCheck_t *pCheck = RD_SplitScreenCheck_t::Find( m_Checks[i] );
@@ -246,7 +283,14 @@ private:
 		if ( m_iPhase == PHASE_LOAD )
 		{
 			if ( engine->IsInGame() && ASWGameRules() && ASWGameResource() && ASWGameRules()->GetGameState() == ASW_GS_BRIEFING && C_ASW_Player::GetLocalASWPlayer( 0 ) )
+			{
+				// a value that nothing in the game sets on its own
+				extern ConVar fov_desired;
+				if ( m_nPlayers > 1 && m_Checks.Count() )
+					fov_desired.SetValue( 60 );
+				s_nOriginalFov = fov_desired.GetInt();
 				SetPhase( PHASE_PLAYERS, 1 );
+			}
 			return;
 		}
 
@@ -330,11 +374,30 @@ private:
 		{
 			if ( m_iCheck >= m_Checks.Count() )
 			{
-				Finish();
+				if ( m_Checks.Count() )
+				{
+					Finish();
+					break;
+				}
+
+				// rd_ss_play: Controllers can't choose their player yet, so give them to the last players.
+				int nControllers = 0;
+				FOR_EACH_VEC( g_RD_Steam_Input.m_Controllers, i )
+					nControllers += g_RD_Steam_Input.m_Controllers[i]->m_bConnected ? 1 : 0;
+				int iPlayer = MAX( m_nPlayers - nControllers, 0 );
+				FOR_EACH_VEC( g_RD_Steam_Input.m_Controllers, i )
+				{
+					if ( g_RD_Steam_Input.m_Controllers[i]->m_bConnected )
+						g_RD_Steam_Input.m_Controllers[i]->m_SplitScreenPlayerIndex = MIN( iPlayer++, m_nPlayers - 1 );
+				}
+				m_iPhase = PHASE_NONE;
+				engine->ClientCmd_Unrestricted( "rd_ss_status" );
+				Msg( "[SS-READY]\n" );
 				break;
 			}
 
 			RD_SplitScreenTest_ClearFakeAxes();
+			s_bFakeMouse = false;
 			m_bServerDone = false;
 			s_Runner.Start( m_Checks[m_iCheck] );
 			engine->ClientCmd_Unrestricted( CFmtStr( "rd_ss_check_sv %s", m_Checks[m_iCheck].Get() ) );
@@ -373,6 +436,17 @@ CON_COMMAND_F( rd_ss_autotest, "<players 1-4> <check> [more checks]: prepare the
 	}
 
 	s_AutoTest.Start( V_atoi( args[1] ), args, 2 );
+}
+
+CON_COMMAND_F( rd_ss_play, "<players 1-4>: start the mission with local players and leave it running, for trying controllers by hand", FCVAR_CHEAT )
+{
+	if ( args.ArgC() != 2 )
+	{
+		Msg( "Usage: rd_ss_play <players 1-4>\n" );
+		return;
+	}
+
+	s_AutoTest.Start( V_atoi( args[1] ), args, args.ArgC() );
 }
 
 CON_COMMAND_F( rd_ss_server_done, "Used by rd_ss_autotest", FCVAR_CHEAT | FCVAR_HIDDEN )
@@ -496,7 +570,8 @@ RD_SPLITSCREEN_CHECK( guestdata, ASW_GS_BRIEFING, NULL, 0.5f, &VerifyGuestData )
 
 #ifdef CLIENT_DLL
 //-----------------------------------------------------------------------------
-// aim: every player aims in a different direction at the same time
+// aim: every player aims in a different direction at the same time. The angles of the player decide where the weapon shoots;
+// the marine's own angles sway by up to 30 degrees when the marine stands still.
 //-----------------------------------------------------------------------------
 static void SetupAim()
 {
@@ -520,7 +595,7 @@ static bool VerifyAim( CFmtStr &strReason )
 			strReason.sprintf( "player %d has no marine", n + 1 );
 			return false;
 		}
-		flYaw[n] = pNPC->EyeAngles().y;
+		flYaw[n] = pPlayer->EyeAngles().y;
 		bPass &= fabsf( AngleDiff( flYaw[n], flYaw[0] + flOffset[n] ) ) <= 10.0f;
 	}
 
@@ -537,7 +612,47 @@ static bool VerifyAim( CFmtStr &strReason )
 RD_SPLITSCREEN_CHECK( aim, ASW_GS_INGAME, &SetupAim, 2.0f, &VerifyAim );
 
 //-----------------------------------------------------------------------------
-// mouse: the first player aims to the right with the mouse
+// view: only the second player rotates the camera, every cursor stays in its part of the screen, and the field of view doesn't change
+//-----------------------------------------------------------------------------
+static void SetupView()
+{
+	SetupAim();
+	engine->ClientCmd_Unrestricted( "cmd2 rotatecameraleft" );
+}
+
+static bool VerifyView( CFmtStr &strReason )
+{
+	extern ConVar fov_desired;
+
+	bool bPass = true;
+	float flCameraYaw[4];
+	for ( int n = 0; n < 4; n++ )
+	{
+		if ( !IsValidSplitScreenSlot( n ) )
+		{
+			strReason.sprintf( "expected 4 players" );
+			return false;
+		}
+
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( n );
+		int x, y, bx, by, bw, bh;
+		VGui_GetHudBounds( n, bx, by, bw, bh );
+		ASWInput()->GetSimulatedFullscreenMousePos( &x, &y );
+		flCameraYaw[n] = ASWInput()->ASW_GetCameraYaw();
+		bPass &= x >= bx && x < bx + bw && y >= by && y < by + bh;
+		strReason.AppendFormat( "player %d: camera %.1f, cursor %d,%d in %d,%d %dx%d; ", n + 1, flCameraYaw[n], x, y, bx, by, bw, bh );
+	}
+	bPass &= fabsf( AngleDiff( flCameraYaw[1], flCameraYaw[0] ) ) == 90.0f;
+	bPass &= flCameraYaw[2] == flCameraYaw[0] && flCameraYaw[3] == flCameraYaw[0];
+
+	bPass &= fov_desired.GetInt() == s_nOriginalFov;
+	strReason.AppendFormat( "fov_desired %d, before %d", fov_desired.GetInt(), s_nOriginalFov );
+	return bPass;
+}
+RD_SPLITSCREEN_CHECK( view, ASW_GS_INGAME, &SetupView, 2.0f, &VerifyView );
+
+//-----------------------------------------------------------------------------
+// mouse, mouse_split: the first player's marine faces the cursor, which is up and to the right of the center of the player's part of the screen
 //-----------------------------------------------------------------------------
 static int s_nMouseX, s_nMouseY;
 
@@ -546,9 +661,10 @@ static void SetupMouse()
 	int x, y, w, h;
 	VGui_GetHudBounds( 0, x, y, w, h );
 	s_nMouseX = x + w / 2 + h / 4;
-	s_nMouseY = y + h / 2;
+	s_nMouseY = y + h / 2 - h / 4;
 
 	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+	s_bFakeMouse = true;
 	ASWInput()->SetControllerModeMouse( false );
 	ASWInput()->SetFullscreenMousePos( s_nMouseX, s_nMouseY );
 }
@@ -556,14 +672,6 @@ static void SetupMouse()
 static bool VerifyMouse( CFmtStr &strReason )
 {
 	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
-	int x, y;
-	ASWInput()->GetFullscreenMousePos( &x, &y );
-	if ( !engine->IsActiveApp() || abs( x - s_nMouseX ) > 2 || abs( y - s_nMouseY ) > 2 )
-	{
-		strReason.sprintf( "the game window lost focus or something moved the mouse (active=%d, mouse at %d,%d, expected %d,%d), run the check again", engine->IsActiveApp() ? 1 : 0, x, y, s_nMouseX, s_nMouseY );
-		return false;
-	}
-
 	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( 0 );
 	C_ASW_Inhabitable_NPC *pNPC = pPlayer ? pPlayer->GetNPC() : NULL;
 	if ( !pNPC )
@@ -572,12 +680,83 @@ static bool VerifyMouse( CFmtStr &strReason )
 		return false;
 	}
 
-	float flYaw = pNPC->EyeAngles().y;
-	float flExpected = ASWInput()->ASW_GetCameraYaw() - 90.0f;
-	strReason.sprintf( "yaw %.1f, expected %.1f", flYaw, AngleNormalize( flExpected ) );
-	return fabsf( AngleDiff( flYaw, flExpected ) ) <= 10.0f;
+	int x, y;
+	ASWInput()->GetFullscreenMousePos( &x, &y );
+
+	// The camera follows the cursor, so the marine isn't in the center. Compare directions on the screen.
+	Vector vecForward, vecMarine, vecAhead;
+	AngleVectors( QAngle( 0, pPlayer->EyeAngles().y, 0 ), &vecForward );
+	Vector vecGun = pNPC->GetRenderOrigin() + Vector( 0, 0, 45 );
+	ASWInput()->WorldToScreen( vecGun, vecMarine );
+	ASWInput()->WorldToScreen( vecGun + vecForward * 50.0f, vecAhead );
+	float flAngle = RAD2DEG( atan2f( vecMarine.y - vecAhead.y, vecAhead.x - vecMarine.x ) );
+	float flExpected = RAD2DEG( atan2f( vecMarine.y - y, x - vecMarine.x ) );
+	strReason.sprintf( "angle on the screen %.1f, expected %.1f, marine at %.0f,%.0f, mouse at %d,%d, expected %d,%d", flAngle, flExpected, vecMarine.x, vecMarine.y, x, y, s_nMouseX, s_nMouseY );
+	return x == s_nMouseX && y == s_nMouseY && fabsf( AngleDiff( flAngle, flExpected ) ) <= 8.0f;
 }
 RD_SPLITSCREEN_CHECK( mouse, ASW_GS_INGAME, &SetupMouse, 1.5f, &VerifyMouse );
+RD_SPLITSCREEN_CHECK( mouse_split, ASW_GS_INGAME, &SetupMouse, 1.5f, &VerifyMouse );
+#endif
+
+//-----------------------------------------------------------------------------
+// autoaim: every player's autoaim finds an egg that is a bit to the side of where the stick points
+//-----------------------------------------------------------------------------
+static const float s_flAutoaimStickYaw[4] = { 90.0f, 0.0f, -90.0f, 180.0f };	// see SetupAim; the camera is at 90
+#ifdef CLIENT_DLL
+static bool VerifyAutoaim( CFmtStr &strReason )
+{
+	bool bPass = true;
+	for ( int n = 0; n < 4; n++ )
+	{
+		C_ASW_Player *pPlayer = IsValidSplitScreenSlot( n ) ? C_ASW_Player::GetLocalASWPlayer( n ) : NULL;
+		C_ASW_Inhabitable_NPC *pNPC = pPlayer ? pPlayer->GetNPC() : NULL;
+		if ( !pNPC )
+		{
+			strReason.sprintf( "player %d has no marine", n + 1 );
+			return false;
+		}
+
+		int nEggs = 0;
+		float flClosest = 180.0f;
+		FOR_EACH_VEC( IASW_Client_Aim_Target::AutoList(), i )
+		{
+			IASW_Client_Aim_Target *pTarget = static_cast<IASW_Client_Aim_Target *>( IASW_Client_Aim_Target::AutoList()[i] );
+			if ( !pTarget->GetEntity() || pTarget->GetEntity()->Classify() != CLASS_ASW_EGG )
+				continue;
+			nEggs++;
+			float flEggYaw = UTIL_VecToYaw( pTarget->GetEntity()->WorldSpaceCenter() - pNPC->GetAbsOrigin() );
+			flClosest = MIN( flClosest, fabsf( AngleDiff( pPlayer->EyeAngles().y, flEggYaw ) ) );
+		}
+		bPass &= nEggs == 4 && flClosest <= 3.0f && fabsf( AngleDiff( pPlayer->EyeAngles().y, s_flAutoaimStickYaw[n] ) ) >= 5.0f;
+		strReason.AppendFormat( "player %d: stick %.0f, yaw %.1f, %.1f from the closest of %d eggs; ", n + 1, s_flAutoaimStickYaw[n], pPlayer->EyeAngles().y, flClosest, nEggs );
+	}
+	return bPass;
+}
+RD_SPLITSCREEN_CHECK( autoaim, ASW_GS_INGAME, &SetupAim, 2.0f, &VerifyAutoaim );
+#else
+static void SetupAutoaim()
+{
+	for ( int n = 0; n < 4; n++ )
+	{
+		CASW_Player *pPlayer = ToASW_Player( UTIL_PlayerByIndex( n + 1 ) );
+		CBaseEntity *pNPC = pPlayer ? pPlayer->GetNPC() : NULL;
+		CBaseEntity *pEgg = pNPC ? CreateEntityByName( "asw_egg" ) : NULL;
+		if ( !pEgg )
+			continue;
+
+		Vector vecDirection;
+		AngleVectors( QAngle( 0, s_flAutoaimStickYaw[n] + 12.0f, 0 ), &vecDirection );
+		pEgg->SetAbsOrigin( pNPC->GetAbsOrigin() + vecDirection * 100.0f + Vector( 0, 0, 10 ) );
+		DispatchSpawn( pEgg );
+		pEgg->SetMoveType( MOVETYPE_NONE );
+	}
+}
+
+static bool VerifyAutoaim( CFmtStr &strReason )
+{
+	return true;	// the client checks the result
+}
+RD_SPLITSCREEN_CHECK( autoaim, ASW_GS_INGAME, &SetupAutoaim, 0.5f, &VerifyAutoaim );
 #endif
 
 #endif // RD_SPLITSCREEN_ENABLED

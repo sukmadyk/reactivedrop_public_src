@@ -49,6 +49,8 @@ struct ASWPerUserInput_t
 	explicit ASWPerUserInput_t( int nSlot );
 
 	int m_LastMouseX = -1, m_LastMouseY = -1;
+	int m_nForcedMouseX = 0, m_nForcedMouseY = 0;	// set by SetFullscreenMousePos
+	int m_nForcedMouseFrame = -1;
 	float m_flJoypadStartMouseX = 0, m_flJoypadStartMouseY = 0;
 	CHandle<C_ASW_Inhabitable_NPC> m_hLastNPC;
 	bool m_bDontTurnNPC = true;	// set when changing marines, so we don't turn them until the cursor moves
@@ -70,6 +72,7 @@ struct ASWPerUserInput_t
 	Vector m_vecCameraVelocity;
 	float m_fShiftFraction = 0;
 	bool m_bCameraFixed = false;
+	float m_flCameraYaw = 0;
 
 	// it is used for camera Yaw animated changing. If the value is 0.0 then
 	// there is no yaw animation running currently
@@ -105,10 +108,18 @@ public:
 	CASWInput();
 	~CASWInput();
 
+	// The part of the screen that belongs to the active player, in pixels of the whole screen.
+	void				GetViewBounds( int &x, int &y, int &w, int &h );
+	float				GetViewHeightToWidthRatio();
+	// Like debugoverlay->ScreenPosition (returns nonzero for positions that aren't visible), but works outside of painting,
+	// where the engine uses the camera of the player that was drawn last.
+	int					WorldToScreen( const Vector &vecPos, Vector &vecScreen );
+	virtual void		GetWindowCenter( int &x, int &y );	// center of the active player's part, in pixels of the whole screen
 	virtual void		ASW_GetWindowCenter( int&x, int& y )	{ GetWindowCenter(x, y); }
 	virtual	void		GetFullscreenMousePos( int *mx, int *my, int *unclampedx = NULL, int *unclampedy = NULL );
 	virtual	void		SetFullscreenMousePos( int mx, int my );
 	virtual void		GetSimulatedFullscreenMousePos( int *mx, int *my, int *unclampedx = 0, int *unclampedy = 0 );
+	void				GetSimulatedMousePosInView( int *mx, int *my );	// relative to the active player's part, for painting
 	virtual void		GetSimulatedFullscreenMousePosFromController( int *mx, int *my, float fControllerPitch, float fControllerYaw, float flForwardFraction = 0.4f );
 	void				TurnTowardMouse(QAngle& viewangles, CUserCmd *cmd);	// asw	
 

@@ -34,10 +34,16 @@ void RD_SplitScreenTest_QueueCommand( float flDelay, const char *pszCommand );
 void RD_SplitScreenTest_SetFakeAxes( int nSlot, float flMoveX, float flMoveY, float flLookX, float flLookY );
 void RD_SplitScreenTest_ClearFakeAxes();
 bool RD_SplitScreenTest_GetFakeAxes( int nSlot, float *flMoveX, float *flMoveY, float *flLookX, float *flLookY );
+
+// Simulated mouse, so that checks don't depend on the real one, which somebody may be using.
+bool RD_SplitScreenTest_GetFakeMouse( int &x, int &y );
+bool RD_SplitScreenTest_MoveFakeMouse( int x, int y );	// returns false if the mouse isn't simulated
 #endif
 
 #elif defined( CLIENT_DLL )
 
 inline bool RD_SplitScreenTest_GetFakeAxes( int nSlot, float *flMoveX, float *flMoveY, float *flLookX, float *flLookY ) { return false; }
+inline bool RD_SplitScreenTest_GetFakeMouse( int &x, int &y ) { return false; }
+inline bool RD_SplitScreenTest_MoveFakeMouse( int x, int y ) { return false; }
 
 #endif

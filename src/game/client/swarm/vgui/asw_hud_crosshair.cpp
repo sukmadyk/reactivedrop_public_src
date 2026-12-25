@@ -655,7 +655,8 @@ void CASWHudCrosshair::DrawDirectionalCrosshair( int x, int y, int iSize )
 	debugoverlay->ScreenPosition( MarinePos + Vector( 0, 0, 45 ), screenPos );
 
 	int cx, cy, dx, dy;
-	ASWInput()->ASW_GetWindowCenter( cx, cy );
+	cx = ScreenWidth() / 2;
+	cy = ScreenHeight() / 2;
 	dx = x - cx;
 	dy = y - cy;
 	float flDistance = FastSqrt( dx * dx + dy * dy );
@@ -809,7 +810,7 @@ void CASWHudCrosshair::GetCurrentPos( int &x, int &y )
 		mx = 1;
 		my = 1;
 
-		ASWInput()->GetSimulatedFullscreenMousePos( &mx, &my );
+		ASWInput()->GetSimulatedMousePosInView( &mx, &my );
 
 		x = mx;
 		y = my;
@@ -825,7 +826,7 @@ void CASWHudCrosshair::GetCurrentPos( int &x, int &y )
 		}
 		else if ( !IsGameplayCrosshair() )
 		{
-			ASWInput()->GetSimulatedFullscreenMousePos( &x, &y );
+			ASWInput()->GetSimulatedMousePosInView( &x, &y );
 		}
 	}
 }

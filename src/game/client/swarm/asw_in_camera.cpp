@@ -21,7 +21,7 @@ static void SetDesiredCameraYaw( IConVar *pVar, const char *szOldValue, float fl
 		engine->ServerCmd( VarArgs( "rotatecameraexact %f\n", ConVarRef( pVar ).GetFloat() ) );
 	}
 }
-ConVar asw_cam_marine_yaw( "asw_cam_marine_yaw", "90", FCVAR_CHEAT, "Marine Camera: yaw." );
+ConVar asw_cam_marine_yaw( "asw_cam_marine_yaw", "90", FCVAR_CHEAT, "Marine Camera: yaw before a player rotates the camera." );
 ConVar rd_cam_marine_yaw_desired( "rd_cam_marine_yaw_desired", "90", FCVAR_CHEAT, "The desired value of yaw. Camera yaw will linearly blend to the desired value", SetDesiredCameraYaw );
 
 // Marine Camera ConVars.
@@ -156,7 +156,7 @@ float CASWInput::ASW_GetCameraYaw( const float *pfDeathCamInterp /*= NULL*/ )
 
 		fRotate = AngleNormalize( fRotate );
 
-		return ( 1.0f - fDeathCamInterp ) * asw_cam_marine_yaw.GetFloat() + fDeathCamInterp * ( asw_cam_marine_yaw.GetFloat() + fRotate );
+		return ( 1.0f - fDeathCamInterp ) * user.m_flCameraYaw + fDeathCamInterp * ( user.m_flCameraYaw + fRotate );
 	}
 
 	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
@@ -177,11 +177,15 @@ float CASWInput::ASW_GetCameraYaw( const float *pfDeathCamInterp /*= NULL*/ )
 		return pPlayer->EyeAngles().y;
 	}
 
-	if ( pPlayer && asw_cam_marine_yaw.GetFloat() != pPlayer->m_flMovementAxisYaw )
+	if ( pPlayer && user.m_flCameraYaw != pPlayer->m_flMovementAxisYaw )
 	{
-		g_bSendDesiredYaw = false;
-		rd_cam_marine_yaw_desired.SetValue( pPlayer->m_flMovementAxisYaw );
-		g_bSendDesiredYaw = true;
+		// the convar shows the camera of the first player
+		if ( GET_ACTIVE_SPLITSCREEN_SLOT() == 0 )
+		{
+			g_bSendDesiredYaw = false;
+			rd_cam_marine_yaw_desired.SetValue( pPlayer->m_flMovementAxisYaw );
+			g_bSendDesiredYaw = true;
+		}
 
 		if ( !user.m_fCamYawRotStartTime )
 			user.m_fCamYawRotStartTime = gpGlobals->realtime;
@@ -191,7 +195,7 @@ float CASWInput::ASW_GetCameraYaw( const float *pfDeathCamInterp /*= NULL*/ )
 		if ( gpGlobals->realtime >= fCamYawRotEndTime )
 		{
 			// finish rotation
-			asw_cam_marine_yaw.SetValue( pPlayer->m_flMovementAxisYaw );
+			user.m_flCameraYaw = pPlayer->m_flMovementAxisYaw;
 			user.m_fCamYawRotStartTime = 0.0f;
 		}
 		else
@@ -201,26 +205,26 @@ float CASWInput::ASW_GetCameraYaw( const float *pfDeathCamInterp /*= NULL*/ )
 			float fTotalDegreesToChange = 0.0f;
 
 			// handle special situations for 0 and 360 angles
-			if ( asw_cam_marine_yaw.GetFloat() == 270.0f && pPlayer->m_flMovementAxisYaw == 0.0f )
+			if ( user.m_flCameraYaw == 270.0f && pPlayer->m_flMovementAxisYaw == 0.0f )
 			{
 				fTotalDegreesToChange = 90.0f;
 			}
-			else if ( asw_cam_marine_yaw.GetFloat() == 0.0f && pPlayer->m_flMovementAxisYaw == 270.0f )
+			else if ( user.m_flCameraYaw == 0.0f && pPlayer->m_flMovementAxisYaw == 270.0f )
 			{
 				fTotalDegreesToChange = -90.0f;
 			}
 			else
 			{
-				fTotalDegreesToChange = pPlayer->m_flMovementAxisYaw - asw_cam_marine_yaw.GetFloat();
+				fTotalDegreesToChange = pPlayer->m_flMovementAxisYaw - user.m_flCameraYaw;
 			}
 
-			float fNewYaw = asw_cam_marine_yaw.GetFloat() + fTotalDegreesToChange * fRotProgress;
+			float fNewYaw = user.m_flCameraYaw + fTotalDegreesToChange * fRotProgress;
 
 			return fNewYaw;
 		}
 	}
 
-	return asw_cam_marine_yaw.GetFloat();
+	return user.m_flCameraYaw;
 }
 
 extern ConVar fov_desired;
@@ -514,6 +518,9 @@ void CASWInput::ASW_GetCameraLocation( C_ASW_Player *pPlayer, Vector &vecCameraL
 	int nCenterX, nCenterY;
 	ASWInput()->ASW_GetWindowCenter( nCenterX, nCenterY );
 
+	int nViewX, nViewY, nViewWidth, nViewHeight;
+	GetViewBounds( nViewX, nViewY, nViewWidth, nViewHeight );
+
 	// Get the position change.
 	ASWInput()->GetSimulatedFullscreenMousePos( &nMouseX, &nMouseY );
 
@@ -527,7 +534,7 @@ void CASWInput::ASW_GetCameraLocation( C_ASW_Player *pPlayer, Vector &vecCameraL
 
 		// Calculate the camera shift and move the camera.
 		float flShiftX, flShiftY;
-		CalculateCameraShift( pPlayer, ( float )nDeltaX / ( nCenterX * 2.0f ), ( float )nDeltaY / ( nCenterY * 2.0f ), flShiftX, flShiftY );
+		CalculateCameraShift( pPlayer, ( float )nDeltaX / nViewWidth, ( float )nDeltaY / nViewHeight, flShiftX, flShiftY );
 
 		VectorMA( vecCameraLocation, flShiftX, vecCamRight, vecCameraLocation );
 		vecCamUp.z = 0;	// don't want the camera changing z
@@ -608,6 +615,7 @@ void CASWInput::Init_Camera( void )
 
 		user.m_fShiftFraction = 1.0f;
 		user.m_bCameraFixed = false;
+		user.m_flCameraYaw = asw_cam_marine_yaw.GetFloat();
 	}
 }
 

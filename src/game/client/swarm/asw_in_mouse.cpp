@@ -12,9 +12,12 @@
 #include "vgui/isurface.h"
 #include "iasw_client_aim_target.h"
 #include "iclientmode.h"
+#include "vgui_int.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+
+extern ConVar in_forceuser;
 
 ConVar glow_outline_color_active( "glow_outline_color_active", "153 153 204", FCVAR_NONE );
 ConVar glow_outline_color_inactive( "glow_outline_color_inactive", "77 77 77", FCVAR_NONE );
@@ -48,7 +51,7 @@ void CASWInput::ResetMouse( void )
 	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
 	if ( MarineControllingTurret() || ( pPlayer && pPlayer->GetASWControls() != ASWC_TOPDOWN && IsGameplayCrosshair() ) )
 	{
-		GetWindowCenter( x, y );
+		CInput::GetWindowCenter( x, y );	// AccumulateMouse measures from the center of the whole screen
 		user.m_flJoypadStartMouseX = x;
 		user.m_flJoypadStartMouseY = y;
 		SetMousePos( x, y );
@@ -91,9 +94,17 @@ void CASWInput::ApplyMouse( int nSlot, QAngle& viewangles, CUserCmd *cmd, float 
 		return;
 
 	CASW_Hud_Master *pHUDMaster = GET_HUDELEMENT( CASW_Hud_Master );
+	int nViewX, nViewY, nViewWidth, nViewHeight;
+	GetViewBounds( nViewX, nViewY, nViewWidth, nViewHeight );
 	if ( pHUDMaster )
 	{
-		current_posx = clamp( current_posx, pHUDMaster->m_nMouseMinX, pHUDMaster->m_nMouseMaxX );
+		current_posx = clamp( current_posx, nViewX + pHUDMaster->m_nMouseMinX, nViewX + pHUDMaster->m_nMouseMaxX );
+	}
+	if ( VGui_IsSplitScreen() )
+	{
+		// don't let the cursor wander off to the other players
+		current_posx = clamp( current_posx, nViewX, nViewX + nViewWidth - 1 );
+		current_posy = clamp( current_posy, nViewY, nViewY + nViewHeight - 1 );
 	}
 
 	if ( MarineControllingTurret() )
@@ -156,21 +167,12 @@ void CASWInput::GetFullscreenMousePos( int *mx, int *my, int *unclampedx /*=NULL
 	Assert( mx );
 	Assert( my );
 
-	int x, y;
-	GetWindowCenter( x,  y );
+	int x, y, w, h;
+	GetViewBounds( x, y, w, h );
 
 	int		current_posx, current_posy;
 
 	GetMousePos(current_posx, current_posy);
-
-	current_posx -= x;
-	current_posy -= y;
-
-	// Now need to add back in mid point of viewport
-	int w, h;
-	vgui::surface()->GetScreenSize( w, h );
-	current_posx += w  / 2;
-	current_posy += h / 2;
 
 	if ( unclampedx )
 	{
@@ -183,11 +185,11 @@ void CASWInput::GetFullscreenMousePos( int *mx, int *my, int *unclampedx /*=NULL
 	}
 
 	// Clamp
-	current_posx = MAX( 0, current_posx );
-	current_posx = MIN( ScreenWidth(), current_posx );
+	current_posx = MAX( x, current_posx );
+	current_posx = MIN( x + w, current_posx );
 
-	current_posy = MAX( 0, current_posy );
-	current_posy = MIN( ScreenHeight(), current_posy );
+	current_posy = MAX( y, current_posy );
+	current_posy = MIN( y + h, current_posy );
 
 	*mx = current_posx;
 	*my = current_posy;
@@ -199,7 +201,15 @@ void CASWInput::SetFullscreenMousePos( int mx, int my )
 
 	user.m_flJoypadStartMouseX = mx;
 	user.m_flJoypadStartMouseY = my;
-	CInput::SetFullscreenMousePos( mx, my );
+	user.m_nForcedMouseX = mx;
+	user.m_nForcedMouseY = my;
+	user.m_nForcedMouseFrame = gpGlobals->framecount;
+
+	// only one player has the mouse
+	if ( GET_ACTIVE_SPLITSCREEN_SLOT() == in_forceuser.GetInt() )
+	{
+		CInput::SetFullscreenMousePos( mx, my );
+	}
 }
 
 void CASWInput::SetMouseOverEntity( C_BaseEntity* pEnt )

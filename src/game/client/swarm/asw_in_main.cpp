@@ -59,6 +59,26 @@ ConVar asw_mouse_order_dist("asw_mouse_order_dist", "100", 0, "Minimum distance 
 void GetVGUICursorPos( int& x, int& y );
 void SetVGUICursorPos( int x, int y );
 
+// Guests don't have a mouse, so they give orders with the cursor that their controller moves.
+static void GetOrderingCursorPos( int &x, int &y )
+{
+	if ( GET_ACTIVE_SPLITSCREEN_SLOT() == in_forceuser.GetInt() )
+		GetVGUICursorPos( x, y );
+	else
+		ASWInput()->GetSimulatedFullscreenMousePos( &x, &y );
+}
+
+// distance from the center of the player's part of the screen; 1 is its edge
+static void GetOrderingPosRatio( int nCursorX, int nCursorY, float &flRatioX, float &flRatioY )
+{
+	int x, y, w, h;
+	ASWInput()->GetViewBounds( x, y, w, h );
+	w = w >> 1;
+	h = h >> 1;
+	flRatioX = float( nCursorX - ( x + w ) ) / float( w );
+	flRatioY = float( nCursorY - ( y + h ) ) / float( h );
+}
+
 void SelectMarineDown( int iMarine )
 {
 	ASWPerUserInput_t &user = ASWInput()->GetASWPerUser();
@@ -105,17 +125,9 @@ void IN_HoldOrderDown()
 	// if we don't have a marine to order, find one
 	if ( user.m_hOrderTarget.Get() == NULL )
 	{
-		GetVGUICursorPos( user.m_iMarineOrderingStartX, user.m_iMarineOrderingStartY );
-		int x, y;
-		engine->GetScreenSize( x, y );
-		x = x >> 1;
-		y = y >> 1;
-
-		float mx, my;
-		mx = user.m_iMarineOrderingStartX - x;
-		my = user.m_iMarineOrderingStartY - y;
-		float mx_ratio = ( ( float )mx ) / ( ( float )x );
-		float my_ratio = ( ( float )my ) / ( ( float )y );
+		GetOrderingCursorPos( user.m_iMarineOrderingStartX, user.m_iMarineOrderingStartY );
+		float mx_ratio, my_ratio;
+		GetOrderingPosRatio( user.m_iMarineOrderingStartX, user.m_iMarineOrderingStartY, mx_ratio, my_ratio );
 		HUDTraceToWorld( -mx_ratio * 0.5f, -my_ratio * 0.5f, user.m_vecMarineOrderPos );	// store the spot we'll send a marine to
 
 		// find the marine nearest s_vecMarineOrderPos, biased against marines already holding a spot
@@ -138,17 +150,9 @@ void IN_HoldOrderDown()
 	if ( user.m_flMarineDownTime == 0 )
 	{
 		user.m_flMarineDownTime = gpGlobals->curtime;
-		GetVGUICursorPos( user.m_iMarineOrderingStartX, user.m_iMarineOrderingStartY );
-		int x, y;
-		engine->GetScreenSize( x, y );
-		x = x >> 1;
-		y = y >> 1;
-
-		float mx, my;
-		mx = user.m_iMarineOrderingStartX - x;
-		my = user.m_iMarineOrderingStartY - y;
-		float mx_ratio = ( ( float )mx ) / ( ( float )x );
-		float my_ratio = ( ( float )my ) / ( ( float )y );
+		GetOrderingCursorPos( user.m_iMarineOrderingStartX, user.m_iMarineOrderingStartY );
+		float mx_ratio, my_ratio;
+		GetOrderingPosRatio( user.m_iMarineOrderingStartX, user.m_iMarineOrderingStartY, mx_ratio, my_ratio );
 		HUDTraceToWorld( -mx_ratio * 0.5f, -my_ratio * 0.5f, user.m_vecMarineOrderPos, true );	// store the spot we'll send a marine to
 
 		// find the marine nearest s_vecMarineOrderPos, biased against marines already holding a spot
@@ -198,7 +202,7 @@ void IN_HoldOrderUp()
 	{
 		// find how much the mouse has moved
 		int cx, cy;
-		GetVGUICursorPos(cx, cy);
+		GetOrderingCursorPos( cx, cy );
 		int dx = cx - user.m_iMarineOrderingStartX;
 		int dy = cy - user.m_iMarineOrderingStartY;
 		float dist_sqr = dx * dx + dy * dy;
@@ -243,7 +247,7 @@ void UpdateOrderArrow()
 		return;
 	// find how much the mouse has moved
 	int cx, cy;
-	GetVGUICursorPos(cx, cy);
+	GetOrderingCursorPos( cx, cy );
 	int dx = cx - user.m_iMarineOrderingStartX;
 	int dy = cy - user.m_iMarineOrderingStartY;
 	float dist_sqr = dx * dx + dy * dy;
@@ -633,7 +637,7 @@ void CASWInput::CreateMove( int sequence_number, float input_sample_frametime, b
 		}
 
 		Vector vecScreenPos;
-		if ( pAutoAimEnt && !vecHitLocation.IsZero() && !debugoverlay->ScreenPosition( vecHitLocation, vecScreenPos ) )
+		if ( pAutoAimEnt && !vecHitLocation.IsZero() && !WorldToScreen( vecHitLocation, vecScreenPos ) )
 		{
 			tr.endpos = vecHitLocation;
 		}
@@ -683,12 +687,17 @@ void CASWInput::CreateMove( int sequence_number, float input_sample_frametime, b
 	}
 
 	// BenLubar: send the screen size and cursor position to the server
-	cmd->screenw = (short) ScreenWidth();
-	cmd->screenh = (short) ScreenHeight();
+	int x, y, w, h;
+	GetViewBounds( x, y, w, h );
+	cmd->screenw = (short) w;
+	cmd->screenh = (short) h;
 	int mx, my;
-	ASWInput()->GetFullscreenMousePos( &mx, &my );
-	cmd->mousex = (short) mx;
-	cmd->mousey = (short) my;
+	if ( nSlot == in_forceuser.GetInt() )
+		GetFullscreenMousePos( &mx, &my );
+	else
+		GetSimulatedFullscreenMousePos( &mx, &my );
+	cmd->mousex = (short) ( mx - x );
+	cmd->mousey = (short) ( my - y );
 
 	pVerified->m_cmd = *cmd;
 	pVerified->m_crc = cmd->GetChecksum();

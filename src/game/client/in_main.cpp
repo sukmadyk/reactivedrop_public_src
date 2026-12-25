@@ -30,7 +30,7 @@ extern ConVar in_joystick;
 extern ConVar cam_idealpitch;
 extern ConVar cam_idealyaw;
 #ifdef INFESTED_DLL
-extern ConVar asw_cam_marine_yaw;
+#include "asw_input.h"
 #endif
 // For showing/hiding the scoreboard
 #include <game/client/iviewport.h>
@@ -919,7 +919,7 @@ void CInput::ComputeSideMove( int nSlot, CUserCmd *cmd )
 	if ( CAM_IsThirdPerson() && thirdperson_screenspace.GetInt() )
 	{
 #ifdef INFESTED_DLL
-		float ideal_yaw = asw_cam_marine_yaw.GetFloat() - 90.0f;
+		float ideal_yaw = ASWInput()->GetASWPerUser( nSlot ).m_flCameraYaw - 90.0f;
 #else
 		float ideal_yaw = cam_idealyaw.GetFloat();
 #endif
@@ -987,7 +987,7 @@ void CInput::ComputeForwardMove( int nSlot, CUserCmd *cmd )
 	if ( CAM_IsThirdPerson() && thirdperson_screenspace.GetInt() )
 	{
 #ifdef INFESTED_DLL
-		float ideal_yaw = asw_cam_marine_yaw.GetFloat() - 90.0f;
+		float ideal_yaw = ASWInput()->GetASWPerUser( nSlot ).m_flCameraYaw - 90.0f;
 #else
 		float ideal_yaw = cam_idealyaw.GetFloat();
 #endif

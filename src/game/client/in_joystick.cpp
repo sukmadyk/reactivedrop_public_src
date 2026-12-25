@@ -126,7 +126,7 @@ extern ConVar cl_pitchdown;
 extern ConVar cl_pitchup;
 extern ConVar cl_pitchspeed;
 #ifdef INFESTED_DLL
-extern ConVar asw_cam_marine_yaw;
+#include "asw_input.h"
 #endif
 extern ConVar cam_idealpitch;
 extern ConVar cam_idealyaw;
@@ -1129,7 +1129,7 @@ void CInput::JoyStickApplyMovement( CUserCmd *cmd, float joyForwardMove, float j
 	if ( CAM_IsThirdPerson() && thirdperson_screenspace.GetInt() )
 	{
 #ifdef INFESTED_DLL
-		float ideal_yaw = asw_cam_marine_yaw.GetFloat();
+		float ideal_yaw = ASWInput()->GetASWPerUser().m_flCameraYaw;
 #else
 		float ideal_yaw = cam_idealyaw.GetFloat();
 #endif

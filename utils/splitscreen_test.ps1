@@ -12,20 +12,22 @@ utils/splitscreen_test.ps1 -Check aim
 [CmdletBinding()]
 param(
 	[string]$GameDir = $env:RD_SPLIT_TEST_DIR,
-	[Parameter( Mandatory )][string]$Check,
+	[Parameter( Mandatory )][string[]]$Check,
 	[int]$TimeoutSeconds = 180
 )
 
 $ErrorActionPreference = 'Stop'
 
 # Name, number of local players, map, how the game is started. ShouldFail: result expected with -Check all.
-# Focus: the game ignores the mouse unless its window is active, so don't use the computer during these checks.
 $Checks = @(
 	@{ Name = 'selftest_pass'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'selftest_fail'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map'; ShouldFail = $true }
 	@{ Name = 'guestdata'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
-	@{ Name = 'mouse'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map'; Focus = $true }
+	@{ Name = 'mouse'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'mouse_split'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'aim'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'autoaim'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'view'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 )
 
 if ( !$GameDir ) { $GameDir = [Environment]::GetEnvironmentVariable( 'RD_SPLIT_TEST_DIR', 'User' ) }
@@ -34,8 +36,8 @@ if ( !( Test-Path "$GameDir\reactivedrop\bin" ) ) { throw "Not a copy of the gam
 if ( $GameDir -match '[\\/]steamapps[\\/]' ) { throw "Refusing to run tests in a Steam installation: $GameDir" }
 if ( Get-Process reactivedrop -ErrorAction SilentlyContinue ) { throw 'The game is already running.' }
 
-$selected = @( $Checks | Where-Object { $Check -eq 'all' -or $_.Name -eq $Check } )
-if ( !$selected ) { throw "Unknown check: $Check. Known checks: $( ( $Checks | ForEach-Object { $_.Name } ) -join ', ' )" }
+$selected = @( $Checks | Where-Object { $Check -contains 'all' -or $Check -contains $_.Name } )
+if ( !$selected ) { throw "Unknown check: $( $Check -join ', ' ). Known checks: $( ( $Checks | ForEach-Object { $_.Name } ) -join ', ' )" }
 
 $log = "$GameDir\reactivedrop\console.log"
 
@@ -49,7 +51,7 @@ function Read-Log
 }
 
 $exitCode = 0
-foreach ( $group in $selected | Group-Object { "$( $_.Start ) $( $_.Map ) $( $_.Players ) $( $_.Focus )" } )
+foreach ( $group in $selected | Group-Object { "$( $_.Start ) $( $_.Map ) $( $_.Players )" } )
 {
 	$first = $group.Group[0]
 	$names = @( $group.Group | ForEach-Object { $_.Name } )
@@ -63,11 +65,9 @@ foreach ( $group in $selected | Group-Object { "$( $_.Start ) $( $_.Map ) $( $_.
 	$process = Start-Process "$GameDir\reactivedrop.exe" -WorkingDirectory $GameDir -ArgumentList $gameArgs -PassThru
 	$watch = [Diagnostics.Stopwatch]::StartNew()
 	$done = $false
-	$shell = New-Object -ComObject WScript.Shell
 	while ( !$done -and !$process.HasExited -and $watch.Elapsed.TotalSeconds -lt $TimeoutSeconds )
 	{
 		Start-Sleep -Milliseconds 500
-		if ( $first.Focus ) { $null = $shell.AppActivate( $process.Id ) }
 		$done = @( Read-Log ) -contains '[SS-DONE]'
 	}
 	# The game quits on its own after the last check.
