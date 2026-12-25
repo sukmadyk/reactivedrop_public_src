@@ -321,9 +321,16 @@ public:
 		}
 		m_nPlayers = clamp( nPlayers, 1, MAX_SPLITSCREEN_PLAYERS );
 		m_iCheck = 0;
+		m_bStayInBriefing = false;
 		m_bServerDone = true;
 		m_flGiveUpTime = Plat_FloatTime() + 150;
 		SetPhase( PHASE_LOAD, 0 );
+	}
+
+	void Play( int nPlayers, bool bStayInBriefing )
+	{
+		Start( nPlayers, CCommand(), 0 );
+		m_bStayInBriefing = bStayInBriefing;
 	}
 
 	void ServerDone() { m_bServerDone = true; }
@@ -419,7 +426,7 @@ private:
 			if ( nPlayers == m_nPlayers )
 			{
 				engine->ClientCmd_Unrestricted( "ss_splitmode 1" );
-				SetPhase( m_Checks.Count() ? PHASE_CHECK : PHASE_SELECT, 1 );
+				SetPhase( m_Checks.Count() || m_bStayInBriefing ? PHASE_CHECK : PHASE_SELECT, 1 );
 				break;
 			}
 
@@ -519,9 +526,6 @@ private:
 				break;
 			}
 
-			RD_SplitScreenTest_ClearFakeAxes();
-			s_bFakeMouse = false;
-			RemoveFakePad();
 			m_bServerDone = false;
 			s_Runner.Start( m_Checks[m_iCheck] );
 			engine->ClientCmd_Unrestricted( CFmtStr( "rd_ss_check_sv %s", m_Checks[m_iCheck].Get() ) );
@@ -531,8 +535,12 @@ private:
 		case PHASE_CHECK_RUNNING:
 			if ( !s_Runner.IsRunning() && m_bServerDone )
 			{
+				// the server needs to get the released buttons before the next check starts
+				RD_SplitScreenTest_ClearFakeAxes();
+				s_bFakeMouse = false;
+				RemoveFakePad();
 				m_iCheck++;
-				SetPhase( PHASE_CHECK, 0 );
+				SetPhase( PHASE_CHECK, 0.5 );
 			}
 			break;
 		}
@@ -540,6 +548,7 @@ private:
 
 	CUtlVector<CUtlString> m_Checks;
 	int m_nPlayers = 1;
+	bool m_bStayInBriefing = false;
 	int m_iCheck = 0;
 	bool m_bServerDone = true;
 	Phase_t m_iPhase = PHASE_NONE;
@@ -562,15 +571,15 @@ CON_COMMAND_F( rd_ss_autotest, "<players 1-4> <check> [more checks]: prepare the
 	s_AutoTest.Start( V_atoi( args[1] ), args, 2 );
 }
 
-CON_COMMAND_F( rd_ss_play, "<players 1-4>: start the mission with local players and leave it running, for trying controllers by hand", FCVAR_CHEAT )
+CON_COMMAND_F( rd_ss_play, "<players 1-4> [briefing]: start the mission, or only its briefing, with local players and leave it running, for trying controllers by hand", FCVAR_CHEAT )
 {
-	if ( args.ArgC() != 2 )
+	if ( args.ArgC() < 2 )
 	{
-		Msg( "Usage: rd_ss_play <players 1-4>\n" );
+		Msg( "Usage: rd_ss_play <players 1-4> [briefing]\n" );
 		return;
 	}
 
-	s_AutoTest.Start( V_atoi( args[1] ), args, args.ArgC() );
+	s_AutoTest.Play( V_atoi( args[1] ), args.ArgC() > 2 && !V_stricmp( args[2], "briefing" ) );
 }
 
 CON_COMMAND_F( rd_ss_server_done, "Used by rd_ss_autotest", FCVAR_CHEAT | FCVAR_HIDDEN )
@@ -816,7 +825,8 @@ static bool VerifyMouse( CFmtStr &strReason )
 	ASWInput()->WorldToScreen( vecGun + vecForward * 50.0f, vecAhead );
 	float flAngle = RAD2DEG( atan2f( vecMarine.y - vecAhead.y, vecAhead.x - vecMarine.x ) );
 	float flExpected = RAD2DEG( atan2f( vecMarine.y - y, x - vecMarine.x ) );
-	strReason.sprintf( "angle on the screen %.1f, expected %.1f, marine at %.0f,%.0f, mouse at %d,%d, expected %d,%d", flAngle, flExpected, vecMarine.x, vecMarine.y, x, y, s_nMouseX, s_nMouseY );
+	strReason.sprintf( "angle on the screen %.1f, expected %.1f, marine at %.0f,%.0f, mouse at %d,%d, expected %d,%d, controller mode %d %d, camera fixed %d, focus %d", flAngle, flExpected, vecMarine.x, vecMarine.y, x, y, s_nMouseX, s_nMouseY,
+		ASWInput()->GetASWPerUser().m_bControllerModeMouse ? 1 : 0, ASWInput()->GetASWPerUser().m_bControllerModeKeyboard ? 1 : 0, ASWInput()->GetASWPerUser().m_bCameraFixed ? 1 : 0, engine->IsActiveApp() ? 1 : 0 );
 	return x == s_nMouseX && y == s_nMouseY && fabsf( AngleDiff( flAngle, flExpected ) ) <= 8.0f;
 }
 RD_SPLITSCREEN_CHECK( mouse, ASW_GS_INGAME, &SetupMouse, 1.5f, &VerifyMouse );

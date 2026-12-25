@@ -1695,7 +1695,9 @@ void CASWInput::ControllerMove( int nSlot, float frametime, CUserCmd *cmd )
 			}
 			else
 			{
-				if ( !GetPerUser().m_fCameraInterceptingMouse && m_fMouseActive )
+				// a simulated mouse works even when the window of the game is in the background
+				int nFakeMouseX, nFakeMouseY;
+				if ( !GetPerUser().m_fCameraInterceptingMouse && ( m_fMouseActive || RD_SplitScreenTest_GetFakeMouse( nFakeMouseX, nFakeMouseY ) ) )
 				{
 					MouseMove( nSlot, cmd );
 				}
