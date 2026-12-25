@@ -65,6 +65,10 @@ $Checks = @(
 	@{ Name = 'pause'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'lost'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'reconnect'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'samepad'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'firstpad'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'padlist'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'forceready'; Players = 2; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	# players join and leave in the next ones
 	@{ Name = 'leavemission'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'leavecrouched'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }

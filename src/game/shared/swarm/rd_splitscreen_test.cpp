@@ -56,6 +56,7 @@
 #include "vgui/campaignframe.h"
 #include "vgui/campaignpanel.h"
 #include "vgui/nb_button.h"
+#include "vgui/forcereadypanel.h"
 #include "c_gameinstructor.h"
 #include "c_baselesson.h"
 #include "hud_basechat.h"
@@ -2422,6 +2423,90 @@ static bool VerifyReconnect( CFmtStr &strReason )
 RD_SPLITSCREEN_CHECK( reconnect, ASW_GS_INGAME, &SetupReconnect, 3.0f, &VerifyReconnect );
 
 //-----------------------------------------------------------------------------
+// samepad, firstpad, padlist: a controller that was turned off and on again still belongs to its player
+//-----------------------------------------------------------------------------
+CON_COMMAND_F( rd_ss_test_pad_power, "<controller> <0 or 1>: turn a simulated controller off or on", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	CRD_Steam_Controller *pPad = g_RD_Steam_Input.FindController( V_atoi( args[1] ) );
+	if ( pPad && V_atoi( args[2] ) )
+		pPad->OnConnected();
+	else if ( pPad )
+		pPad->OnDisconnected();
+}
+
+static void SetupSamePad()
+{
+	SetupLost();
+	RD_SplitScreenTest_QueueCommand( 1.5f, "rd_ss_test_pad_power 1002 1" );
+}
+
+static bool VerifySamePad( CFmtStr &strReason )
+{
+	strReason.sprintf( "paused %d, waiting %d, ", engine->IsPaused() ? 1 : 0, g_RD_SplitScreen_Join.IsWaitingForController( 1 ) ? 1 : 0 );
+	DescribePads( strReason );
+	return CountLocalPlayers() == 2 && GetPadSlot( 1002 ) == 1 && !engine->IsPaused() && !g_RD_SplitScreen_Join.IsWaitingForController( 1 );
+}
+RD_SPLITSCREEN_CHECK( samepad, ASW_GS_INGAME, &SetupSamePad, 3.0f, &VerifySamePad );
+
+CON_COMMAND_F( rd_ss_test_use_mouse, "the first player starts to use the mouse and keyboard", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+	ASWInput()->SetControllerModeKeyboard( false );
+	ASWInput()->SetControllerModeMouse( false );
+}
+
+static void SetupFirstPad()
+{
+	AddTestPad( 1001, 0 );
+	AddTestPad( 1002, 1 );
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+		ASWInput()->EngageControllerMode();
+	}
+	RD_SplitScreenTest_QueueCommand( 0.5f, "rd_ss_test_pad_power 1001 0" );
+	RD_SplitScreenTest_QueueCommand( 1.5f, "rd_ss_test_use_mouse" );
+	RD_SplitScreenTest_QueueCommand( 2.5f, "rd_ss_test_pad_power 1001 1" );
+	ClickTestPad( 3.0f, 1001, "+use" );
+}
+
+static bool VerifyFirstPad( CFmtStr &strReason )
+{
+	strReason.sprintf( "paused %d, ", engine->IsPaused() ? 1 : 0 );
+	DescribePads( strReason );
+	return CountLocalPlayers() == 2 && GetPadSlot( 1001 ) == 0 && GetPadSlot( 1002 ) == 1 && !engine->IsPaused();
+}
+RD_SPLITSCREEN_CHECK( firstpad, ASW_GS_INGAME, &SetupFirstPad, 6.0f, &VerifyFirstPad );
+
+// Steam has a list of connected controllers, in case it doesn't report a change.
+static int s_iPadListSlots[3];
+static bool s_bPadListNew;
+static void SetupPadList()
+{
+	CRD_Steam_Controller *pPad = AddTestPad( 1002, 1 );
+	const InputHandle_t hOld = 1002, hNew = 1003;
+	g_RD_Steam_Input.SyncControllers( &hOld, 1 );
+	s_iPadListSlots[0] = GetPadSlot( 1002 );
+	g_RD_Steam_Input.SyncControllers( NULL, 0 );	// once can be a mistake
+	s_iPadListSlots[1] = GetPadSlot( 1002 );
+	g_RD_Steam_Input.SyncControllers( NULL, 0 );
+	s_iPadListSlots[2] = pPad->m_bConnected ? GetPadSlot( 1002 ) : -1;
+	g_RD_Steam_Input.SyncControllers( &hNew, 1 );
+	CRD_Steam_Controller *pNew = g_RD_Steam_Input.FindController( 1003 );
+	s_bPadListNew = pNew && pNew->m_bConnected;
+	FOR_EACH_VEC( g_RD_Steam_Input.m_Controllers, i )
+		g_RD_Steam_Input.m_Controllers[i]->m_bSeenBySteam = false;	// the real list doesn't have simulated ones
+	ClickTestPad( 1.5f, 1003, "+use" );
+}
+
+static bool VerifyPadList( CFmtStr &strReason )
+{
+	strReason.sprintf( "player of the controller: listed %d, missing once %d, missing twice %d; new controller connected %d, paused %d, ", s_iPadListSlots[0] + 1, s_iPadListSlots[1] + 1, s_iPadListSlots[2] + 1, s_bPadListNew ? 1 : 0, engine->IsPaused() ? 1 : 0 );
+	DescribePads( strReason );
+	return s_iPadListSlots[0] == 1 && s_iPadListSlots[1] == 1 && s_iPadListSlots[2] == -1 && s_bPadListNew && CountLocalPlayers() == 2 && GetPadSlot( 1003 ) == 1 && !engine->IsPaused();
+}
+RD_SPLITSCREEN_CHECK( padlist, ASW_GS_INGAME, &SetupPadList, 3.0f, &VerifyPadList );
+
+//-----------------------------------------------------------------------------
 // nextmission: everybody stays when the mission restarts
 //-----------------------------------------------------------------------------
 static void SetupNextMission()
@@ -2976,8 +3061,72 @@ static bool VerifyCampaign( CFmtStr &strReason )
 	return bPass && iEquip == s_iCampaignEquip && s_iCampaignCarried == s_iCampaignEquip;
 }
 RD_SPLITSCREEN_CHECK( campaign, ASW_GS_INGAME, &SetupCampaign, 80.0f, &VerifyCampaign );
+
+//-----------------------------------------------------------------------------
+// forceready: the first player restarts the mission from the results with a controller, when the guest isn't ready
+//-----------------------------------------------------------------------------
+static bool s_bForceOpened[2], s_bForceCanceled;
+
+CON_COMMAND_F( rd_ss_test_force, "<open, check or left>", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+	CControllerFocus *pFocus = GetControllerFocus( 0 );
+	if ( !V_strcmp( args[1], "open" ) && GetResultsPanel( 0 ) )
+	{
+		GetResultsPanel( 0 )->OnCommand( "Restart" );
+		s_bForceOpened[s_bForceCanceled ? 1 : 0] = g_hPopupDialog.Get() != NULL;
+	}
+	else if ( !V_strcmp( args[1], "check" ) )
+	{
+		s_bForceCanceled = s_bForceOpened[0] && !g_hPopupDialog.Get();
+	}
+	else if ( !V_strcmp( args[1], "left" ) )
+	{
+		pFocus->OnControllerButtonPressed( pFocus->m_KeyNum[CControllerFocus::JF_KEY_LEFT] );
+		pFocus->OnControllerButtonReleased( pFocus->m_KeyNum[CControllerFocus::JF_KEY_LEFT] );
+	}
+}
+
+static void SetupForceReady()
+{
+	AddTestPad( 1001, 0 );
+	AddTestPad( 1002, 1 );
+	s_bForceOpened[0] = s_bForceOpened[1] = s_bForceCanceled = false;
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+		ASWInput()->EngageControllerMode();
+	}
+	RD_SplitScreenTest_QueueCommand( 7.0f, "rd_ss_test_force open" );
+	ClickTestPad( 8.0f, 1001, "+rd_menu_confirm" );	// "wait" is chosen first
+	RD_SplitScreenTest_QueueCommand( 9.0f, "rd_ss_test_force check" );
+	RD_SplitScreenTest_QueueCommand( 9.5f, "rd_ss_test_force open" );
+	RD_SplitScreenTest_QueueCommand( 10.5f, "rd_ss_test_force left" );
+	RD_SplitScreenTest_QueueCommand( 11.0f, "jpeg ss_forceready_window" );
+	ClickTestPad( 11.5f, 1001, "+rd_menu_confirm" );
+}
+
+static bool VerifyForceReady( CFmtStr &strReason )
+{
+	int iState = ASWGameRules() ? ASWGameRules()->GetGameState() : -1;
+	vgui::Panel *pPanel = GetControllerFocus( 0 )->GetFocusPanel();
+	strReason.sprintf( "window opened %d, closed by the first button %d, opened again %d, still open %d, game state %d, chosen %s", s_bForceOpened[0] ? 1 : 0, s_bForceCanceled ? 1 : 0, s_bForceOpened[1] ? 1 : 0, g_hPopupDialog.Get() ? 1 : 0, iState, pPanel ? pPanel->GetName() : "nothing" );
+	return s_bForceOpened[0] && s_bForceCanceled && s_bForceOpened[1] && !g_hPopupDialog.Get() && iState == ASW_GS_BRIEFING;
+}
+RD_SPLITSCREEN_CHECK( forceready, ASW_GS_INGAME, &SetupForceReady, 22.0f, &VerifyForceReady );
 #else
 RD_SPLITSCREEN_CHECK( campaign, ASW_GS_INGAME, &SetupResults, 1.0f, &VerifyResults );
+
+static void SetupForceReady()
+{
+	ASWGameRules()->m_fBriefingStartedTime = gpGlobals->curtime - 60.0f;	// the button works 30 seconds after the briefing
+	SetupResults();
+}
+
+static bool VerifyForceReady( CFmtStr &strReason )
+{
+	return true;
+}
+RD_SPLITSCREEN_CHECK( forceready, ASW_GS_INGAME, &SetupForceReady, 22.0f, &VerifyForceReady );
 #endif
 //-----------------------------------------------------------------------------
 // menu_mouse, menu_pad, menu_legacy: starts local co-op like a player does, from the button in the main menu to the briefing

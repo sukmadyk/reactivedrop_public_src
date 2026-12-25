@@ -101,15 +101,23 @@ void CControllerFocus::AddToFocusList( vgui::Panel *pPanel, bool bClickOnFocus, 
 	Focus.iModalScope = m_iModalScope;
 	Focus.bClickOnFocus = bClickOnFocus;
 	Focus.bModal = bModal;
-	if ( bModal )
-		m_iModal++;
 	vgui::PHandle hOtherPanel;
 	for ( int i = 0; i < m_FocusAreas.Count(); i++ )
 	{
 		hOtherPanel = m_FocusAreas[i].hPanel;
 		if ( hOtherPanel.Get() == Focus.hPanel.Get() )	// check if it's already here
+		{
+			// buttons add themselves, and then a window adds them again as modal
+			if ( bModal && !m_FocusAreas[i].bModal )
+			{
+				m_FocusAreas[i].bModal = true;
+				m_iModal++;
+			}
 			return;
+		}
 	}
+	if ( bModal )
+		m_iModal++;
 	if ( rd_debug_controller_focus.GetBool() )
 		Msg( "[CF] adding panel to controller focus list: %s:%s\n", pPanel->GetName(), pPanel->GetClassName() );
 	//if (GetFocusPanel() == NULL)

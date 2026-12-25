@@ -274,6 +274,8 @@ void CRD_SplitScreen_Join::FreeControllers( int nSlot )
 	{
 		if ( g_RD_Steam_Input.m_Controllers[i]->m_SplitScreenPlayerIndex == nSlot )
 			g_RD_Steam_Input.AssignController( g_RD_Steam_Input.m_Controllers[i]->m_hController, -1 );
+		if ( g_RD_Steam_Input.m_Controllers[i]->m_nLostSlot == nSlot )
+			g_RD_Steam_Input.m_Controllers[i]->m_nLostSlot = -1;
 	}
 }
 

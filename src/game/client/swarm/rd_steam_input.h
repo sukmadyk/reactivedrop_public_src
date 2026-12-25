@@ -24,6 +24,8 @@ public:
 	CRD_Steam_Controller *FindOrAddController( InputHandle_t hController );
 	int GetJoystickCount();
 	bool HasController( int nSlot ) const;
+	// Connects and disconnects controllers if Steam didn't report it.
+	void SyncControllers( const InputHandle_t *pConnected, int nConnected );
 	void AssignController( InputHandle_t hController, int nSlot );	// -1 is a free controller, see CRD_SplitScreen_Join
 	void AssignAllToFirstPlayer();
 	// In split-screen, controllers belong to players by their Steam Input assignment. The engine reads the same
@@ -68,6 +70,7 @@ public:
 		InputAnalogActionHandle_t Look;
 		InputAnalogActionHandle_t MenuNavigate;
 	} m_AnalogActions;
+	double m_flNextSyncTime{};
 	InputHandle_t m_hLastControllerWithEvent{};
 	float m_flLastInputTime{};
 };
@@ -97,6 +100,10 @@ public:
 	const InputHandle_t m_hController;
 	bool m_bConnected;
 	bool m_bJustChangedActionSet;
+	bool m_bSeenBySteam;	// false for simulated controllers
+	int m_nMissingFromSteam;
+	int m_nLostSlot;	// the player who had this controller when it was disconnected, or -1
+	bool m_bForceActionSet;
 	int m_SplitScreenPlayerIndex;
 	Color m_LastPlayerColor;
 

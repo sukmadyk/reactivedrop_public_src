@@ -138,6 +138,11 @@ void ForceReadyPanel::PerformLayout()
 	
 	m_pForceButton->SetBounds(ScreenWidth() * 0.5f - (button_wide + button_padding), button_top, button_wide, button_height);
 	m_pCancelButton->SetBounds(ScreenWidth() * 0.5f + button_padding, button_top, button_wide, button_height);
+
+	// the button was chosen before it had a position, and a click needs the cursor to be over it
+	vgui::Panel *pFocus = GetControllerFocus()->GetFocusPanel();
+	if ( GetControllerFocus()->IsControllerMode() && ( pFocus == m_pForceButton || pFocus == m_pCancelButton ) )
+		GetControllerFocus()->SetFocusPanel( pFocus, false );
 }
 
 void ForceReadyPanel::OnThink()
