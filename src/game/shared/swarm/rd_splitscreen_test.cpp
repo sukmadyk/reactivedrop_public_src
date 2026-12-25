@@ -3206,14 +3206,14 @@ CON_COMMAND_F( rd_ss_test_menu, "<mouse, pad or legacy>: start local co-op from 
 		s_nMenuWait = 0;
 	}
 
-	if ( s_iMenuStep == NELEMS( s_szMenuSteps ) - 1 )
-		ConVarRef( "rd_legacy_ui" ).SetValue( "" );	// saved in the settings
-	else
+	if ( s_iMenuStep != NELEMS( s_szMenuSteps ) - 1 )
 		RD_SplitScreenTest_QueueCommand( 0.25f, "rd_ss_test_menu" );
 }
 
 static bool VerifyMenu( CFmtStr &strReason )
 {
+	ConVarRef( "rd_legacy_ui" ).SetValue( "" );	// saved in the settings
+
 	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
 	bool bPad = ASWInput()->ControllerModeActive();
 	strReason.sprintf( "%slocal co-op %d, %d players, player 1 uses a %s (expected %s), their controller belongs to player %d", s_strMenuProblems.Get(), ASWGameResource()->IsLocalCoopGame() ? 1 : 0,
