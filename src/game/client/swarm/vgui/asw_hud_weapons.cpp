@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "hud.h"
 #include "hud_macros.h"
 #include "view.h"
@@ -83,7 +84,7 @@ private:
 CASWHudWeapons::CASWHudWeapons( const char *pElementName ) : CASW_HudElement( pElementName ), CHudNumericDisplay(NULL, "ASWHudWeapons")
 {
 	SetHiddenBits( HIDEHUD_PLAYERDEAD | HIDEHUD_REMOTE_TURRET);
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 	m_hWeaponHUDFont = vgui::INVALID_FONT;
 

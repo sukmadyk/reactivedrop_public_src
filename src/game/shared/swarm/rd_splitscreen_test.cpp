@@ -24,7 +24,10 @@
 #include "asw_briefing.h"
 #include <vgui_controls/Frame.h>
 #include <vgui/IInput.h>
+#include <vgui/ISurface.h>
+#include <vgui/IScheme.h>
 #include <vgui_controls/Button.h>
+#include <vgui_controls/Label.h>
 #else
 #include "asw_inhabitable_npc.h"
 #include "asw_player.h"
@@ -402,6 +405,7 @@ private:
 			int nPlayers = CountLocalPlayers();
 			if ( nPlayers == m_nPlayers )
 			{
+				engine->ClientCmd_Unrestricted( "ss_splitmode 1" );
 				SetPhase( NeedsMission() ? PHASE_SELECT : PHASE_CHECK, 1 );
 				break;
 			}
@@ -1042,4 +1046,87 @@ static bool VerifyBriefing( CFmtStr &strReason )
 	return bPass;
 }
 RD_SPLITSCREEN_CHECK( briefing, ASW_GS_BRIEFING, &SetupBriefing, 3.0f, &VerifyBriefing );
+#endif
+
+#if defined( RD_SPLITSCREEN_ENABLED ) && defined( CLIENT_DLL )
+//-----------------------------------------------------------------------------
+// layout, layout_hud: windows and the HUD stay in their player's part of the screen, with smaller fonts
+//-----------------------------------------------------------------------------
+static void CheckInside( vgui::Panel *pPanel, int bx, int by, int bw, int bh, CUtlString &strOutside, int &nOutside )
+{
+	for ( int i = 0; i < pPanel->GetChildCount(); i++ )
+	{
+		vgui::Panel *pChild = pPanel->GetChild( i );
+		if ( !pChild->IsVisible() || pChild->GetAlpha() == 0 )
+			continue;
+
+		int x = 0, y = 0, w, h;
+		pChild->LocalToScreen( x, y );
+		pChild->GetSize( w, h );
+		// Overlays span the whole part and more, by design. So does the talking head, which hangs off the bottom even on a full screen.
+		bool bSpansX = x <= bx && x + w >= bx + bw, bSpansY = y <= by && y + h >= by + bh;
+		// labels are often much bigger than their text
+		bool bLabel = dynamic_cast<vgui::Label *>( pChild ) != NULL;
+		bool bOutX = !bSpansX && ( x < bx - 2 || ( bLabel ? x > bx + bw : x + w > bx + bw + 4 ) );
+		bool bOutY = !bSpansY && ( y < by - 2 || ( bLabel ? y > by + bh : y + h > by + bh + 4 ) );
+		if ( w > 0 && h > 0 && ( bOutX || bOutY ) && V_strcmp( pChild->GetName(), "ASWHudStylinCam" ) )
+		{
+			if ( ++nOutside <= 8 )
+				strOutside += CFmtStr( " %s/%s(%d,%d %dx%d)", pPanel->GetName(), pChild->GetName(), x - bx, y - by, w, h ).Access();
+			continue;	// children of a panel that is outside would only repeat the same problem
+		}
+		CheckInside( pChild, bx, by, bw, bh, strOutside, nOutside );
+	}
+}
+
+static int GetFontTall( vgui::HScheme hScheme )
+{
+	return vgui::surface()->GetFontTall( vgui::scheme()->GetIScheme( hScheme )->GetFont( "DefaultMedium", true ) );
+}
+
+static bool VerifyLayoutOfPlayers( CFmtStr &strReason, int nPlayers, bool bBriefing )
+{
+	bool bPass = true;
+	int nFullTall = GetFontTall( vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" ) );
+	for ( int n = 0; n < nPlayers; n++ )
+	{
+		if ( !IsValidSplitScreenSlot( n ) )
+		{
+			strReason.sprintf( "expected %d players", nPlayers );
+			return false;
+		}
+
+		int bx, by, bw, bh;
+		VGui_GetHudBounds( n, bx, by, bw, bh );
+
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( n );
+		vgui::Panel *pRoot = bBriefing ? static_cast<vgui::Panel *>( GetClientModeASW()->m_hBriefingFrame.Get() ) : GetClientMode()->GetViewport();
+		if ( !pRoot )
+		{
+			strReason.sprintf( "player %d has no window", n + 1 );
+			return false;
+		}
+
+		CUtlString strOutside;
+		int nOutside = 0;
+		CheckInside( pRoot, bx, by, bw, bh, strOutside, nOutside );
+		vgui::Panel *pHud = bBriefing ? pRoot : GetClientMode()->GetViewport()->FindChildByName( "ASW_Hud_Master" );
+		int nTall = pHud ? GetFontTall( pHud->GetScheme() ) : 0;
+		bPass &= nOutside == 0 && nTall <= 0.6f * nFullTall && nTall >= 8;
+		strReason.AppendFormat( "player %d: font %d of %d, %d outside:%s; ", n + 1, nTall, nFullTall, nOutside, strOutside.Get() );
+	}
+	return bPass;
+}
+
+static bool VerifyLayout( CFmtStr &strReason )
+{
+	return VerifyLayoutOfPlayers( strReason, 2, true );
+}
+RD_SPLITSCREEN_CHECK( layout, ASW_GS_BRIEFING, NULL, 3.0f, &VerifyLayout );
+
+static bool VerifyLayoutHud( CFmtStr &strReason )
+{
+	return VerifyLayoutOfPlayers( strReason, 4, false );
+}
+RD_SPLITSCREEN_CHECK( layout_hud, ASW_GS_INGAME, NULL, 3.0f, &VerifyLayoutHud );
 #endif

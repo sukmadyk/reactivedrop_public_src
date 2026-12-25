@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "hud.h"
 #include "hud_macros.h"
 #include "iclientmode.h"
@@ -87,7 +88,7 @@ DECLARE_HUDELEMENT( CASWHudKills );
 CASWHudKills::CASWHudKills( const char *pElementName ) : CASW_HudElement( pElementName ), vgui::EditablePanel( NULL, "ASWHudKills" )
 {
 	SetParent( GetClientMode()->GetViewport() );
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme( scheme );
 
 	m_pKillsLabel = NULL;

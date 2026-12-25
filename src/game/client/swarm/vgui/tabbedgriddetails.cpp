@@ -32,7 +32,7 @@ TabbedGridDetails::TabbedGridDetails() : BaseClass( BaseModUI::CBaseModPanel::Ge
 
 	g_asw_iTabbedGridDetailsOpen++;
 
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme( scheme );
 
 	m_pHeaderFooter = new CNB_Header_Footer( this, "HeaderFooter" );

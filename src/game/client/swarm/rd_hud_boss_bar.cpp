@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "rd_hud_boss_bar.h"
 #include "c_rd_boss_bar.h"
 #include "clientmode_asw.h"
@@ -20,7 +21,7 @@ DECLARE_HUDELEMENT( CRD_Hud_Boss_Bars );
 CRD_Hud_Boss_Bars::CRD_Hud_Boss_Bars( const char *pElementName ) : CASW_HudElement( pElementName ), BaseClass( NULL, "RD_Hud_Boss_Bars" )
 {
 	SetParent( GetClientMode()->GetViewport() );
-	SetScheme( vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" ) );
+	SetScheme( RD_LoadSwarmScheme() );
 }
 
 CRD_Hud_Boss_Bars::~CRD_Hud_Boss_Bars()

@@ -1,5 +1,6 @@
 
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "hud.h"
 #include "hud_macros.h"
 #include "view.h"
@@ -70,7 +71,7 @@ CASWHudHealth::CASWHudHealth( const char *pElementName ) : CASW_HudElement( pEle
 	//SetPaintBackgroundType(1);	// single texture
 	//m_nSwarmBackgroundID = vgui::surface()->CreateNewTextureID();
 	//vgui::surface()->DrawSetTextureFile( m_nSwarmBackgroundID, "vgui/swarm/HUD/ASWHUDNameHealth" , true, false);
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 }
 

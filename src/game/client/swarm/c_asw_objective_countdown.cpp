@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "c_asw_objective_countdown.h"
 #include "asw_vgui_countdown.h"
 #include "iclientmode.h"
@@ -50,7 +51,7 @@ void C_ASW_Objective_Countdown::OnDataChanged( DataUpdateType_t updateType )
 			ACTIVE_SPLITSCREEN_PLAYER_GUARD( hh );
 
 			CASW_VGUI_Countdown_Panel *pCountdownPanel = new CASW_VGUI_Countdown_Panel( GetClientMode()->GetViewport(), "CountdownPanel", this );
-			vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+			vgui::HScheme scheme = RD_LoadSwarmScheme();
 			pCountdownPanel->SetScheme( scheme );
 			pCountdownPanel->SetVisible( true );
 		}

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "c_asw_ammo_drop.h"
 #include "asw_ammo_drop_shared.h"
 #include "c_asw_weapon.h"
@@ -115,7 +116,7 @@ void C_ASW_Ammo_Drop::CustomPaint(int ix, int iy, int alpha, vgui::Panel *pUseIc
 {
 	if (s_hAmmoFont == vgui::INVALID_FONT)
 	{
-		vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+		vgui::HScheme scheme = RD_LoadSwarmScheme();
 		vgui::IScheme *pScheme = vgui::scheme()->GetIScheme(scheme);
 		if (pScheme)
 			s_hAmmoFont = vgui::scheme()->GetIScheme(scheme)->GetFont("DefaultSmall", true);

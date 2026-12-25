@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include <vgui_controls/ImagePanel.h>
 #include <vgui_controls/Label.h>
 #include "TechMarineFailPanel.h"
@@ -44,7 +45,7 @@ void TechMarineFailPanel::ShowTechFailPanel()
 	if (s_iTechPanels <= 0)
 	{
 		vgui::Panel *pPanel = new TechMarineFailPanel(GetClientMode()->GetViewport(), "TechFail");
-		vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+		vgui::HScheme scheme = RD_LoadSwarmScheme();
 		pPanel->SetScheme(scheme);
 	}
 }

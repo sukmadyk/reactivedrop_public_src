@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "MissionCompleteFrame.h"
 #include "MissionCompletePanel.h"
 #include "vgui\CampaignPanel.h"
@@ -14,7 +15,7 @@ extern ConVar rd_chatwipe;
 MissionCompleteFrame::MissionCompleteFrame(bool bSuccess, Panel *parent, const char *panelName, bool showTaskbarIcon) :
 	vgui::Frame(parent, panelName, showTaskbarIcon)
 {
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 	SetSize( ScreenWidth() + 1, ScreenHeight() + 1 );
 	SetTitle("Mission Complete", true );

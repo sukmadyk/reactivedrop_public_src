@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "hud.h"
 #include "hud_macros.h"
 #include "view.h"
@@ -91,7 +92,7 @@ DECLARE_HUDELEMENT( CASWHudOverlayMessages );
 CASWHudOverlayMessages::CASWHudOverlayMessages( const char *pElementName ) : CASW_HudElement( pElementName ), CHudNumericDisplay(NULL, "ASWHudOverlayMessages")
 {
 	//SetHiddenBits( HIDEHUD_PLAYERDEAD );
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 
 	m_pSpectatingLabel = new vgui::Label( this, "SpectatingLabel", "" );

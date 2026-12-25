@@ -14,7 +14,7 @@ using namespace vgui;
 MedalsTooltip::MedalsTooltip(Panel *parent, const char *panelName) :
 	Panel(parent, panelName)
 {
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFileEx(0, "resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 
 	m_pTooltipPanel = NULL;

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "hud.h"
 #include "hud_macros.h"
 #include "view.h"
@@ -106,7 +107,7 @@ DECLARE_HUDELEMENT( CASWHudUseArea );
 
 CASWHudUseArea::CASWHudUseArea( const char *pElementName ) : vgui::Panel(GetClientMode()->GetViewport(), "ASWHudUseArea"), CASW_HudElement( pElementName )
 {
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 	LoadUseTextures();
 	m_pUseIcon = new CASW_HUD_Use_Icon(this, "UseIcon");

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_stylin_cam.h"
 #include "vgui/ISurface.h"
 #include "vgui_controls/TextImage.h"
@@ -43,7 +44,7 @@ CASW_VGUI_Stylin_Cam::CASW_VGUI_Stylin_Cam( const char *pElementName )
 	vgui::Panel *pParent = GetClientMode()->GetViewport();
 	SetParent( pParent );
 
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 	
 	m_pCameraImage = new vgui::ImagePanel(this, "StylinCameraImage");

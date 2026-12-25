@@ -3,6 +3,10 @@
 #include "vgui/controller_focus.h"
 #include <vgui/IPanel.h>
 #include <vgui_controls/Controls.h>
+#include <vgui_controls/Frame.h>
+#include "clientmode_asw.h"
+#include "c_asw_player.h"
+#include "igamesystem.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -32,3 +36,99 @@ bool RD_IsCursorOver( vgui::Panel *pPanel )
 	const CControllerFocus *pFocus = GetControllerFocus( nSlot );
 	return pFocus->m_bHasCursor && CControllerFocus::IsPanelReallyVisible( pPanel ) && pPanel->IsWithin( pFocus->m_nCursorX, pFocus->m_nCursorY );
 }
+
+const char *RD_SwarmSchemeName()
+{
+	return engine->IsSplitScreenActive() ? "SwarmSchemeSplit" : "SwarmSchemeNew";
+}
+
+vgui::HScheme RD_LoadSwarmScheme( vgui::Panel *pPanel )
+{
+	if ( !engine->IsSplitScreenActive() )
+		return vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+
+	int nSlot = pPanel ? RD_GetPanelSplitScreenSlot( pPanel->GetVPanel() ) : 0;
+	if ( nSlot == 0 )
+		nSlot = engine->GetActiveSplitScreenPlayerSlot();
+
+	// The engine keeps one copy of a scheme file, sized to the first panel that loads it. All parts have the same height.
+	return vgui::scheme()->LoadSchemeFromFileEx( VGui_GetSplitScreenRootVPANEL( nSlot ), "resource/SwarmSchemeSplit.res", "SwarmSchemeSplit" );
+}
+
+static void RD_SwapScheme( vgui::Panel *pPanel, vgui::HScheme hFrom, vgui::HScheme hTo )
+{
+	if ( pPanel->GetScheme() == hFrom )
+		pPanel->SetScheme( hTo );
+
+	for ( int i = 0; i < pPanel->GetChildCount(); i++ )
+	{
+		RD_SwapScheme( pPanel->GetChild( i ), hFrom, hTo );
+	}
+}
+
+// Fonts and positions of the HUD and of open windows depend on the size of the player's part of the screen.
+class CRD_SplitScreenLayout : public CAutoGameSystemPerFrame
+{
+public:
+	CRD_SplitScreenLayout() : CAutoGameSystemPerFrame( "CRD_SplitScreenLayout" ) {}
+
+	void Update( float frametime ) override
+	{
+		int nPlayers = 0;
+		for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+		{
+			if ( IsValidSplitScreenSlot( i ) )
+				nPlayers++;
+		}
+
+		if ( nPlayers != m_nPlayers )
+		{
+			m_nPlayers = nPlayers;
+			// the other parts of the game have to react to the change first
+			m_flApplyTime = Plat_FloatTime() + 0.3;
+		}
+
+		if ( m_flApplyTime == 0 || Plat_FloatTime() < m_flApplyTime || !engine->IsInGame() )
+			return;
+
+		m_flApplyTime = 0;
+		for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+		{
+			if ( IsValidSplitScreenSlot( i ) )
+				Apply( i );
+		}
+	}
+
+private:
+	void Apply( int nSlot )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( nSlot );
+
+		vgui::Panel *pViewport = GetClientMode()->GetViewport();
+		if ( !pViewport )
+			return;
+
+		vgui::HScheme hNew = RD_LoadSwarmScheme( pViewport );
+		vgui::HScheme hOld = engine->IsSplitScreenActive() ?
+			vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" ) : vgui::scheme()->GetScheme( "SwarmSchemeSplit" );
+		if ( hOld )
+			RD_SwapScheme( pViewport, hOld, hNew );
+
+		// reads HudLayout.res again, with positions from the size of this player's part
+		GetClientMode()->Layout( true );
+		pViewport->InvalidateLayout( false, true );
+
+		// windows that are sized when they are created
+		C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( nSlot );
+		if ( pPlayer && GetClientModeASW()->m_hBriefingFrame.Get() )
+		{
+			GetClientModeASW()->m_hBriefingFrame->MarkForDeletion();
+			GetClientModeASW()->m_hBriefingFrame = NULL;
+			pPlayer->LaunchBriefingFrame();
+		}
+	}
+
+	int m_nPlayers = 1;
+	double m_flApplyTime = 0;
+};
+static CRD_SplitScreenLayout s_SplitScreenLayout;

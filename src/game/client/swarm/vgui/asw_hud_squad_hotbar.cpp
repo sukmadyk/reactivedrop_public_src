@@ -60,7 +60,7 @@ const char *pszUseItemOrderClasses[NUM_USE_ITEM_ORDER_CLASSES] = {
 CASW_Hud_Squad_Hotbar::CASW_Hud_Squad_Hotbar( const char *pElementName ) : CASW_HudElement( pElementName ), vgui::Panel( GetClientMode()->GetViewport(), "ASW_Hud_Squad_Hotbar" )
 {
 	SetHiddenBits( HIDEHUD_PLAYERDEAD | HIDEHUD_REMOTE_TURRET );
-	SetScheme( vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew" ) );
+	SetScheme( RD_LoadSwarmScheme() );
 	m_iNumMarines = 0;
 }
 
@@ -652,7 +652,7 @@ CASWSelectOverlayPulse::~CASWSelectOverlayPulse()
 
 void CASWSelectOverlayPulse::Initialize()
 {
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/swarm/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);	
 
 	m_pOverlayLabel = new vgui::ImagePanel( this, "SelectOverlayImage" );

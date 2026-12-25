@@ -270,7 +270,7 @@ void ShowSquadInventory()
 		return;
 	}
 	
-	pSquadPanel->SetScheme( vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew") );
+	pSquadPanel->SetScheme( RD_LoadSwarmScheme() );
 	pSquadPanel->InvalidateLayout( true, true );
 	pSquadPanel->RequestFocus();
 	pSquadPanel->SetVisible(true);

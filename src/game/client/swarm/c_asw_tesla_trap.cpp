@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "soundenvelope.h"
 #include "Sprite.h"
 #include "physics.h"
@@ -230,7 +231,7 @@ void C_ASW_TeslaTrap::CustomPaint(int ix, int iy, int alpha, vgui::Panel *pUseIc
 
 	if (C_ASW_Sentry_Base::s_hAmmoFont == vgui::INVALID_FONT)
 	{
-		vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+		vgui::HScheme scheme = RD_LoadSwarmScheme();
 		vgui::IScheme *pScheme = vgui::scheme()->GetIScheme(scheme);
 		if (pScheme)
 			C_ASW_Sentry_Base::s_hAmmoFont = vgui::scheme()->GetIScheme(scheme)->GetFont("DefaultSmall", true);

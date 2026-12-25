@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_hud_master.h"
 #include "clientmode_asw.h"
 #include "vgui/ISurface.h"
@@ -92,7 +93,7 @@ CASW_Hud_Master::CASW_Hud_Master( const char *pElementName ) :
   CASW_HudElement( pElementName ), BaseClass( NULL, "ASW_Hud_Master" )
 {
 	SetParent( GetClientMode()->GetViewport() );
-	SetScheme( vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" ) );
+	SetScheme( RD_LoadSwarmScheme() );
 
 	for ( int i = 0; i < NELEMS( m_nMostFrags ); i++ )
 	{

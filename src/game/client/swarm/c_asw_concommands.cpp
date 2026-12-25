@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "input.h"
 #include "c_asw_player.h"
 #include "c_asw_marine_resource.h"
@@ -159,7 +160,7 @@ void CC_ASWEditEmitterFrame(void)
 
 	// create the basic frame which holds our briefing panels
 	CASW_VGUI_Edit_Emitter* pEditEmitterFrame = new CASW_VGUI_Edit_Emitter( GetClientMode()->GetViewport(), "EditEmitterFrame" );
-	HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	HScheme scheme = RD_LoadSwarmScheme();
 	pEditEmitterFrame->SetScheme(scheme);	
 	pEditEmitterFrame->Activate();// set visible, move to front, request focus	
 	pEditEmitterFrame->SetEmitter((C_ASW_Emitter*) pEmitter);
@@ -528,7 +529,7 @@ void ShowPlayerList()
 	else
 		pContainer = new PlayerListContainerFrame( GetClientMode()->GetViewport(), "g_PlayerListFrame" );
 
-	HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	HScheme scheme = RD_LoadSwarmScheme();
 	pContainer->SetScheme( scheme );
 
 	// the panel to show the info
@@ -584,7 +585,7 @@ void ShowInGameBriefing()
 	}
 
 	vgui::Frame* pFrame = new InGameMissionPanelFrame( GetClientMode()->GetViewport(), "InGameBriefingContainer" );
-	HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	HScheme scheme = RD_LoadSwarmScheme();
 	pFrame->SetScheme(scheme);		
 
 	// the panel to show the info
@@ -692,7 +693,7 @@ void SelectLoadout( bool bKeepOpen )
 		else
 			pContainer = new PlayerListContainerFrame( GetClientMode()->GetViewport(), "g_PlayerListFrame" );
 
-		HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+		HScheme scheme = RD_LoadSwarmScheme();
 		pContainer->SetScheme( scheme );
 
 		CNB_Select_Marine_Panel *pMarinePanel = new CNB_Select_Marine_Panel( pContainer, "Select_Marine_Panel" );

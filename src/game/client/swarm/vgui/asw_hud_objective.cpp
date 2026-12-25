@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "hud.h"
 #include "asw_hud_objective.h"
 #include "iclientmode.h"
@@ -72,7 +73,7 @@ CASWHudObjective::CASWHudObjective( const char *pElementName ) :
 	vgui::Panel *pParent = GetClientMode()->GetViewport();
 	SetParent( pParent );
 
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 	
 	SetHiddenBits( HIDEHUD_REMOTE_TURRET );
@@ -660,7 +661,7 @@ vgui::DHANDLE<CASWHudObjective> g_hObjectivesHUD;
 
 vgui::HFont ASW_GetDefaultFont(bool bGlow)
 {
-	vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( vgui::scheme()->GetScheme( "SwarmSchemeNew" ) );
+	vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( vgui::scheme()->GetScheme( RD_SwarmSchemeName() ) );
 	if ( !pScheme )
 		return vgui::INVALID_FONT;
 
@@ -687,7 +688,7 @@ vgui::HFont ASW_GetDefaultFont(bool bGlow)
 
 vgui::HFont ASW_GetSmallFont(bool bGlow)
 {
-	vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( vgui::scheme()->GetScheme( "SwarmSchemeNew" ) );
+	vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( vgui::scheme()->GetScheme( RD_SwarmSchemeName() ) );
 	if ( !pScheme )
 		return vgui::INVALID_FONT;
 

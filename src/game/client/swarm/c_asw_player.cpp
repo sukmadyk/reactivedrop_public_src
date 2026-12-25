@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "c_user_message_register.h"
 #include "iclientvehicle.h"
 #include "input.h"
@@ -1204,7 +1205,7 @@ void C_ASW_Player::ClientThink()
 			}
 			CASW_VGUI_Info_Message *pInfoWindow = new CASW_VGUI_Info_Message( GetClientMode()->GetViewport(),
 				"InfoMessageWindow", m_pCurrentInfoMessage.Get() );
-			vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+			vgui::HScheme scheme = RD_LoadSwarmScheme();
 			pInfoWindow->SetScheme( scheme );
 			pInfoWindow->InvalidateLayout( true );
 			//pInfoWindow->ASWInit();
@@ -1421,7 +1422,7 @@ void C_ASW_Player::ShowMessageLog()
 	CASW_VGUI_Message_Log *pInfoWindow = new CASW_VGUI_Message_Log( GetClientMode()->GetViewport(),
 		"InfoMessageLog" );
 
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	pInfoWindow->SetScheme( scheme );
 	pInfoWindow->InvalidateLayout( true );
 }
@@ -1448,7 +1449,7 @@ void C_ASW_Player::ShowPreviousInfoMessage( C_ASW_Info_Message *pMessage )
 	CASW_VGUI_Info_Message *pInfoWindow = new CASW_VGUI_Info_Message( GetClientMode()->GetViewport(),
 		"InfoMessageWindow", pMessage );
 
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	pInfoWindow->SetScheme( scheme );
 	pInfoWindow->InvalidateLayout( true );
 }
@@ -2927,7 +2928,7 @@ void C_ASW_Player::LaunchCredits( vgui::Panel *pParent /*= NULL*/ )
 	}
 
 	CreditsPanel *pPanel = new CreditsPanel( pParent, "Credits" );
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	pPanel->SetScheme( scheme );
 	pPanel->SetZPos( 200 );
 	//pPanel->MakePopup();
@@ -2937,7 +2938,7 @@ void C_ASW_Player::LaunchCredits( vgui::Panel *pParent /*= NULL*/ )
 void C_ASW_Player::LaunchCainMail()
 {
 	CainMailPanel *pPanel = new CainMailPanel( GetClientMode()->GetViewport(), "Credits" );
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	pPanel->SetScheme( scheme );
 	vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( scheme );
 	pPanel->StartFadeIn( pScheme );

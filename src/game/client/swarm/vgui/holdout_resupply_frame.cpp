@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "holdout_resupply_frame.h"
 #include "vgui_controls/ImagePanel.h"
 #include "vgui_controls/Label.h"
@@ -23,7 +24,7 @@ Holdout_Resupply_Frame::Holdout_Resupply_Frame( vgui::Panel *parent, const char 
 	}
 
 	g_hResupplyFrame = this;
-	SetScheme( vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew") );
+	SetScheme( RD_LoadSwarmScheme() );
 	SetSize( ScreenWidth() + 1, ScreenHeight() + 1 );
 	SetTitle( "Resupply", true );
 	SetMoveable( false );

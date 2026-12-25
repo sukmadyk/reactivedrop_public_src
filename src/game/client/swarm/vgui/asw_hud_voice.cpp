@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_hudelement.h"
 #include <vgui_controls/Panel.h>
 #include <vgui/isurface.h>
@@ -137,7 +138,7 @@ vgui::Panel( NULL, "ASWHudVoiceStatus" ), CASW_HudElement( pName )
 {
 	SetParent( GetClientMode()->GetViewport() );
 
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 
 	m_pVoiceIcon = NULL;

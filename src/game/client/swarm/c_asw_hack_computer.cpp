@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "c_asw_marine_resource.h"
 #include "asw_marine_profile.h"
 #include "c_asw_player.h"
@@ -99,7 +100,7 @@ void C_ASW_Hack_Computer::ClientThink()
 		{
 			if ( C_ASW_Player::GetLocalASWPlayer()->GetViewNPC() == GetHackerMarineResource()->GetMarineEntity() )
 			{
-				vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+				vgui::HScheme scheme = RD_LoadSwarmScheme();
 
 				vgui::Panel *pOldFrame = GetClientMode()->GetPanelFromViewport( "ComputerContainer" );
 				Assert( !pOldFrame );

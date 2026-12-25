@@ -26,7 +26,7 @@ BriefingFrame::BriefingFrame(Panel *parent, const char *panelName, bool showTask
 	vgui::Frame(parent, panelName, showTaskbarIcon)
 {
 	vgui::HScheme scheme;
-	scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	scheme = RD_LoadSwarmScheme();
 	SetScheme( scheme );
 	
 	SetSize( ScreenWidth() + 1, ScreenHeight() + 1 );

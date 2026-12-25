@@ -1,5 +1,6 @@
 
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "hud.h"
 #include "hud_macros.h"
 #include "view.h"
@@ -108,7 +109,7 @@ void CASWHudHealth::OnThink()
 			if (pDoor)	// check for creating the window to report a door's health if we mouse over it
 			{						
 				m_pDoorTooltip[0] = new CASW_VGUI_Door_Tooltip( GetParent(), "DoorTooltip");
-				vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+				vgui::HScheme scheme = RD_LoadSwarmScheme();
 				m_pDoorTooltip[0]->SetScheme(scheme);
 				m_pDoorTooltip[0]->SetAlpha(0);
 				m_pDoorTooltip[0]->m_bShowDoorUnderCursor = true;
@@ -130,7 +131,7 @@ void CASWHudHealth::OnThink()
 		if ( m_pDoorTooltip[iCurrentTooltip] == NULL )
 		{
 			m_pDoorTooltip[iCurrentTooltip] = new CASW_VGUI_Door_Tooltip( GetParent(), "DoorTooltip");
-			vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+			vgui::HScheme scheme = RD_LoadSwarmScheme();
 			m_pDoorTooltip[iCurrentTooltip]->SetScheme(scheme);
 			m_pDoorTooltip[iCurrentTooltip]->SetAlpha(0);
 		}

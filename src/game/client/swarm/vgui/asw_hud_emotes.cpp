@@ -1,5 +1,6 @@
 
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "hud.h"
 #include "hud_macros.h"
 #include "view.h"
@@ -86,7 +87,7 @@ CASWHudEmotes::CASWHudEmotes( const char *pElementName ) : CASW_HudElement( pEle
 	SetParent( pParent );
 	SetHiddenBits( HIDEHUD_REMOTE_TURRET );
 
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme( scheme );
 }
 

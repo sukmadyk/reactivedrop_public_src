@@ -210,7 +210,7 @@ void BriefingTooltip::EnsureParent( Panel *parent )
 	if ( !g_hBriefingTooltip )
 	{
 		g_hBriefingTooltip = new BriefingTooltip( parent, "BriefingTooltip" );
-		g_hBriefingTooltip->SetScheme( vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" ) );
+		g_hBriefingTooltip->SetScheme( RD_LoadSwarmScheme() );
 	}
 	else if ( g_hBriefingTooltip->GetParent() != parent )
 	{

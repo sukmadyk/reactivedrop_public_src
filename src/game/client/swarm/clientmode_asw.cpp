@@ -262,6 +262,12 @@ private:
 	DECLARE_CLASS_SIMPLE( CHudViewport, CBaseViewport );
 
 protected:
+	vgui::VPANEL GetSchemeSizingVPanel() override
+	{
+		// proportional sizes of the HUD come from the size of the player's part of the screen
+		return engine->IsSplitScreenActive() ? VGui_GetClientDLLRootPanel() : BaseClass::GetSchemeSizingVPanel();
+	}
+
 	virtual void ApplySchemeSettings( vgui::IScheme *pScheme )
 	{
 		BaseClass::ApplySchemeSettings( pScheme );

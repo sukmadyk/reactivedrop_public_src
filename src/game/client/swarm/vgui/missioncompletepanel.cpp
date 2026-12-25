@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "vgui_controls/ImagePanel.h"
 #include "MissionCompletePanel.h"
 #include "MissionCompleteStatsLine.h"
@@ -123,7 +124,7 @@ MissionCompletePanel::MissionCompletePanel( Panel *parent, const char *name, boo
 	}
 
 	vgui::Panel *pParent = m_pMainElements;
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 
 	m_PropertySheet = new BriefingPropertySheet( m_pMainElements, "MissionCompleteSheet" );
 	m_PropertySheet->SetPos( 0, 0 );

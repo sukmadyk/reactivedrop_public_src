@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_hud_holdout.h"
 #include "c_user_message_register.h"
 #include "clientmode_asw.h"
@@ -38,7 +39,7 @@ DECLARE_HUDELEMENT( CASW_Hud_Holdout );
 CASW_Hud_Holdout::CASW_Hud_Holdout( const char *pElementName ) : CASW_HudElement( pElementName ), BaseClass( NULL, "ASW_Hud_Holdout" )
 {
 	SetParent( GetClientMode()->GetViewport() );
-	SetScheme( vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" ) );
+	SetScheme( RD_LoadSwarmScheme() );
 
 	m_pWavePanel = new Holdout_Hud_Wave_Panel( this, "HoldoutHudWavePanel" );
 }

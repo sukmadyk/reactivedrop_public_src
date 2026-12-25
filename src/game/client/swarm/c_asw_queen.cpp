@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "c_asw_queen.h"
 #include "engine/IVDebugOverlay.h"
 #include "asw_shareddefs.h"
@@ -57,7 +58,7 @@ void C_ASW_Queen::OnDataChanged( DataUpdateType_t updateType )
 			{
 				// launch panel to show our health
 				CASW_VGUI_Queen_Health_Panel *m_pQueenHealthPanel = new CASW_VGUI_Queen_Health_Panel( GetFullscreenClientMode()->GetViewport(), "QueenHealthPanel", this );
-				vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+				vgui::HScheme scheme = RD_LoadSwarmScheme();
 				m_pQueenHealthPanel->SetScheme( scheme );
 				m_pQueenHealthPanel->SetVisible( true );
 			}
