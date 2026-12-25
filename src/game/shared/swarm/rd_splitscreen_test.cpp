@@ -455,10 +455,11 @@ public:
 		SetPhase( PHASE_LOAD, 0 );
 	}
 
-	void Play( int nPlayers, bool bStayInBriefing )
+	void Play( int nPlayers, bool bStayInBriefing, bool bFromMenu )
 	{
 		Start( nPlayers, CCommand(), 0 );
 		m_bStayInBriefing = bStayInBriefing;
+		m_bFromMenu = bFromMenu;
 	}
 
 	// waits for the main menu
@@ -506,6 +507,9 @@ public:
 			ASWInput()->SetControllerModeKeyboard( true );
 		}
 
+		if ( m_bFromMenu )
+			KeepMenuGamesSafe();
+
 		bool bCheckEnded = s_Runner.Think();
 
 		// after the last check, the game doesn't have to be running anymore
@@ -523,7 +527,7 @@ public:
 		if ( m_iPhase == PHASE_NONE || flNow < m_flNextThink )
 			return;
 
-		if ( flNow > m_flGiveUpTime )
+		if ( flNow > m_flGiveUpTime && !( m_bFromMenu && m_iPhase == PHASE_LOAD ) )
 		{
 			Msg( "[SS-FAIL] client %s: timed out in phase %d with %d local players, game state %d%s\n", m_iCheck < m_Checks.Count() ? m_Checks[m_iCheck].Get() : "", m_iPhase, CountLocalPlayers(), ASWGameRules() ? ASWGameRules()->GetGameState() : -1, RD_SplitScreenTest_GetMenuProgress() );
 			Finish();
@@ -590,6 +594,25 @@ private:
 		return m_Checks.Count() > 0 && !m_bLocalCoop;
 	}
 
+	// for games that somebody starts from the main menu by hand
+	void KeepMenuGamesSafe()
+	{
+		ConVarRef sv_cheats( "sv_cheats" );
+		if ( sv_cheats.GetBool() && CommandLine()->CheckParm( "-rd_ss_nosave" ) )
+			return;
+
+		// starting a session turns cheats off
+		if ( !engine->IsConnected() )
+		{
+			sv_cheats.SetValue( 1 );
+		}
+		else if ( engine->IsInGame() )
+		{
+			Warning( "[SS-UNSAFE] This game could write to the Steam account. Going back to the main menu.\n" );
+			engine->ClientCmd_Unrestricted( "disconnect" );
+		}
+	}
+
 	void Finish()
 	{
 		Msg( "[SS-DONE]\n" );
@@ -619,6 +642,7 @@ private:
 				if ( m_nPlayers > 1 && m_Checks.Count() )
 					fov_desired.SetValue( 60 );
 				s_nOriginalFov = fov_desired.GetInt();
+				m_flGiveUpTime = MAX( m_flGiveUpTime, Plat_FloatTime() + 90 );
 				SetPhase( PHASE_PLAYERS, 1 );
 			}
 			return;
@@ -792,6 +816,7 @@ private:
 	CUtlVector<CUtlString> m_Checks;
 	int m_nPlayers = 1;
 	bool m_bStayInBriefing = false;
+	bool m_bFromMenu = false;
 	int m_iCheck = 0;
 	bool m_bServerDone = true;
 	Phase_t m_iPhase = PHASE_NONE;
@@ -817,15 +842,16 @@ CON_COMMAND_F( rd_ss_autotest, "<players 1-4> <check> [more checks]: prepare the
 	s_AutoTest.Start( V_atoi( args[1] ), args, 2 );
 }
 
-CON_COMMAND_F( rd_ss_play, "<players 1-4> [briefing]: start the mission, or only its briefing, with local players and leave it running, for trying controllers by hand", FCVAR_CHEAT )
+CON_COMMAND_F( rd_ss_play, "<players 1-4> [briefing or menu]: start the mission, or only its briefing, with local players and leave it running, for trying controllers by hand. With menu, wait until somebody starts a game from the main menu.", FCVAR_CHEAT )
 {
 	if ( args.ArgC() < 2 )
 	{
-		Msg( "Usage: rd_ss_play <players 1-4> [briefing]\n" );
+		Msg( "Usage: rd_ss_play <players 1-4> [briefing or menu]\n" );
 		return;
 	}
 
-	s_AutoTest.Play( V_atoi( args[1] ), args.ArgC() > 2 && !V_stricmp( args[2], "briefing" ) );
+	bool bMenu = args.ArgC() > 2 && !V_stricmp( args[2], "menu" );
+	s_AutoTest.Play( V_atoi( args[1] ), args.ArgC() > 2 && !V_stricmp( args[2], "briefing" ) || bMenu, bMenu );
 }
 
 CON_COMMAND_F( rd_ss_start_session, "<campaign> <mission> [offline]: wait for the main menu and start a local co-op session, or a session for one player", FCVAR_CHEAT )
@@ -3164,5 +3190,120 @@ const char *RD_SplitScreenTest_GetMenuProgress()
 	s_strProgress = s_iMenuStep < 0 ? "" : CFmtStr( ", menu stopped at \"%s\", %s", s_szMenuSteps[s_iMenuStep], s_strMenuProblems.Get() ).Access();
 	return s_strProgress;
 }
+#endif
+//-----------------------------------------------------------------------------
+// perf1, perf2, perf4: time of a frame at the start of the mission and in a fight. Only run when asked for by name.
+//-----------------------------------------------------------------------------
+#ifdef CLIENT_DLL
+class CRD_SplitScreenFrameTimes : public CAutoGameSystemPerFrame
+{
+public:
+	CRD_SplitScreenFrameTimes() : CAutoGameSystemPerFrame( "CRD_SplitScreenFrameTimes" ) {}
+
+	void Start( const char *szName, float flDuration )
+	{
+		m_strName = szName;
+		m_Times.RemoveAll();
+		m_bActive = true;
+		m_flLast = Plat_FloatTime();
+		m_flEnd = m_flLast + flDuration;
+	}
+
+	virtual void Update( float frametime )
+	{
+		if ( m_flEnd == 0 )
+			return;
+
+		double flNow = Plat_FloatTime();
+		m_Times.AddToTail( ( flNow - m_flLast ) * 1000.0 );
+		m_flLast = flNow;
+		m_bActive &= engine->IsActiveApp();
+		if ( flNow < m_flEnd )
+			return;
+
+		m_flEnd = 0;
+		m_Times.Sort( []( const float *a, const float *b ) { return *a < *b ? -1 : *a > *b ? 1 : 0; } );
+		m_flMedian = m_Times[m_Times.Count() / 2];
+		m_flWorstMedian = MAX( m_flWorstMedian, m_flMedian );
+		int nWide, nTall;
+		engine->GetScreenSize( nWide, nTall );
+		Msg( "[SS] frames, %d players, %s, %dx%d: median %.1f ms (%.0f FPS), slowest 1%% over %.1f ms%s\n", CountLocalPlayers(), m_strName.Get(), nWide, nTall,
+			m_flMedian, 1000.0f / m_flMedian, m_Times[m_Times.Count() * 99 / 100], m_bActive ? "" : ", window not in front" );
+	}
+
+	CUtlString m_strName;
+	CUtlVector<float> m_Times;
+	bool m_bActive = true;
+	double m_flLast = 0, m_flEnd = 0;
+	float m_flMedian = 0, m_flWorstMedian = 0;
+};
+static CRD_SplitScreenFrameTimes s_FrameTimes;
+
+CON_COMMAND_F( rd_ss_frames, "<name> <seconds>: measure the time of frames", FCVAR_CHEAT )
+{
+	s_FrameTimes.Start( args[1], V_atof( args[2] ) );
+}
+
+static const char *const s_szPerfConVars[] = { "mat_vsync", "fps_max", "fps_max_splitscreen" };
+static CUtlString s_strPerfValues[NELEMS( s_szPerfConVars )];
+
+static void SetupPerf()
+{
+	for ( int i = 0; i < NELEMS( s_szPerfConVars ); i++ )
+	{
+		ConVarRef var( s_szPerfConVars[i] );
+		s_strPerfValues[i] = var.GetString();
+		var.SetValue( 0 );
+	}
+
+	s_FrameTimes.m_flWorstMedian = 0;
+	RD_SplitScreenTest_QueueCommand( 3.0f, "rd_ss_frames start 4" );
+	for ( int i = 0; i < 8; i++ )
+		RD_SplitScreenTest_QueueCommand( 7.5f + 0.1f * i, "npc_create asw_drone" );
+	RD_SplitScreenTest_QueueCommand( 8.3f, "+attack" );
+	for ( int i = 2; i <= CountLocalPlayers(); i++ )
+		RD_SplitScreenTest_QueueCommand( 8.3f, CFmtStr( "cmd%d +attack", i ) );
+	RD_SplitScreenTest_QueueCommand( 8.4f, "rd_ss_frames fight 4" );
+}
+
+static bool VerifyPerf( CFmtStr &strReason )
+{
+	for ( int i = 0; i < NELEMS( s_szPerfConVars ); i++ )
+		ConVarRef( s_szPerfConVars[i] ).SetValue( s_strPerfValues[i] );
+
+	if ( !s_FrameTimes.m_bActive )
+	{
+		// the engine waits 50 ms in each frame then
+		strReason.sprintf( "SKIPPED, the window of the game has to be in front" );
+		return true;
+	}
+	strReason.sprintf( "%.1f ms", s_FrameTimes.m_flWorstMedian );
+	return s_FrameTimes.m_flWorstMedian > 0 && s_FrameTimes.m_flWorstMedian <= 1000.0f / 60.0f;
+}
+RD_SPLITSCREEN_CHECK( perf1, ASW_GS_INGAME, &SetupPerf, 13.0f, &VerifyPerf );
+RD_SPLITSCREEN_CHECK( perf2, ASW_GS_INGAME, &SetupPerf, 13.0f, &VerifyPerf );
+RD_SPLITSCREEN_CHECK( perf4, ASW_GS_INGAME, &SetupPerf, 13.0f, &VerifyPerf );
+#endif
+//-----------------------------------------------------------------------------
+// multiplayer: in a game for more players that isn't local co-op, controllers belong to the first player and nobody can join them
+//-----------------------------------------------------------------------------
+#ifdef CLIENT_DLL
+static void SetupMultiplayer()
+{
+	engine->ClientCmd_Unrestricted( "rd_ss_allow_guests 0" );
+	// like a controller that the player connects during the game
+	CRD_Steam_Controller *pPad = g_RD_Steam_Input.FindOrAddController( 1002 );
+	if ( !pPad->m_bConnected )
+		pPad->OnConnected();
+	ClickTestPad( 0.5f, 1002, "+attack" );
+	RD_SplitScreenTest_QueueCommand( 1.0f, "ss_connect" );
+}
+
+static bool VerifyMultiplayer( CFmtStr &strReason )
+{
+	strReason.sprintf( "%d places, local co-op %d, %d local players, the controller belongs to player %d", gpGlobals->maxClients, g_RD_SplitScreen_Join.IsLocalCoop() ? 1 : 0, CountLocalPlayers(), GetPadSlot( 1002 ) + 1 );
+	return gpGlobals->maxClients > 1 && engine->IsInGame() && !g_RD_SplitScreen_Join.IsLocalCoop() && CountLocalPlayers() == 1 && !IsValidSplitScreenSlot( 1 ) && GetPadSlot( 1002 ) == 0;
+}
+RD_SPLITSCREEN_CHECK( multiplayer, ASW_GS_BRIEFING, &SetupMultiplayer, 6.0f, &VerifyMultiplayer );
 #endif
 #endif

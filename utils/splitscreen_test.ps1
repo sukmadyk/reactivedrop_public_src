@@ -77,11 +77,17 @@ $Checks = @(
 	@{ Name = 'rejoin'; Players = 3; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'nextmission'; Players = 3; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	# goes to the second mission of the campaign
-	@{ Name = 'campaign'; Players = 3; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'campaign'; Players = 3; Alone = $true; BlackSides = $true; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	# from the button in the main menu to the briefing
 	@{ Name = 'menu_mouse'; Players = 1; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'menu mouse' }
 	@{ Name = 'menu_pad'; Players = 1; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'menu pad' }
 	@{ Name = 'menu_legacy'; Players = 1; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'menu legacy' }
+	# a game for more players that isn't local co-op
+	@{ Name = 'multiplayer'; Players = 1; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	# performance, not part of all. The window of the game has to be in front. Use with -Width 1920 -Height 1080.
+	@{ Name = 'perf1'; Players = 1; Manual = $true; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'perf2'; Players = 2; Manual = $true; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'perf4'; Players = 4; Manual = $true; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	# ends the game
 	@{ Name = 'afterlocal'; Players = 2; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 )
@@ -92,7 +98,7 @@ if ( !( Test-Path "$GameDir\reactivedrop\bin" ) ) { throw "Not a copy of the gam
 if ( $GameDir -match '[\\/]steamapps[\\/]' ) { throw "Refusing to run tests in a Steam installation: $GameDir" }
 if ( Get-Process reactivedrop -ErrorAction SilentlyContinue ) { throw 'The game is already running.' }
 
-$selected = @( $Checks | Where-Object { $Check -contains 'all' -or $Check -contains $_.Name } )
+$selected = @( $Checks | Where-Object { ( $Check -contains 'all' -and !$_.Manual ) -or $Check -contains $_.Name } )
 if ( !$selected ) { throw "Unknown check: $( $Check -join ', ' ). Known checks: $( ( $Checks | ForEach-Object { $_.Name } ) -join ', ' )" }
 
 $log = "$GameDir\reactivedrop\console.log"
@@ -196,6 +202,7 @@ foreach ( $group in $selected | Group-Object { "$( $_.Start ) $( $_.Map ) $( $_.
 			else { $result = 'FAIL'; $code = 1; $failed = @( 'should have failed' ) }
 		}
 
+		if ( $c.Manual ) { $lines -match '^\[SS\] frames' | Write-Output }
 		Write-Output "$result $( $c.Name ) ($( [int]$watch.Elapsed.TotalSeconds ) s)"
 		$failed | ForEach-Object { Write-Output "  $_" }
 		$exitCode = [Math]::Max( $exitCode, $code )
