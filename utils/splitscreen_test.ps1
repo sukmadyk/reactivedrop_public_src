@@ -14,12 +14,15 @@ param(
 	[string]$GameDir = $env:RD_SPLIT_TEST_DIR,
 	[Parameter( Mandatory )][string[]]$Check,
 	[int]$TimeoutSeconds = 180,
-	[string]$Language
+	[string]$Language,
+	[int]$Width = 1280,
+	[int]$Height = 720
 )
 
 $ErrorActionPreference = 'Stop'
 
-# Name, number of local players, map, how the game is started. ShouldFail: result expected with -Check all.
+# Name, number of local players, map, how the game is started (menu: the check finds the way through the main menu). ShouldFail: result expected with -Check all.
+# BlackSides: with 3 players, the screenshot has to be black next to the upper one.
 $Checks = @(
 	@{ Name = 'selftest_pass'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'selftest_fail'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map'; ShouldFail = $true }
@@ -43,6 +46,7 @@ $Checks = @(
 	@{ Name = 'hacking'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	# ends the mission, so it has to stay behind the other checks with the same number of players
 	@{ Name = 'results'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'fade'; Players = 2; Map = 'asi-jac2-deima'; Start = 'map' }
 	# localcoop and offline start a session from the main menu
 	@{ Name = 'solo'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'offline' }
 	@{ Name = 'session'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
@@ -68,8 +72,16 @@ $Checks = @(
 	@{ Name = 'prompt_nobot'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	# ends the mission
 	@{ Name = 'scores'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'sides'; Players = 3; Alone = $true; BlackSides = $true; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'sides_join'; Players = 2; Alone = $true; BlackSides = $true; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'rejoin'; Players = 3; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'nextmission'; Players = 3; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	# goes to the second mission of the campaign
+	@{ Name = 'campaign'; Players = 3; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	# from the button in the main menu to the briefing
+	@{ Name = 'menu_mouse'; Players = 1; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'menu mouse' }
+	@{ Name = 'menu_pad'; Players = 1; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'menu pad' }
+	@{ Name = 'menu_legacy'; Players = 1; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'menu legacy' }
 	# ends the game
 	@{ Name = 'afterlocal'; Players = 2; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 )
@@ -94,18 +106,51 @@ function Read-Log
 	finally { $stream.Dispose() }
 }
 
+# Returns what is wrong with the areas to the left and right of the upper player, or nothing.
+function Test-BlackSides( [string]$File )
+{
+	if ( !( Test-Path $File ) ) { return "no screenshot $File" }
+	Add-Type -AssemblyName System.Drawing
+	$bitmap = New-Object Drawing.Bitmap $File
+	try
+	{
+		$brightest = 0
+		foreach ( $left in 0, ( $bitmap.Width * 3 / 4 ) )
+		{
+			for ( $x = $left + 8; $x -lt $left + $bitmap.Width / 4 - 8; $x += 6 )
+			{
+				for ( $y = 8; $y -lt $bitmap.Height / 2 - 8; $y += 6 )
+				{
+					$color = $bitmap.GetPixel( $x, $y )
+					$brightest = [Math]::Max( $brightest, [Math]::Max( $color.R, [Math]::Max( $color.G, $color.B ) ) )
+				}
+			}
+		}
+		# compression changes black a little
+		if ( $brightest -gt 12 ) { return "the areas next to player 1 aren't black, brightest value $brightest" }
+	}
+	finally { $bitmap.Dispose() }
+}
+
 $exitCode = 0
 foreach ( $group in $selected | Group-Object { "$( $_.Start ) $( $_.Map ) $( $_.Players )$( if ( $_.Alone ) { " " + $_.Name } )" } )
 {
 	$first = $group.Group[0]
 	$names = @( $group.Group | ForEach-Object { $_.Name } )
 	Remove-Item $log -ErrorAction SilentlyContinue
+	$names | ForEach-Object { Remove-Item "$GameDir\reactivedrop\screenshots\ss_$_.jpg" -ErrorAction SilentlyContinue }
 
 	# Controllers are disabled in the settings of the first player. Guests have to be able to use them anyway.
 	# The engine passes only one argument to commands on the command line, so the command goes to a config file.
 	$commands = "joystick 0`nrd_ss_autotest $( $first.Players ) $( $names -join ' ' )`n"
 	$startMap = "+map $( $first.Map )"
-	if ( $first.Start -ne 'map' )
+	if ( $first.Start -like 'menu *' )
+	{
+		$commands += "rd_ss_test_$( $first.Start )`n"
+		$startMap = ''
+		Remove-Item "$GameDir\reactivedrop\screenshots\ss_menu_*.jpg" -ErrorAction SilentlyContinue
+	}
+	elseif ( $first.Start -ne 'map' )
 	{
 		$commands += "rd_ss_start_session jacob $( $first.Map ) $( $first.Start )`n"
 		$startMap = ''
@@ -113,7 +158,7 @@ foreach ( $group in $selected | Group-Object { "$( $_.Start ) $( $_.Map ) $( $_.
 	[IO.File]::WriteAllText( "$GameDir\reactivedrop\cfg\splitscreen_test.cfg", $commands )
 
 	# -insecure, sv_cheats and cl_cloud_settings 0 keep test results and settings away from the Steam account.
-	$gameArgs = "-game reactivedrop -insecure -rd_ss_nosave -override_vpk -condebug -novid -windowed -w 1280 -h 720 +cl_cloud_settings 0 +sv_cheats 1 +exec splitscreen_test.cfg $startMap"
+	$gameArgs = "-game reactivedrop -insecure -rd_ss_nosave -override_vpk -condebug -novid -windowed -w $Width -h $Height +cl_cloud_settings 0 +sv_cheats 1 +exec splitscreen_test.cfg $startMap"
 	if ( $Language ) { $gameArgs = "-language $Language $gameArgs" }
 	$process = Start-Process "$GameDir\reactivedrop.exe" -WorkingDirectory $GameDir -ArgumentList $gameArgs -PassThru
 	$watch = [Diagnostics.Stopwatch]::StartNew()
@@ -134,6 +179,10 @@ foreach ( $group in $selected | Group-Object { "$( $_.Start ) $( $_.Map ) $( $_.
 		$passed = @( $results -match '^\[SS-PASS\]' ).Count
 		$failed = @( $results -match '^\[SS-FAIL\]' )
 		$skipped = @( $results -match '^\[SS-SKIP\]' )
+		if ( $c.BlackSides -and !$failed )
+		{
+			$failed = @( Test-BlackSides "$GameDir\reactivedrop\screenshots\ss_$( $c.Name ).jpg" )
+		}
 		$expectFail = $Check -eq 'all' -and $c.ShouldFail
 
 		if ( $failed ) { $result = 'FAIL'; $code = 1 }

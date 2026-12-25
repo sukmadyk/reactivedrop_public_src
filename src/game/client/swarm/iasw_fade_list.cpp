@@ -21,10 +21,14 @@ int IASW_Fade_List::s_iFadeReflectionDepth = 0;
 
 IASW_Fade_List::IASW_Fade_List() : IASW_Fade_List_( true )
 {
-	m_iLastControls = ASWC_TOPDOWN;
-	m_hLastNPC = NULL;
-	m_flInterpStart = 0;
-	m_bFaded = false;
+	for ( int i = 0; i < NELEMS( m_Slots ); i++ )
+	{
+		m_Slots[i].m_iLastControls = ASWC_TOPDOWN;
+		m_Slots[i].m_hLastNPC = NULL;
+		m_Slots[i].m_flInterpStart = 0;
+		m_Slots[i].m_nAlpha = 255;
+		m_Slots[i].m_bFaded = false;
+	}
 	m_bHasProxies = false;
 	m_bCollideWithMarines = true;
 	m_fVisibleToMarine = UINT32_MAX;
@@ -81,6 +85,17 @@ void IASW_Fade_List::EnableFading()
 		{
 			pViewMarine->ForceVisibleFirstPerson( false );
 		}
+	}
+}
+
+void IASW_Fade_List::ApplyForSlot( int nSlot )
+{
+	Assert( nSlot >= 0 && nSlot < MAX_SPLITSCREEN_PLAYERS );
+
+	FOR_EACH_VEC( IASW_Fade_List_::AutoList(), i )
+	{
+		IASW_Fade_List *pItem = assert_cast<IASW_Fade_List *>( IASW_Fade_List_::AutoList()[i] );
+		pItem->GetEntity()->SetRenderAlpha( pItem->m_Slots[nSlot].m_nAlpha );
 	}
 }
 
@@ -154,8 +169,12 @@ void IASW_Fade_List::OnFadeDataChanged( DataUpdateType_t updateType )
 	if ( updateType == DATA_UPDATE_CREATED )
 	{
 		pEnt->SetNextClientThink( CLIENT_THINK_ALWAYS );
-		m_bFaded = false;
 		m_nNormalOpacity = pEnt->GetRenderAlpha();
+		for ( int i = 0; i < NELEMS( m_Slots ); i++ )
+		{
+			m_Slots[i].m_bFaded = false;
+			m_Slots[i].m_nAlpha = m_nNormalOpacity;
+		}
 	}
 
 	if ( pEnt->GetRenderMode() == kRenderNormal )
@@ -166,6 +185,20 @@ void IASW_Fade_List::OnFadeDataChanged( DataUpdateType_t updateType )
 
 void IASW_Fade_List::ClientFadeThink()
 {
+	FOR_EACH_VALID_SPLITSCREEN_PLAYER( i )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( i );
+		ClientFadeThinkForSlot( i );
+	}
+
+	// with more local players, ApplyForSlot changes this before each view is drawn
+	GetEntity()->SetRenderAlpha( m_Slots[0].m_nAlpha );
+}
+
+void IASW_Fade_List::ClientFadeThinkForSlot( int nSlot )
+{
+	SlotState_t &slot = m_Slots[nSlot];
+
 	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
 	if ( !pPlayer )
 	{
@@ -192,34 +225,32 @@ void IASW_Fade_List::ClientFadeThink()
 		}
 	}
 
-	C_BaseEntity *pEnt = GetEntity();
-
 	bool bVisible = iMR == -1 || ( m_fVisibleToMarine & ( 1u << iMR ) ) != 0;
 	bool bFade = !bVisible || ShouldFade( pNPC );
 	byte target = bFade ? bVisible ? m_nFadeOpacity : 0 : m_nNormalOpacity;
 	byte prev = bFade ? m_nNormalOpacity : m_nFadeOpacity;
-	if ( bFade != m_bFaded )
+	if ( bFade != slot.m_bFaded )
 	{
-		m_bFaded = bFade;
-		m_flInterpStart = gpGlobals->curtime - fabs( ( m_nFadeOpacity != m_nNormalOpacity ) ? asw_fade_duration.GetFloat() * ( pEnt->GetRenderAlpha() - prev ) / ( m_nFadeOpacity - m_nNormalOpacity ) : asw_fade_duration.GetFloat() );
-		m_flInterpStart = MAX( 0, m_flInterpStart );
+		slot.m_bFaded = bFade;
+		slot.m_flInterpStart = gpGlobals->curtime - fabs( ( m_nFadeOpacity != m_nNormalOpacity ) ? asw_fade_duration.GetFloat() * ( slot.m_nAlpha - prev ) / ( m_nFadeOpacity - m_nNormalOpacity ) : asw_fade_duration.GetFloat() );
+		slot.m_flInterpStart = MAX( 0, slot.m_flInterpStart );
 	}
 
-	if ( !bVisible || pPlayer->GetASWControls() != m_iLastControls || pNPC != m_hLastNPC.Get() || !m_bAllowFade )
+	if ( !bVisible || pPlayer->GetASWControls() != slot.m_iLastControls || pNPC != slot.m_hLastNPC.Get() || !m_bAllowFade )
 	{
-		m_iLastControls = pPlayer->GetASWControls();
-		m_hLastNPC = pNPC;
-		m_flInterpStart = 0;
-		pEnt->SetRenderAlpha( target );
+		slot.m_iLastControls = pPlayer->GetASWControls();
+		slot.m_hLastNPC = pNPC;
+		slot.m_flInterpStart = 0;
+		slot.m_nAlpha = target;
 		return;
 	}
 
-	if ( m_flInterpStart + asw_fade_duration.GetFloat() <= gpGlobals->curtime )
+	if ( slot.m_flInterpStart + asw_fade_duration.GetFloat() <= gpGlobals->curtime )
 	{
-		pEnt->SetRenderAlpha( target );
+		slot.m_nAlpha = target;
 	}
-	else if ( m_flInterpStart > 0 )
+	else if ( slot.m_flInterpStart > 0 )
 	{
-		pEnt->SetRenderAlpha( Lerp( ( gpGlobals->curtime - m_flInterpStart ) / asw_fade_duration.GetFloat(), prev, target ) );
+		slot.m_nAlpha = Lerp( ( gpGlobals->curtime - slot.m_flInterpStart ) / asw_fade_duration.GetFloat(), prev, target );
 	}
 }

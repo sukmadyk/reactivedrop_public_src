@@ -51,6 +51,14 @@
 #include <vgui/ILocalize.h>
 #include "gameui/swarm/basemodpanel.h"
 #include "matchmaking/imatchframework.h"
+#include "iasw_fade_list.h"
+#include "vgui/missioncompletepanel.h"
+#include "vgui/campaignframe.h"
+#include "vgui/campaignpanel.h"
+#include "vgui/nb_button.h"
+#include "vgui/asw_mission_chooser_frame.h"
+#include <vgui/IInputInternal.h>
+#include <vgui/IVGui.h>
 #else
 #include "asw_inhabitable_npc.h"
 #include "asw_player.h"
@@ -108,6 +116,9 @@ public:
 		m_flVerifyTime = Plat_FloatTime() + m_pCheck->m_flDelay;
 		return true;
 	}
+
+	// for checks that know when they have seen everything
+	void EndWait() { m_flVerifyTime = 0; }
 
 	// returns true when a check ends
 	bool Think()
@@ -396,6 +407,8 @@ bool RD_SplitScreenTest_MoveFakeMouse( int x, int y )
 static int s_hTips[2] = { -1, -1 };
 static double s_flTipsEnd;
 
+const char *RD_SplitScreenTest_GetMenuProgress();
+
 static int CountLocalPlayers()
 {
 	int nPlayers = 0;
@@ -512,7 +525,7 @@ public:
 
 		if ( flNow > m_flGiveUpTime )
 		{
-			Msg( "[SS-FAIL] client %s: timed out in phase %d with %d local players, game state %d\n", m_iCheck < m_Checks.Count() ? m_Checks[m_iCheck].Get() : "", m_iPhase, CountLocalPlayers(), ASWGameRules() ? ASWGameRules()->GetGameState() : -1 );
+			Msg( "[SS-FAIL] client %s: timed out in phase %d with %d local players, game state %d%s\n", m_iCheck < m_Checks.Count() ? m_Checks[m_iCheck].Get() : "", m_iPhase, CountLocalPlayers(), ASWGameRules() ? ASWGameRules()->GetGameState() : -1, RD_SplitScreenTest_GetMenuProgress() );
 			Finish();
 			return;
 		}
@@ -2598,5 +2611,558 @@ static bool VerifyGuests( CFmtStr &strReason )
 	return bPass && IDs.Count() == 4;
 }
 RD_SPLITSCREEN_CHECK( guests, ASW_GS_BRIEFING, NULL, 4.0f, &VerifyGuests );
+#endif
+
+//-----------------------------------------------------------------------------
+// fade: a ceiling is only transparent for the player who is under it
+//-----------------------------------------------------------------------------
+#ifdef CLIENT_DLL
+static bool VerifyFade( CFmtStr &strReason )
+{
+	C_ASW_Player *pPlayers[2] = { C_ASW_Player::GetLocalASWPlayer( 0 ), IsValidSplitScreenSlot( 1 ) ? C_ASW_Player::GetLocalASWPlayer( 1 ) : NULL };
+	if ( !pPlayers[0] || !pPlayers[0]->GetViewNPC() || !pPlayers[1] || !pPlayers[1]->GetViewNPC() )
+	{
+		strReason.sprintf( "somebody has no marine" );
+		return false;
+	}
+
+	float z1 = pPlayers[0]->GetViewNPC()->GetAbsOrigin().z, z2 = pPlayers[1]->GetViewNPC()->GetAbsOrigin().z;
+	FOR_EACH_VEC( IASW_Fade_List_::AutoList(), i )
+	{
+		IASW_Fade_List *pFade = assert_cast<IASW_Fade_List *>( IASW_Fade_List_::AutoList()[i] );
+		float flHeight = pFade->GetFadeOrigin().z;
+		if ( !pFade->m_bAllowFade || pFade->m_bHasProxies || pFade->m_nFadeOpacity == pFade->m_nNormalOpacity || z1 >= flHeight || z2 < flHeight )
+			continue;
+
+		C_BaseEntity *pCeiling = pFade->GetEntity();
+		IASW_Fade_List::ApplyForSlot( 0 );
+		int iFirst = pCeiling->GetRenderAlpha();
+		IASW_Fade_List::ApplyForSlot( 1 );
+		int iSecond = pCeiling->GetRenderAlpha();
+		strReason.sprintf( "ceiling at %.0f, player 1 at %.0f sees it with alpha %d (expected %d), player 2 at %.0f with %d (expected %d)", flHeight, z1, iFirst, pFade->m_nFadeOpacity, z2, iSecond, pFade->m_nNormalOpacity );
+		return iFirst == pFade->m_nFadeOpacity && iSecond == pFade->m_nNormalOpacity;
+	}
+
+	strReason.sprintf( "no ceiling between player 1 at %.0f and player 2 at %.0f", z1, z2 );
+	return false;
+}
+RD_SPLITSCREEN_CHECK( fade, ASW_GS_INGAME, NULL, 2.0f, &VerifyFade );
+#else
+static void SetupFade()
+{
+	CBaseEntity *pCeiling = gEntList.FindEntityByClassname( NULL, "func_asw_fade" );
+	CASW_Marine *pBelow = GetTestMarine( 0 ), *pAbove = GetTestMarine( 1 );
+	if ( !pCeiling || !pBelow || !pAbove )
+		return;
+
+	Vector vecMins, vecMaxs, vecCenter = pCeiling->WorldSpaceCenter();
+	pCeiling->CollisionProp()->WorldSpaceAABB( &vecMins, &vecMaxs );
+	trace_t tr;
+	UTIL_TraceLine( Vector( vecCenter.x, vecCenter.y, vecMins.z - 8 ), Vector( vecCenter.x, vecCenter.y, vecMins.z - 500 ), MASK_PLAYERSOLID, pCeiling, COLLISION_GROUP_NONE, &tr );
+	Vector vecBelow = tr.endpos + Vector( 0, 0, 2 ), vecAbove( vecCenter.x, vecCenter.y, vecMaxs.z + 64 );
+	ConVarRef( "asw_marine_gravity" ).SetValue( 0 );	// the upper marine stays in the air
+	pBelow->Teleport( &vecBelow, NULL, &vec3_origin );
+	pAbove->Teleport( &vecAbove, NULL, &vec3_origin );
+}
+
+static bool VerifyFade( CFmtStr &strReason )
+{
+	CBaseEntity *pCeiling = gEntList.FindEntityByClassname( NULL, "func_asw_fade" );
+	CASW_Marine *pBelow = GetTestMarine( 0 ), *pAbove = GetTestMarine( 1 );
+	strReason.sprintf( "ceiling %d at %.0f, marines at %.0f and %.0f", pCeiling != NULL, pCeiling ? pCeiling->GetAbsOrigin().z : 0.0f, pBelow ? pBelow->GetAbsOrigin().z : 0.0f, pAbove ? pAbove->GetAbsOrigin().z : 0.0f );
+	return pCeiling && pBelow && pAbove && pBelow->GetAbsOrigin().z < pCeiling->GetAbsOrigin().z && pAbove->GetAbsOrigin().z > pCeiling->GetAbsOrigin().z;
+}
+RD_SPLITSCREEN_CHECK( fade, ASW_GS_INGAME, &SetupFade, 2.0f, &VerifyFade );
+
+CON_COMMAND_F( rd_ss_teleport_sv, "<player 1-4> <x> <y> <z>: move the marine of a player", FCVAR_CHEAT )
+{
+	CASW_Marine *pMarine = args.ArgC() == 5 ? GetTestMarine( V_atoi( args[1] ) - 1 ) : NULL;
+	if ( !pMarine )
+	{
+		Msg( "Usage: rd_ss_teleport_sv <player 1-4> <x> <y> <z>\n" );
+		return;
+	}
+
+	Vector vecPosition( V_atof( args[2] ), V_atof( args[3] ), V_atof( args[4] ) );
+	pMarine->Teleport( &vecPosition, NULL, &vec3_origin );
+}
+#endif
+
+//-----------------------------------------------------------------------------
+// sides, sides_join: with three players, there is nothing next to the upper one. The test script looks at the screenshot.
+//-----------------------------------------------------------------------------
+#ifdef CLIENT_DLL
+static bool VerifySides( CFmtStr &strReason )
+{
+	strReason.sprintf( "%d players", CountLocalPlayers() );
+	return CountLocalPlayers() == 3;
+}
+RD_SPLITSCREEN_CHECK( sides, ASW_GS_BRIEFING, NULL, 2.0f, &VerifySides );
+
+static void SetupSidesJoin()
+{
+	AddTestPad( 1002, 1 );
+	AddTestPad( 1003, -1 );
+	ClickTestPad( 0.1f, 1003, "+attack" );
+}
+RD_SPLITSCREEN_CHECK( sides_join, ASW_GS_INGAME, &SetupSidesJoin, 5.0f, &VerifySides );
+#endif
+
+//-----------------------------------------------------------------------------
+// campaign: after a finished mission, everybody goes through the results and the campaign map to the next one, by the same
+// buttons as real players, and can play it
+//-----------------------------------------------------------------------------
+#ifdef CLIENT_DLL
+static int s_iCampaignStep;
+static double s_flCampaignStepTime;
+static CUtlString s_strCampaignFirstMap;
+static CUtlString s_strCampaignNames[3];
+static int s_iCampaignEquip;
+static int s_iCampaignCarried;
+
+static const char *const s_szCampaignSteps[] = { "waiting for the results", "results: next", "results: ready", "results: continue", "campaign map: launch", "loading the next mission", "choosing marines", "starting the mission", "done" };
+
+// The first player has a mouse, guests press the confirm button of their controller. False when the button can't be used yet.
+static bool PressInWindow( int nSlot, CNB_Button *pButton )
+{
+	if ( !pButton || !pButton->IsEnabled() || !CControllerFocus::IsPanelReallyVisible( pButton ) || RD_GetPanelSplitScreenSlot( pButton->GetVPanel() ) != nSlot )
+		return false;
+
+	if ( nSlot == 0 )
+	{
+		pButton->DoClick();
+		return true;
+	}
+
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( nSlot );
+	CControllerFocus *pFocus = GetControllerFocus( nSlot );
+	bool bReachable = false;
+	FOR_EACH_VEC( pFocus->m_FocusAreas, i )
+		bReachable |= pFocus->m_FocusAreas[i].hPanel.Get() == pButton;
+	if ( !bReachable )
+		return false;
+
+	pFocus->SetControllerMode( true );
+	pFocus->SetFocusPanel( pButton );
+	pFocus->OnControllerButtonPressed( pFocus->m_KeyNum[CControllerFocus::JF_KEY_CONFIRM] );
+	pFocus->OnControllerButtonReleased( pFocus->m_KeyNum[CControllerFocus::JF_KEY_CONFIRM] );
+	return true;
+}
+
+static MissionCompletePanel *GetResultsPanel( int nSlot )
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( nSlot );
+	MissionCompleteFrame *pFrame = dynamic_cast<MissionCompleteFrame *>( GetClientModeASW()->m_hMissionCompleteFrame.Get() );
+	return pFrame ? pFrame->m_pMissionCompletePanel : NULL;
+}
+
+// Does one step and returns true when the next one can start.
+static bool DoCampaignStep()
+{
+	if ( !engine->IsInGame() || !ASWGameRules() || !ASWGameResource() || CountLocalPlayers() != 3 )
+		return false;
+
+	switch ( s_iCampaignStep )
+	{
+	case 0:
+		return ASWGameRules()->GetGameState() == ASW_GS_DEBRIEF && GetResultsPanel( 0 ) && GetResultsPanel( 1 ) && GetResultsPanel( 2 );
+	case 1:
+	{
+		bool bAll = true;
+		for ( int i = 0; i < 3; i++ )
+		{
+			if ( !GetResultsPanel( i ) )
+				return false;
+			if ( !GetResultsPanel( i )->m_bViewedStatsPage )
+			{
+				bAll = false;
+				PressInWindow( i, GetResultsPanel( i )->m_pNextButton );
+			}
+		}
+		return bAll;
+	}
+	case 2:
+	{
+		bool bAll = true;
+		for ( int i = 1; i < 3; i++ )
+		{
+			if ( ASWGameResource()->IsPlayerReady( C_ASW_Player::GetLocalASWPlayer( i ) ) )
+				continue;
+			bAll = false;
+			if ( GetResultsPanel( i ) )
+				PressInWindow( i, GetResultsPanel( i )->m_pReadyButton );
+		}
+		if ( bAll )
+			engine->ClientCmd_Unrestricted( "jpeg ss_campaign_results" );
+		return bAll;
+	}
+	case 3:
+		return GetResultsPanel( 0 ) && PressInWindow( 0, GetResultsPanel( 0 )->m_pContinueButton );
+	case 4:
+	{
+		if ( ASWGameRules()->GetGameState() != ASW_GS_CAMPAIGNMAP )
+			return false;
+		CampaignPanel *pPanels[3];
+		for ( int i = 0; i < 3; i++ )
+		{
+			ACTIVE_SPLITSCREEN_PLAYER_GUARD( i );
+			CampaignFrame *pFrame = dynamic_cast<CampaignFrame *>( GetClientModeASW()->m_hCampaignFrame.Get() );
+			pPanels[i] = pFrame ? pFrame->m_pCampaignPanel : NULL;
+			if ( !pPanels[i] || pPanels[i]->m_iStage < CampaignPanel::CMP_WAITING )
+				return false;
+		}
+		// one more pass for the screenshot
+		static bool s_bPictureTaken;
+		s_bPictureTaken = !s_bPictureTaken;
+		if ( s_bPictureTaken )
+		{
+			engine->ClientCmd_Unrestricted( "jpeg ss_campaign_map" );
+			return false;
+		}
+		return PressInWindow( 0, pPanels[0]->m_pLaunchButton );
+	}
+	case 5:
+		return ASWGameRules()->GetGameState() == ASW_GS_BRIEFING && V_stricmp( engine->GetLevelNameShort(), s_strCampaignFirstMap ) && C_ASW_Player::GetLocalASWPlayer( 2 )->HasFullyJoined() && Briefing( 0 );
+	case 6:
+	{
+		static const int s_iProfiles[] = { 3, 0, 1 };
+		bool bAll = true;
+		for ( int i = 0; i < 3; i++ )
+		{
+			if ( GetFirstMarineResource( i ) )
+				continue;
+			bAll = false;
+			ACTIVE_SPLITSCREEN_PLAYER_GUARD( i );
+			C_ASW_Player::GetLocalASWPlayer( i )->RosterSelectMarine( s_iProfiles[i] );
+		}
+		if ( bAll )
+		{
+			s_iCampaignCarried = GetFirstMarineResource( 1 )->m_iWeaponsInSlots[ASW_INVENTORY_SLOT_PRIMARY];
+			engine->ClientCmd_Unrestricted( "jpeg ss_campaign_briefing" );
+		}
+		return bAll;
+	}
+	case 7:
+		if ( ASWGameRules()->GetGameState() == ASW_GS_BRIEFING )
+		{
+			for ( int i = 2; i >= 0; i-- )
+			{
+				ACTIVE_SPLITSCREEN_PLAYER_GUARD( i );
+				if ( i == 0 || !ASWGameResource()->IsPlayerReady( C_ASW_Player::GetLocalASWPlayer( i ) ) )
+					C_ASW_Player::GetLocalASWPlayer( i )->StartReady();
+			}
+		}
+		return ASWGameRules()->GetGameState() == ASW_GS_INGAME && IsInMission( 0 ) && IsInMission( 1 ) && IsInMission( 2 );
+	}
+	return false;
+}
+
+CON_COMMAND_F( rd_ss_test_campaign_step, "continue the campaign check", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	if ( DoCampaignStep() )
+	{
+		Msg( "[SS] campaign: %s took %.1f s\n", s_szCampaignSteps[s_iCampaignStep], Plat_FloatTime() - s_flCampaignStepTime );
+		s_flCampaignStepTime = Plat_FloatTime();
+		s_iCampaignStep++;
+	}
+
+	if ( s_iCampaignStep == NELEMS( s_szCampaignSteps ) - 1 )
+		s_Runner.EndWait();
+	else if ( s_Runner.IsRunning() )
+		RD_SplitScreenTest_QueueCommand( 0.5f, "rd_ss_test_campaign_step" );
+}
+
+static void SetupCampaign()
+{
+	AddTestPad( 1002, 1 );
+	AddTestPad( 1003, 2 );
+	s_iCampaignStep = 0;
+	s_flCampaignStepTime = Plat_FloatTime();
+	s_iCampaignCarried = -1;
+	s_strCampaignFirstMap = engine->GetLevelNameShort();
+	for ( int i = 0; i < 3; i++ )
+		s_strCampaignNames[i] = C_ASW_Player::GetLocalASWPlayer( i )->GetPlayerName();
+
+	// a weapon that the first player doesn't have
+	C_ASW_Marine_Resource *pMR = GetFirstMarineResource( 1 );
+	s_iGuestProfile = pMR ? pMR->GetProfileIndex() : 0;
+	s_iCampaignEquip = RD_GetDefaultEquip( 0, s_iGuestProfile, ASW_INVENTORY_SLOT_PRIMARY ) == ASW_EQUIP_RIFLE ? ASW_EQUIP_SHOTGUN : ASW_EQUIP_RIFLE;
+	RD_SetDefaultEquip( 1, s_iGuestProfile, ASW_INVENTORY_SLOT_PRIMARY, s_iCampaignEquip );
+	RD_SplitScreenTest_QueueCommand( 2.0f, "rd_ss_test_campaign_step" );
+}
+
+static bool VerifyCampaign( CFmtStr &strReason )
+{
+	strReason.sprintf( "stopped at \"%s\", state %d, map %s (before %s); ", s_szCampaignSteps[s_iCampaignStep], ASWGameRules() ? ASWGameRules()->GetGameState() : -1, engine->GetLevelNameShort(), s_strCampaignFirstMap.Get() );
+	DescribePads( strReason );
+	bool bPass = s_iCampaignStep == NELEMS( s_szCampaignSteps ) - 1 && CountLocalPlayers() == 3 && GetPadSlot( 1002 ) == 1 && GetPadSlot( 1003 ) == 2;
+	bPass &= !V_stricmp( engine->GetLevelNameShort(), "asi-jac1-landingbay_02" ) && ASWGameResource() && ASWGameResource()->IsLocalCoopGame();
+	for ( int i = 0; i < 3; i++ )
+	{
+		C_ASW_Player *pPlayer = IsValidSplitScreenSlot( i ) ? C_ASW_Player::GetLocalASWPlayer( i ) : NULL;
+		bPass &= pPlayer && !V_strcmp( pPlayer->GetPlayerName(), s_strCampaignNames[i] );
+		strReason.AppendFormat( "; %s (%s)", pPlayer ? pPlayer->GetPlayerName() : "nobody", s_strCampaignNames[i].Get() );
+	}
+	int iEquip = RD_GetDefaultEquip( 1, s_iGuestProfile, ASW_INVENTORY_SLOT_PRIMARY );
+	strReason.AppendFormat( "; weapon of player 2: chosen %d, remembered %d, carried %d", s_iCampaignEquip, iEquip, s_iCampaignCarried );
+	return bPass && iEquip == s_iCampaignEquip && s_iCampaignCarried == s_iCampaignEquip;
+}
+RD_SPLITSCREEN_CHECK( campaign, ASW_GS_INGAME, &SetupCampaign, 80.0f, &VerifyCampaign );
+#else
+RD_SPLITSCREEN_CHECK( campaign, ASW_GS_INGAME, &SetupResults, 1.0f, &VerifyResults );
+#endif
+//-----------------------------------------------------------------------------
+// menu_mouse, menu_pad, menu_legacy: starts local co-op like a player does, from the button in the main menu to the briefing
+//-----------------------------------------------------------------------------
+#ifdef CLIENT_DLL
+extern vgui::IInputInternal *g_InputInternal;
+
+static int s_iMenuStep = -1;
+static int s_nMenuWait;	// steps are repeated until they work, but not all the time
+static bool s_bMenuPad, s_bMenuLegacy;
+static CUtlString s_strMenuProblems;
+
+static const char *const s_szMenuSteps[] = { "waiting for the main menu", "main menu", "campaign", "mission", "settings", "loading", "done" };
+
+static vgui::Panel *GetMenuWindow( BaseModUI::WINDOW_TYPE iWindow )
+{
+	vgui::Panel *pWindow = BaseModUI::CBaseModPanel::GetSingleton().GetWindow( iWindow );
+	return pWindow && pWindow->IsVisible() ? pWindow : NULL;
+}
+
+static void PressMenuPad( const char *szBind )
+{
+	g_RD_Steam_Input.m_hLastControllerWithEvent = 1001;	// Steam does this for a real controller
+	RD_SplitScreenTest_PressPad( 1001, szBind, true );
+	RD_SplitScreenTest_PressPad( 1001, szBind, false );
+}
+
+// Moves the mouse of VGUI, not the one of the computer. The click comes in a later call, when VGUI knows what is under the mouse.
+static void ClickInMenu( vgui::Panel *pPanel )
+{
+	int x = pPanel->GetWide() / 2, y = pPanel->GetTall() / 2;
+	pPanel->LocalToScreen( x, y );
+	g_InputInternal->InternalCursorMoved( x, y );
+	if ( vgui::input()->GetMouseOver() != pPanel->GetVPanel() )
+		return;
+
+	g_InputInternal->SetMouseCodeState( MOUSE_LEFT, vgui::BUTTON_PRESSED );
+	g_InputInternal->InternalMousePressed( MOUSE_LEFT );
+	g_InputInternal->SetMouseCodeState( MOUSE_LEFT, vgui::BUTTON_RELEASED );
+	g_InputInternal->InternalMouseReleased( MOUSE_LEFT );
+}
+
+static void CheckMainMenuButton( vgui::Panel *pMenu, vgui::Panel *pButton )
+{
+	int x, y, w, t;
+	pButton->GetBounds( x, y, w, t );
+	for ( int i = 0; i < pMenu->GetChildCount(); i++ )
+	{
+		vgui::Panel *pOther = pMenu->GetChild( i );
+		if ( pOther == pButton || !pOther->IsVisible() || !dynamic_cast<vgui::Button *>( pOther ) )
+			continue;
+		int x2, y2, w2, t2;
+		pOther->GetBounds( x2, y2, w2, t2 );
+		if ( x < x2 + w2 && x2 < x + w && y < y2 + t2 && y2 < y + t )
+			s_strMenuProblems += CFmtStr( "the button overlaps %s; ", pOther->GetName() ).Access();
+	}
+
+	int nTextWide, nTextTall;
+	assert_cast<vgui::Label *>( pButton )->GetContentSize( nTextWide, nTextTall );
+	if ( nTextWide > w )
+		s_strMenuProblems += CFmtStr( "the text is %d wide, the button %d; ", nTextWide, w ).Access();
+
+	// there and back
+	vgui::Panel *pBefore = pMenu->FindChildByName( s_bMenuLegacy ? "BtnMultiplayer" : "BtnSingleplayer" );
+	vgui::Panel *pAfter = pMenu->FindChildByName( s_bMenuLegacy ? "BtnTraining" : "BtnHoIAFTimer" );
+	bool bNavigation = pBefore && pAfter;
+	if ( bNavigation && s_bMenuLegacy )
+		bNavigation = pBefore->GetNavDown() == pButton && pButton->GetNavUp() == pBefore && pButton->GetNavDown() == pAfter && pAfter->GetNavUp() == pButton;
+	else if ( bNavigation )
+		bNavigation = pBefore->GetNavRight() == pButton && pButton->GetNavLeft() == pBefore && pButton->GetNavRight() == pAfter && pButton->GetNavUp() && pButton->GetNavDown();
+	if ( !bNavigation )
+		s_strMenuProblems += "wrong navigation; ";
+}
+
+static void UseChooserEntry( CASW_Mission_Chooser_Frame *pFrame, const char *szCampaign, const char *szMission )
+{
+	FOR_EACH_VEC( pFrame->m_Tabs, i )
+	{
+		CASW_Mission_Chooser_Tab *pTab = assert_cast<CASW_Mission_Chooser_Tab *>( pFrame->m_Tabs[i] );
+		if ( pTab->m_ChooserType != ASW_CHOOSER_TYPE::CAMPAIGN || !pTab->m_pGrid )
+			continue;
+
+		int iWanted = -1, iFocused = -1;
+		FOR_EACH_VEC( pTab->m_pGrid->m_Entries, j )
+		{
+			CASW_Mission_Chooser_Entry *pEntry = assert_cast<CASW_Mission_Chooser_Entry *>( pTab->m_pGrid->m_Entries[j] );
+			if ( iWanted == -1 && !V_stricmp( pEntry->m_szCampaign, szCampaign ) && !V_stricmp( pEntry->m_szMission, szMission ) )
+				iWanted = j;
+			if ( pEntry->m_pFocusHolder->HasFocus() )
+				iFocused = j;
+		}
+		if ( iWanted == -1 )
+			return;
+
+		if ( !s_bMenuPad )
+			ClickInMenu( pTab->m_pGrid->m_Entries[iWanted]->m_pFocusHolder );
+		else if ( iFocused == iWanted )
+			PressMenuPad( "+rd_menu_confirm" );
+		else
+			PressMenuPad( iFocused == -1 ? "+rd_menu_down" : iFocused < iWanted ? "+rd_menu_right" : "+rd_menu_left" );
+		return;
+	}
+}
+
+static bool DoMenuStep()
+{
+	using namespace BaseModUI;
+
+	vgui::Panel *pMenu = GetMenuWindow( WT_MAINMENU );
+	CASW_Mission_Chooser_Frame *pChooser = dynamic_cast<CASW_Mission_Chooser_Frame *>( GetMenuWindow( WT_MISSIONCHOOSER ) );
+	switch ( s_iMenuStep )
+	{
+	case 0:
+		if ( !pMenu || engine->IsConnected() || engine->IsDrawingLoadingImage() || CBaseModPanel::GetSingleton().GetActiveWindowType() != WT_MAINMENU )
+		{
+			s_nMenuWait = 8;	// the menu slides in
+			return false;
+		}
+		return --s_nMenuWait <= 0;
+	case 1:
+	{
+		if ( pChooser )
+			return true;
+		vgui::Panel *pButton = pMenu ? pMenu->FindChildByName( "BtnLocalCoop" ) : NULL;
+		if ( !pButton || !pButton->IsVisible() )
+		{
+			s_strMenuProblems = "there is no button for local co-op in the main menu; ";
+			return false;
+		}
+		if ( s_nMenuWait <= 0 )
+		{
+			// once
+			CheckMainMenuButton( pMenu, pButton );
+			if ( s_bMenuPad )
+			{
+				AddTestPad( 1001, 0 );
+				pMenu->NavigateToChild( pMenu->FindChildByName( s_bMenuLegacy ? "BtnMultiplayer" : "BtnSingleplayer" ) );
+			}
+			else
+			{
+				int x = pButton->GetWide() / 2, y = pButton->GetTall() / 2;
+				pButton->LocalToScreen( x, y );
+				g_InputInternal->InternalCursorMoved( x, y );
+			}
+			engine->ClientCmd_Unrestricted( "jpeg ss_menu_main" );
+			s_nMenuWait = 1;
+			return false;
+		}
+		if ( s_nMenuWait == 1 )
+		{
+			if ( s_bMenuPad )
+				PressMenuPad( s_bMenuLegacy ? "+rd_menu_down" : "+rd_menu_right" );
+			s_nMenuWait = 2;
+			return false;
+		}
+		if ( s_nMenuWait++ == 3 )
+			engine->ClientCmd_Unrestricted( "jpeg ss_menu_button" );
+		if ( s_nMenuWait < 6 )
+			return false;
+		if ( !s_bMenuPad )
+			ClickInMenu( pButton );
+		else if ( pButton->HasFocus() )
+			PressMenuPad( "+rd_menu_confirm" );
+		return false;
+	}
+	case 2:
+		if ( !pChooser )
+			return false;
+		if ( pChooser->m_bViewingCampaign )
+			return true;
+		if ( pChooser->m_HostType != ASW_HOST_TYPE::LOCALCOOP )
+			s_strMenuProblems = "the mission chooser is for another type of game; ";
+		if ( pChooser->SelectTab( ASW_CHOOSER_TYPE::DEATHMATCH ) )
+			s_strMenuProblems = "the mission chooser offers deathmatch; ";
+		if ( s_nMenuWait++ == 2 )
+			engine->ClientCmd_Unrestricted( "jpeg ss_menu_chooser" );
+		if ( s_nMenuWait > 3 )
+			UseChooserEntry( pChooser, "jacob", "" );
+		return false;
+	case 3:
+		if ( GetMenuWindow( WT_GAMESETTINGS ) )
+			return true;
+		if ( pChooser && s_nMenuWait++ > 1 )
+			UseChooserEntry( pChooser, "jacob", "asi-jac1-landingbay_01" );
+		return false;
+	case 4:
+	{
+		vgui::Panel *pSettings = GetMenuWindow( WT_GAMESETTINGS );
+		if ( !pSettings )
+			return true;
+		if ( s_nMenuWait++ == 2 )
+			engine->ClientCmd_Unrestricted( "jpeg ss_menu_settings" );
+		if ( s_nMenuWait < 5 )
+			return false;
+		if ( s_bMenuPad )
+			PressMenuPad( "+rd_menu_special_1" );
+		else if ( vgui::Panel *pStart = pSettings->FindChildByName( "BtnStart", true ) )
+			ClickInMenu( pStart );
+		return false;
+	}
+	case 5:
+		// starting a session turns cheats off
+		if ( !engine->IsConnected() )
+			ConVarRef( "sv_cheats" ).SetValue( 1 );
+		return engine->IsInGame() && ASWGameRules() && ASWGameResource();
+	}
+	return false;
+}
+
+CON_COMMAND_F( rd_ss_test_menu, "<mouse, pad or legacy>: start local co-op from the main menu", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	if ( args.ArgC() > 1 )
+	{
+		s_iMenuStep = 0;
+		s_nMenuWait = 8;
+		s_strMenuProblems = "";
+		s_bMenuLegacy = !V_strcmp( args[1], "legacy" );
+		s_bMenuPad = s_bMenuLegacy || !V_strcmp( args[1], "pad" );
+		ConVarRef( "rd_legacy_ui" ).SetValue( s_bMenuLegacy ? "2010" : "" );
+	}
+
+	if ( DoMenuStep() )
+	{
+		Msg( "[SS] menu: finished \"%s\"\n", s_szMenuSteps[s_iMenuStep] );
+		s_iMenuStep++;
+		s_nMenuWait = 0;
+	}
+
+	if ( s_iMenuStep == NELEMS( s_szMenuSteps ) - 1 )
+		ConVarRef( "rd_legacy_ui" ).SetValue( "" );	// saved in the settings
+	else
+		RD_SplitScreenTest_QueueCommand( 0.25f, "rd_ss_test_menu" );
+}
+
+static bool VerifyMenu( CFmtStr &strReason )
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+	bool bPad = ASWInput()->ControllerModeActive();
+	strReason.sprintf( "%slocal co-op %d, %d players, player 1 uses a %s (expected %s), their controller belongs to player %d", s_strMenuProblems.Get(), ASWGameResource()->IsLocalCoopGame() ? 1 : 0,
+		CountLocalPlayers(), bPad ? "controller" : "mouse", s_bMenuPad ? "controller" : "mouse", GetPadSlot( 1001 ) + 1 );
+	return s_strMenuProblems.IsEmpty() && ASWGameResource()->IsLocalCoopGame() && CountLocalPlayers() == 1 && bPad == s_bMenuPad && ( !s_bMenuPad || GetPadSlot( 1001 ) == 0 )
+		&& !V_stricmp( engine->GetLevelNameShort(), "asi-jac1-landingbay_01" );
+}
+RD_SPLITSCREEN_CHECK( menu_mouse, ASW_GS_BRIEFING, NULL, 2.0f, &VerifyMenu );
+RD_SPLITSCREEN_CHECK( menu_pad, ASW_GS_BRIEFING, NULL, 2.0f, &VerifyMenu );
+RD_SPLITSCREEN_CHECK( menu_legacy, ASW_GS_BRIEFING, NULL, 2.0f, &VerifyMenu );
+
+// for the timeout, because the check doesn't start without a game
+const char *RD_SplitScreenTest_GetMenuProgress()
+{
+	static CUtlString s_strProgress;
+	s_strProgress = s_iMenuStep < 0 ? "" : CFmtStr( ", menu stopped at \"%s\", %s", s_szMenuSteps[s_iMenuStep], s_strMenuProblems.Get() ).Access();
+	return s_strProgress;
+}
 #endif
 #endif

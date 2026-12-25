@@ -23,17 +23,26 @@ public:
 
 	static void DisableFading();
 	static void EnableFading();
+	// before drawing the view of a split-screen player
+	static void ApplyForSlot( int nSlot );
 
 	bool ShouldFade( C_ASW_Inhabitable_NPC *pNPC );
 
-	ASW_Controls_t m_iLastControls;
-	CHandle<C_ASW_Inhabitable_NPC> m_hLastNPC;
-	float m_flInterpStart;
 	byte m_nNormalOpacity;
 	byte m_nFadeOpacity;
-	bool m_bFaded;
 	bool m_bAllowFade;
 	bool m_bHasProxies;
+
+	// split-screen players can be on different sides of the same ceiling
+	struct SlotState_t
+	{
+		ASW_Controls_t m_iLastControls;
+		CHandle<C_ASW_Inhabitable_NPC> m_hLastNPC;
+		float m_flInterpStart;
+		byte m_nAlpha;
+		bool m_bFaded;
+	};
+	SlotState_t m_Slots[MAX_SPLITSCREEN_PLAYERS];
 
 	ASSERT_INVARIANT( ASW_MAX_MARINE_RESOURCES <= 32 );
 	bool m_bCollideWithMarines;
@@ -42,6 +51,7 @@ public:
 
 	void OnFadeDataChanged( DataUpdateType_t updateType );
 	void ClientFadeThink();
+	void ClientFadeThinkForSlot( int nSlot );
 	virtual Vector GetFadeOrigin() = 0;
 };
 
