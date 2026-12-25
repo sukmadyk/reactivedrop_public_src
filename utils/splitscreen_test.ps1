@@ -45,10 +45,23 @@ $Checks = @(
 	# localcoop and offline start a session from the main menu
 	@{ Name = 'solo'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'offline' }
 	@{ Name = 'session'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'assign'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'join'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'makeroom'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'joinmission'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'leave'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'pause'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'lost'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'reconnect'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	# the next two let a guest leave
+	@{ Name = 'leavemission'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'leavecrouched'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	# ends the mission
 	@{ Name = 'scores'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'rejoin'; Players = 3; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'nextmission'; Players = 3; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	# ends the game
+	@{ Name = 'afterlocal'; Players = 2; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 )
 
 if ( !$GameDir ) { $GameDir = [Environment]::GetEnvironmentVariable( 'RD_SPLIT_TEST_DIR', 'User' ) }
@@ -72,7 +85,7 @@ function Read-Log
 }
 
 $exitCode = 0
-foreach ( $group in $selected | Group-Object { "$( $_.Start ) $( $_.Map ) $( $_.Players )" } )
+foreach ( $group in $selected | Group-Object { "$( $_.Start ) $( $_.Map ) $( $_.Players )$( if ( $_.Alone ) { " " + $_.Name } )" } )
 {
 	$first = $group.Group[0]
 	$names = @( $group.Group | ForEach-Object { $_.Name } )

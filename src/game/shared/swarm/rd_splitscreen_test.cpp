@@ -186,6 +186,8 @@ bool RD_SplitScreenTest_GetFakeAxes( int nSlot, float *flMoveX, float *flMoveY, 
 }
 
 static int s_nOriginalFov;	// before other local players joined
+static int s_nFovBeforeTest;	// before the test changed it
+static int s_nOriginalSplitMode, s_nOriginalPausable;	// before local co-op
 
 // A controller of the second player that Steam Input and the engine report at the same time, like a real one.
 static const InputHandle_t s_hFakePad = 0xF00D;
@@ -264,8 +266,12 @@ static void RemoveFakePad()
 	}
 }
 
-void RD_SplitScreenTest_PressFakePad( const char *szBind, bool bPressed )
+void RD_SplitScreenTest_PressPad( InputHandle_t hController, const char *szBind, bool bPressed )
 {
+	CRD_Steam_Controller *pPad = g_RD_Steam_Input.FindController( hController );
+	if ( !pPad )
+		return;
+
 	for ( CRD_Steam_Input_Bind *pBind = CRD_Steam_Input_Bind::s_pBinds; pBind; pBind = pBind->m_pNext )
 	{
 		if ( V_strcmp( pBind->m_szBind, szBind ) )
@@ -274,11 +280,69 @@ void RD_SplitScreenTest_PressFakePad( const char *szBind, bool bPressed )
 		// without Steam Input, all of the actions have the same handle
 		InputDigitalActionHandle_t hAction = pBind->m_hAction;
 		pBind->m_hAction = s_hFakePad;
-		FindFakePad()->OnDigitalAction( s_hFakePad, bPressed );
+		pPad->OnDigitalAction( s_hFakePad, bPressed );
 		pBind->m_hAction = hAction;
 		return;
 	}
 	Warning( "no action for %s\n", szBind );
+}
+
+static void RD_SplitScreenTest_PressFakePad( const char *szBind, bool bPressed )
+{
+	RD_SplitScreenTest_PressPad( s_hFakePad, szBind, bPressed );
+}
+
+// Controllers that join and leave. They only exist in the game, so nothing depends on what is connected to the computer.
+static const InputHandle_t s_hTestPads[] = { 1001, 1002, 1003 };
+
+static CRD_Steam_Controller *AddTestPad( InputHandle_t hPad, int nSlot )
+{
+	CRD_Steam_Controller *pPad = g_RD_Steam_Input.FindOrAddController( hPad );
+	if ( !pPad->m_bConnected )
+		pPad->OnConnected();
+	g_RD_Steam_Input.AssignController( hPad, nSlot );
+	return pPad;
+}
+
+static int GetPadSlot( InputHandle_t hPad )
+{
+	CRD_Steam_Controller *pPad = g_RD_Steam_Input.FindController( hPad );
+	return pPad ? pPad->m_SplitScreenPlayerIndex : -2;
+}
+
+static void RemoveTestPads()
+{
+	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+		g_RD_SplitScreen_Join.StopWaiting( i );
+
+	for ( int i = 0; i < NELEMS( s_hTestPads ); i++ )
+	{
+		CRD_Steam_Controller *pPad = g_RD_Steam_Input.FindController( s_hTestPads[i] );
+		if ( !pPad )
+			continue;
+		g_RD_Steam_Input.m_Controllers.FindAndRemove( pPad );
+		delete pPad;
+	}
+}
+
+extern kbutton_t in_attack, in_walk;
+static bool s_bWalkBeforeClick;
+
+CON_COMMAND_F( rd_ss_test_press, "<controller> <0 or 1> <bind>: press or release a button of a simulated controller", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	RD_SplitScreenTest_PressPad( V_atoi( args[1] ), args[3], V_atoi( args[2] ) != 0 );
+}
+
+static void ClickTestPad( float flDelay, InputHandle_t hPad, const char *szBind )
+{
+	RD_SplitScreenTest_QueueCommand( flDelay, CFmtStr( "rd_ss_test_press %d 1 \"%s\"", int( hPad ), szBind ) );
+	RD_SplitScreenTest_QueueCommand( flDelay + 0.2f, CFmtStr( "rd_ss_test_press %d 0 \"%s\"", int( hPad ), szBind ) );
+}
+
+CON_COMMAND_F( rd_ss_test_leave, "<player 2-4>: ask a guest to leave", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	s_bWalkBeforeClick = in_walk.GetPerUser( 0 ).state & 1;
+	g_RD_SplitScreen_Join.RequestLeave( V_atoi( args[1] ) - 1 );
 }
 
 static bool s_bFakeMouse;
@@ -402,7 +466,14 @@ public:
 			ASWInput()->SetControllerModeKeyboard( true );
 		}
 
-		s_Runner.Think();
+		bool bCheckEnded = s_Runner.Think();
+
+		// after the last check, the game doesn't have to be running anymore
+		if ( bCheckEnded && m_iPhase == PHASE_CHECK_RUNNING && !engine->IsInGame() )
+		{
+			Finish();
+			return;
+		}
 
 		if ( !BaseModUI::CBaseModPanel::GetSingletonPtr() || BaseModUI::CBaseModPanel::GetSingleton().GetActiveWindowType() == BaseModUI::WT_NONE || engine->IsConnected() )
 			m_flStartSessionTime = MAX( m_flStartSessionTime, flNow + 2 );
@@ -451,6 +522,9 @@ private:
 		if ( m_bLocalCoop )
 			pSettings->SetInt( "game/localcoop", 1 );
 		m_strMission = "";
+		ConVarRef( "ss_splitmode" ).SetValue( 0 );	// an older test could have left it on
+		s_nOriginalSplitMode = 0;
+		s_nOriginalPausable = ConVarRef( "sv_pausable" ).GetInt();
 
 		g_pMatchFramework->CreateSession( pSettings );
 		if ( IMatchSession *pSession = g_pMatchFramework->GetMatchSession() )
@@ -501,6 +575,7 @@ private:
 					engine->ClientCmd_Unrestricted( "rd_ss_allow_guests 1" );
 				// a value that nothing in the game sets on its own
 				extern ConVar fov_desired;
+				s_nFovBeforeTest = fov_desired.GetInt();
 				if ( m_nPlayers > 1 && m_Checks.Count() )
 					fov_desired.SetValue( 60 );
 				s_nOriginalFov = fov_desired.GetInt();
@@ -548,6 +623,12 @@ private:
 				bAllSelected = false;
 				ACTIVE_SPLITSCREEN_PLAYER_GUARD( i );
 				pPlayer->RosterSelectMarine( s_iProfiles[i] );
+				if ( ASWGameResource()->IsLocalCoopGame() && m_nPlayers == 1 )
+				{
+					// bots for players who join later
+					pPlayer->RosterSelectMarine( s_iProfiles[1] );
+					pPlayer->RosterSelectMarine( s_iProfiles[2] );
+				}
 			}
 
 			SetPhase( bAllSelected ? PHASE_READY : PHASE_SELECT, 1 );
@@ -650,6 +731,7 @@ private:
 				RD_SplitScreenTest_ClearFakeAxes();
 				s_bFakeMouse = false;
 				RemoveFakePad();
+				RemoveTestPads();
 				if ( engine->IsPaused() )
 					engine->ClientCmd_Unrestricted( "gameui_hide;unpause" );
 				m_iCheck++;
@@ -1912,5 +1994,256 @@ static bool VerifyScores( CFmtStr &strReason )
 	return pPlayer0 && pPlayer0->m_bLeaderboardReady && pPlayer1 && pPlayer1->m_bLeaderboardReady;
 }
 RD_SPLITSCREEN_CHECK( scores, ASW_GS_INGAME, &SetupResults, 8.0f, &VerifyScores );
+#endif
+
+#ifdef CLIENT_DLL
+static void DescribePads( CFmtStr &strReason )
+{
+	strReason.AppendFormat( "%d players; controller 1001 player %d, 1002 player %d, 1003 player %d", CountLocalPlayers(), GetPadSlot( 1001 ) + 1, GetPadSlot( 1002 ) + 1, GetPadSlot( 1003 ) + 1 );
+}
+
+static bool IsInMission( int nSlot )
+{
+	C_ASW_Player *pPlayer = IsValidSplitScreenSlot( nSlot ) ? C_ASW_Player::GetLocalASWPlayer( nSlot ) : NULL;
+	return pPlayer && pPlayer->GetNPC() && pPlayer->GetNPC()->IsAlive();
+}
+
+//-----------------------------------------------------------------------------
+// assign: the first player keeps the controller they started the game with, everything else is free
+//-----------------------------------------------------------------------------
+static bool VerifyAssign( CFmtStr &strReason )
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+	AddTestPad( 1001, 0 );
+	AddTestPad( 1002, 0 );
+	InputHandle_t hLast = g_RD_Steam_Input.m_hLastControllerWithEvent;
+	g_RD_Steam_Input.m_hLastControllerWithEvent = 1002;
+
+	ASWInput()->SetControllerModeMouse( true );
+	ASWInput()->SetControllerModeKeyboard( true );
+	g_RD_SplitScreen_Join.AssignFirstControllers();
+	bool bPass = GetPadSlot( 1001 ) == -1 && GetPadSlot( 1002 ) == 0;
+	strReason.sprintf( "with a controller: " );
+	DescribePads( strReason );
+
+	ASWInput()->SetControllerModeMouse( false );
+	ASWInput()->SetControllerModeKeyboard( false );
+	g_RD_SplitScreen_Join.AssignFirstControllers();
+	bPass &= GetPadSlot( 1001 ) == -1 && GetPadSlot( 1002 ) == -1;
+	strReason.AppendFormat( "; with a mouse: " );
+	DescribePads( strReason );
+
+	g_RD_Steam_Input.m_hLastControllerWithEvent = hLast;
+	return bPass;
+}
+RD_SPLITSCREEN_CHECK( assign, ASW_GS_BRIEFING, NULL, 0.5f, &VerifyAssign );
+
+//-----------------------------------------------------------------------------
+// join: a button on a free controller adds a player
+//-----------------------------------------------------------------------------
+static void SetupJoin()
+{
+	AddTestPad( 1001, 0 );
+	AddTestPad( 1002, -1 );
+	ClickTestPad( 0.1f, 1002, "+attack" );
+}
+
+static bool VerifyJoin( CFmtStr &strReason )
+{
+	DescribePads( strReason );
+	return CountLocalPlayers() == 2 && IsValidSplitScreenSlot( 1 ) && GetPadSlot( 1001 ) == 0 && GetPadSlot( 1002 ) == 1;
+}
+RD_SPLITSCREEN_CHECK( join, ASW_GS_BRIEFING, &SetupJoin, 4.0f, &VerifyJoin );
+
+//-----------------------------------------------------------------------------
+// leave: only the guest leaves
+//-----------------------------------------------------------------------------
+static void SetupLeave()
+{
+	AddTestPad( 1002, 1 );
+	g_RD_SplitScreen_Join.RequestLeave( 1 );
+}
+
+static bool VerifyLeave( CFmtStr &strReason )
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+	bool bBriefing = engine->IsInGame() && ASWGameRules()->GetGameState() == ASW_GS_BRIEFING && GetClientModeASW()->m_hBriefingFrame.Get();
+	strReason.sprintf( "briefing %d, ", bBriefing ? 1 : 0 );
+	DescribePads( strReason );
+	return bBriefing && CountLocalPlayers() == 1 && !IsValidSplitScreenSlot( 1 ) && GetPadSlot( 1002 ) == -1;
+}
+RD_SPLITSCREEN_CHECK( leave, ASW_GS_BRIEFING, &SetupLeave, 3.0f, &VerifyLeave );
+
+//-----------------------------------------------------------------------------
+// rejoin: the second of three players leaves and returns, the third isn't affected
+//-----------------------------------------------------------------------------
+static bool s_bThirdPlayerStayed;
+
+CON_COMMAND_F( rd_ss_test_remember_third, "remember if the third player is alone with the first one", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	s_bThirdPlayerStayed = CountLocalPlayers() == 2 && IsValidSplitScreenSlot( 2 ) && GetPadSlot( 1003 ) == 2 && GetPadSlot( 1002 ) == -1;
+}
+
+static void SetupRejoin()
+{
+	s_bThirdPlayerStayed = false;
+	AddTestPad( 1002, 1 );
+	AddTestPad( 1003, 2 );
+	g_RD_SplitScreen_Join.RequestLeave( 1 );
+	RD_SplitScreenTest_QueueCommand( 2.5f, "rd_ss_test_remember_third" );
+	ClickTestPad( 2.7f, 1002, "+attack" );
+}
+
+static bool VerifyRejoin( CFmtStr &strReason )
+{
+	strReason.sprintf( "third player stayed %d, ", s_bThirdPlayerStayed ? 1 : 0 );
+	DescribePads( strReason );
+	return s_bThirdPlayerStayed && CountLocalPlayers() == 3 && GetPadSlot( 1002 ) == 1 && GetPadSlot( 1003 ) == 2;
+}
+RD_SPLITSCREEN_CHECK( rejoin, ASW_GS_BRIEFING, &SetupRejoin, 6.5f, &VerifyRejoin );
+
+//-----------------------------------------------------------------------------
+// leavecrouched: the first player crouched with a button that only local co-op has, and can stand up after the last guest leaves
+//-----------------------------------------------------------------------------
+static void SetupLeaveCrouched()
+{
+	s_bWalkBeforeClick = false;
+	AddTestPad( 1001, 0 );
+	AddTestPad( 1002, 1 );
+	ClickTestPad( 0.1f, 1001, "asw_OrderMarinesHold" );
+	RD_SplitScreenTest_QueueCommand( 0.6f, "rd_ss_test_leave 2" );
+	ClickTestPad( 3.0f, 1001, "asw_OrderMarinesHold" );
+}
+
+static bool VerifyLeaveCrouched( CFmtStr &strReason )
+{
+	bool bWalk = in_walk.GetPerUser( 0 ).state & 1;
+	strReason.sprintf( "crouched before the guest left %d, after another press %d, ", s_bWalkBeforeClick ? 1 : 0, bWalk ? 1 : 0 );
+	DescribePads( strReason );
+	return CountLocalPlayers() == 1 && s_bWalkBeforeClick && !bWalk;
+}
+RD_SPLITSCREEN_CHECK( leavecrouched, ASW_GS_INGAME, &SetupLeaveCrouched, 4.0f, &VerifyLeaveCrouched );
+
+//-----------------------------------------------------------------------------
+// joinmission: a player who joins a mission takes over a bot with the fire button
+//-----------------------------------------------------------------------------
+static void SetupJoinMission()
+{
+	AddTestPad( 1001, 0 );
+	AddTestPad( 1002, -1 );
+	ClickTestPad( 0.1f, 1002, "+use" );
+	ClickTestPad( 4.0f, 1002, "+attack" );
+}
+
+static bool VerifyJoinMission( CFmtStr &strReason )
+{
+	strReason.sprintf( "marine: player 1 %d, player 2 %d, ", IsInMission( 0 ) ? 1 : 0, IsInMission( 1 ) ? 1 : 0 );
+	DescribePads( strReason );
+	return CountLocalPlayers() == 2 && GetPadSlot( 1002 ) == 1 && IsInMission( 0 ) && IsInMission( 1 ) && C_ASW_Player::GetLocalASWPlayer( 0 )->GetNPC() != C_ASW_Player::GetLocalASWPlayer( 1 )->GetNPC();
+}
+RD_SPLITSCREEN_CHECK( joinmission, ASW_GS_INGAME, &SetupJoinMission, 5.5f, &VerifyJoinMission );
+
+//-----------------------------------------------------------------------------
+// leavemission: the marine of a guest who left becomes a bot of the first player
+//-----------------------------------------------------------------------------
+static CHandle<C_ASW_Marine> s_hGuestMarine;
+
+static void SetupLeaveMission()
+{
+	AddTestPad( 1002, 1 );
+	s_hGuestMarine = IsInMission( 1 ) ? C_ASW_Marine::AsMarine( C_ASW_Player::GetLocalASWPlayer( 1 )->GetNPC() ) : NULL;
+	g_RD_SplitScreen_Join.RequestLeave( 1 );
+}
+
+static bool VerifyLeaveMission( CFmtStr &strReason )
+{
+	C_ASW_Marine *pMarine = s_hGuestMarine;
+	bool bAlive = pMarine && pMarine->IsAlive();
+	C_ASW_Marine_Resource *pMR = pMarine ? pMarine->GetMarineResource() : NULL;
+	bool bOwned = pMR && pMR->GetCommander() == C_ASW_Player::GetLocalASWPlayer( 0 );
+	strReason.sprintf( "marine alive %d, commanded by player 1 %d, ", bAlive ? 1 : 0, bOwned ? 1 : 0 );
+	DescribePads( strReason );
+	return bAlive && bOwned && CountLocalPlayers() == 1 && GetPadSlot( 1002 ) == -1;
+}
+RD_SPLITSCREEN_CHECK( leavemission, ASW_GS_INGAME, &SetupLeaveMission, 3.0f, &VerifyLeaveMission );
+
+//-----------------------------------------------------------------------------
+// lost, reconnect: the game waits for the player whose controller was disconnected
+//-----------------------------------------------------------------------------
+static void SetupLost()
+{
+	AddTestPad( 1002, 1 );
+	RD_SplitScreenTest_PressPad( 1002, "+attack", true );
+	g_RD_Steam_Input.FindController( 1002 )->OnDisconnected();
+}
+
+static bool VerifyLost( CFmtStr &strReason )
+{
+	bool bFiring = in_attack.GetPerUser( 1 ).state & 1;
+	strReason.sprintf( "paused %d, waiting: player 1 %d, player 2 %d, still firing %d, ", engine->IsPaused() ? 1 : 0, g_RD_SplitScreen_Join.IsWaitingForController( 0 ) ? 1 : 0, g_RD_SplitScreen_Join.IsWaitingForController( 1 ) ? 1 : 0, bFiring ? 1 : 0 );
+	DescribePads( strReason );
+	return engine->IsPaused() && !g_RD_SplitScreen_Join.IsWaitingForController( 0 ) && g_RD_SplitScreen_Join.IsWaitingForController( 1 ) && !bFiring && CountLocalPlayers() == 2;
+}
+RD_SPLITSCREEN_CHECK( lost, ASW_GS_INGAME, &SetupLost, 1.5f, &VerifyLost );
+
+static void SetupReconnect()
+{
+	SetupLost();
+	AddTestPad( 1003, -1 );
+	ClickTestPad( 1.5f, 1003, "+attack" );
+}
+
+static bool VerifyReconnect( CFmtStr &strReason )
+{
+	strReason.sprintf( "paused %d, waiting %d, ", engine->IsPaused() ? 1 : 0, g_RD_SplitScreen_Join.IsWaitingForController( 1 ) ? 1 : 0 );
+	DescribePads( strReason );
+	return CountLocalPlayers() == 2 && GetPadSlot( 1003 ) == 1 && !engine->IsPaused() && !g_RD_SplitScreen_Join.IsWaitingForController( 1 );
+}
+RD_SPLITSCREEN_CHECK( reconnect, ASW_GS_INGAME, &SetupReconnect, 3.0f, &VerifyReconnect );
+
+//-----------------------------------------------------------------------------
+// nextmission: everybody stays when the mission restarts
+//-----------------------------------------------------------------------------
+static void SetupNextMission()
+{
+	AddTestPad( 1002, 1 );
+	AddTestPad( 1003, 2 );
+	engine->ClientCmd_Unrestricted( "asw_restart_mission" );
+}
+
+static bool VerifyNextMission( CFmtStr &strReason )
+{
+	int iState = ASWGameRules() ? ASWGameRules()->GetGameState() : -1;
+	strReason.sprintf( "game state %d, ", iState );
+	DescribePads( strReason );
+	return iState == ASW_GS_BRIEFING && CountLocalPlayers() == 3 && GetPadSlot( 1002 ) == 1 && GetPadSlot( 1003 ) == 2;
+}
+RD_SPLITSCREEN_CHECK( nextmission, ASW_GS_INGAME, &SetupNextMission, 10.0f, &VerifyNextMission );
+
+//-----------------------------------------------------------------------------
+// afterlocal: the first player ends the game for everybody, and nothing stays changed
+//-----------------------------------------------------------------------------
+static void SetupAfterLocal()
+{
+	AddTestPad( 1001, -1 );
+	AddTestPad( 1002, 1 );
+	engine->ClientCmd_Unrestricted( "disconnect" );
+}
+
+static bool VerifyAfterLocal( CFmtStr &strReason )
+{
+	extern ConVar fov_desired;
+	int nSlots = 0;
+	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+		nSlots += IsValidSplitScreenSlot( i ) ? 1 : 0;
+	int nSplitMode = ConVarRef( "ss_splitmode" ).GetInt(), nPausable = ConVarRef( "sv_pausable" ).GetInt();
+	strReason.sprintf( "connected %d, %d slots, fov %d (before %d), ss_splitmode %d (%d), sv_pausable %d (%d), ", engine->IsConnected() ? 1 : 0, nSlots, fov_desired.GetInt(), s_nFovBeforeTest, nSplitMode, s_nOriginalSplitMode, nPausable, s_nOriginalPausable );
+	DescribePads( strReason );
+	bool bPads = true;
+	FOR_EACH_VEC( g_RD_Steam_Input.m_Controllers, i )
+		bPads &= g_RD_Steam_Input.m_Controllers[i]->m_SplitScreenPlayerIndex == 0;
+	return !engine->IsConnected() && nSlots == 1 && IsValidSplitScreenSlot( 0 ) && bPads && fov_desired.GetInt() == s_nFovBeforeTest && nSplitMode == s_nOriginalSplitMode && nPausable == s_nOriginalPausable;
+}
+RD_SPLITSCREEN_CHECK( afterlocal, ASW_GS_BRIEFING, &SetupAfterLocal, 6.0f, &VerifyAfterLocal );
 #endif
 #endif

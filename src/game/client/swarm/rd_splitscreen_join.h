@@ -1,6 +1,7 @@
 #pragma once
 
 #include "igamesystem.h"
+#include "steam/isteaminput.h"
 
 class IMatchSession;
 
@@ -17,11 +18,36 @@ public:
 
 	virtual void Update( float frametime );
 
+	bool IsLocalCoop() const { return m_bLocalCoop; }
+
+	bool CanJoin() const;	// in the briefing or in a mission, with a free slot
+	void RequestJoin( InputHandle_t hController );
+	void RequestLeave( int nSlot );	// guests only
+
+	// Free controllers don't belong to any player. A button connects them to a player who waits for a controller, or adds a player.
+	void OnFreeControllerButton( InputHandle_t hController );
+	void AssignFirstControllers();
+
+	// The game is paused while a player in a mission waits for a controller.
+	void OnControllerLost( int nSlot );
+	bool IsWaitingForController( int nSlot ) const;
+	void StopWaiting( int nSlot );
+
 private:
+	void UpdateJoining();
+	void UpdateMissingPlayers();
+	void FreeControllers( int nSlot );
+
 	void OnLocalCoopStarted();
 	void OnLocalCoopEnded();
 
 	bool m_bLocalCoop = false;
+	bool m_bWaiting[MAX_SPLITSCREEN_PLAYERS]{};
+	double m_flSlotGoneTime[MAX_SPLITSCREEN_PLAYERS]{};
+	InputHandle_t m_hJoining = 0;
+	double m_flJoinTimeout = 0;
+	bool m_bSlotUsedBeforeJoin[MAX_SPLITSCREEN_PLAYERS]{};
+
 	double m_flDisconnectedTime = 0;
 	double m_flNextPauseTime = 0;
 	int m_nOldSplitMode = 0;

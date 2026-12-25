@@ -1,9 +1,14 @@
 #include "cbase.h"
 #include "rd_splitscreen_join.h"
 #include "eiface.h"
+#include "fmtstr.h"
 #include "ienginevgui.h"
 #include "igamesystem.h"
+#include "asw_gamerules.h"
+#include "asw_input.h"
 #include "c_asw_game_resource.h"
+#include "c_asw_player.h"
+#include "rd_steam_input.h"
 #include "matchmaking/imatchframework.h"
 #include "gameui/swarm/basemodpanel.h"
 
@@ -67,6 +72,17 @@ void CRD_SplitScreen_Join::Update( float frametime )
 	if ( !m_bLocalCoop || !engine->IsInGame() || engine->IsDrawingLoadingImage() )
 		return;
 
+	UpdateJoining();
+	UpdateMissingPlayers();
+
+	if ( m_bWaiting[0] )
+	{
+		// the first player can go on with the mouse and keyboard
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+		if ( !ASWInput()->ControllerModeActive() )
+			StopWaiting( 0 );
+	}
+
 	// OnGameUIActivated already did this, but the engine unpauses games with more than one slot after it
 	if ( enginevgui->IsGameUIVisible() && !engine->IsPaused() && flNow >= m_flNextPauseTime )
 	{
@@ -78,6 +94,7 @@ void CRD_SplitScreen_Join::Update( float frametime )
 void CRD_SplitScreen_Join::OnLocalCoopStarted()
 {
 	m_bLocalCoop = true;
+	AssignFirstControllers();
 
 	ConVarRef ss_splitmode( "ss_splitmode" ), sv_pausable( "sv_pausable" );
 	m_nOldSplitMode = ss_splitmode.GetInt();
@@ -90,8 +107,165 @@ void CRD_SplitScreen_Join::OnLocalCoopEnded()
 {
 	m_bLocalCoop = false;
 	m_flDisconnectedTime = 0;
+	m_hJoining = 0;
+	V_memset( m_bWaiting, 0, sizeof( m_bWaiting ) );
+	V_memset( m_flSlotGoneTime, 0, sizeof( m_flSlotGoneTime ) );
+	g_RD_Steam_Input.AssignAllToFirstPlayer();
 
 	ConVarRef( "ss_splitmode" ).SetValue( m_nOldSplitMode );
 	ConVarRef( "sv_pausable" ).SetValue( m_nOldPausable );
+}
+
+bool CRD_SplitScreen_Join::CanJoin() const
+{
+	if ( !m_bLocalCoop || m_hJoining || !engine->IsInGame() || engine->IsDrawingLoadingImage() || engine->IsPaused() || !ASWGameRules() )
+		return false;
+
+	if ( ASWGameRules()->GetGameState() != ASW_GS_BRIEFING && ASWGameRules()->GetGameState() != ASW_GS_INGAME )
+		return false;
+
+	for ( int i = 1; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		if ( !IsValidSplitScreenSlot( i ) )
+			return true;
+	}
+
+	return false;
+}
+
+void CRD_SplitScreen_Join::RequestJoin( InputHandle_t hController )
+{
+	if ( !CanJoin() )
+		return;
+
+	m_hJoining = hController;
+	m_flJoinTimeout = Plat_FloatTime() + 10;
+	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		m_bSlotUsedBeforeJoin[i] = IsValidSplitScreenSlot( i );
+	}
+
+	engine->ClientCmd_Unrestricted( "ss_connect" );
+}
+
+void CRD_SplitScreen_Join::UpdateJoining()
+{
+	if ( !m_hJoining )
+		return;
+
+	for ( int i = 1; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		if ( m_bSlotUsedBeforeJoin[i] || !IsValidSplitScreenSlot( i ) || !C_ASW_Player::GetLocalASWPlayer( i ) )
+			continue;
+
+		CRD_Steam_Controller *pController = g_RD_Steam_Input.FindController( m_hJoining );
+		m_hJoining = 0;
+		if ( pController && pController->m_bConnected )
+			g_RD_Steam_Input.AssignController( pController->m_hController, i );
+		else
+			OnControllerLost( i );
+		return;
+	}
+
+	if ( Plat_FloatTime() > m_flJoinTimeout )
+		m_hJoining = 0;
+}
+
+void CRD_SplitScreen_Join::RequestLeave( int nSlot )
+{
+	if ( !m_bLocalCoop || nSlot < 1 || nSlot >= MAX_SPLITSCREEN_PLAYERS || !IsValidSplitScreenSlot( nSlot ) )
+		return;
+
+	FreeControllers( nSlot );
+	StopWaiting( nSlot );
+	engine->ClientCmd_Unrestricted( CFmtStr( "ss_disconnect %d", nSlot ) );
+}
+
+void CRD_SplitScreen_Join::FreeControllers( int nSlot )
+{
+	FOR_EACH_VEC( g_RD_Steam_Input.m_Controllers, i )
+	{
+		if ( g_RD_Steam_Input.m_Controllers[i]->m_SplitScreenPlayerIndex == nSlot )
+			g_RD_Steam_Input.AssignController( g_RD_Steam_Input.m_Controllers[i]->m_hController, -1 );
+	}
+}
+
+void CRD_SplitScreen_Join::UpdateMissingPlayers()
+{
+	// players who left in any other way, for example because the server kicked them
+	for ( int i = 1; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		if ( IsValidSplitScreenSlot( i ) )
+		{
+			m_flSlotGoneTime[i] = 0;
+		}
+		else if ( m_flSlotGoneTime[i] == 0 )
+		{
+			// guests come back a moment after the first player when the map changes
+			m_flSlotGoneTime[i] = Plat_FloatTime() + 5;
+		}
+		else if ( Plat_FloatTime() > m_flSlotGoneTime[i] )
+		{
+			FreeControllers( i );
+			StopWaiting( i );
+		}
+	}
+}
+
+void CRD_SplitScreen_Join::OnFreeControllerButton( InputHandle_t hController )
+{
+	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		if ( m_bWaiting[i] )
+		{
+			g_RD_Steam_Input.AssignController( hController, i );
+			StopWaiting( i );
+			return;
+		}
+	}
+
+	RequestJoin( hController );
+}
+
+void CRD_SplitScreen_Join::AssignFirstControllers()
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+
+	InputHandle_t hFirst = ASWInput()->ControllerModeActive() ? g_RD_Steam_Input.m_hLastControllerWithEvent : 0;
+	FOR_EACH_VEC( g_RD_Steam_Input.m_Controllers, i )
+	{
+		InputHandle_t hController = g_RD_Steam_Input.m_Controllers[i]->m_hController;
+		g_RD_Steam_Input.AssignController( hController, hController == hFirst ? 0 : -1 );
+	}
+}
+
+void CRD_SplitScreen_Join::OnControllerLost( int nSlot )
+{
+	m_bWaiting[nSlot] = true;
+
+	if ( ASWGameRules() && ASWGameRules()->GetGameState() == ASW_GS_INGAME && !engine->IsPaused() )
+		engine->ClientCmd_Unrestricted( "setpause nomsg" );
+}
+
+bool CRD_SplitScreen_Join::IsWaitingForController( int nSlot ) const
+{
+	return m_bWaiting[nSlot];
+}
+
+void CRD_SplitScreen_Join::StopWaiting( int nSlot )
+{
+	if ( !m_bWaiting[nSlot] )
+		return;
+
+	m_bWaiting[nSlot] = false;
+	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		if ( m_bWaiting[i] )
+			return;
+	}
+
+	// the menu of the first player keeps the game paused
+	if ( engine->IsPaused() && !enginevgui->IsGameUIVisible() )
+		engine->ClientCmd_Unrestricted( "unpause nomsg" );
 }
 #endif

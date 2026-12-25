@@ -24,6 +24,8 @@ public:
 	CRD_Steam_Controller *FindOrAddController( InputHandle_t hController );
 	int GetJoystickCount();
 	bool HasController( int nSlot ) const;
+	void AssignController( InputHandle_t hController, int nSlot );	// -1 is a free controller, see CRD_SplitScreen_Join
+	void AssignAllToFirstPlayer();
 	// In split-screen, controllers belong to players by their Steam Input assignment. The engine reads the same
 	// controllers through XInput (even after EnableJoystickInput( false )) and would give them to the first player.
 	bool ShouldIgnoreEngineJoysticks() const;
@@ -89,12 +91,17 @@ public:
 	bool HasButton( const char *szBind ) const;
 	// What a button that has pBind in the layout does. In split-screen, some buttons do something else if the layout leaves it out.
 	const char *GetBindOfButton( const CRD_Steam_Input_Bind *pBind ) const;
+	// Lets go of everything this controller holds down for its player.
+	void ReleaseButtons();
 
 	const InputHandle_t m_hController;
 	bool m_bConnected;
 	bool m_bJustChangedActionSet;
 	int m_SplitScreenPlayerIndex;
 	Color m_LastPlayerColor;
+
+private:
+	CUtlVector<const char *> m_HeldBinds;
 };
 
 class CRD_Steam_Input_Bind final
@@ -117,7 +124,7 @@ private:
 	friend class CRD_Steam_Input;
 	friend class CRD_Steam_Controller;
 #ifdef RD_SPLITSCREEN_ENABLED
-	friend void RD_SplitScreenTest_PressFakePad( const char *szBind, bool bPressed );
+	friend void RD_SplitScreenTest_PressPad( InputHandle_t hController, const char *szBind, bool bPressed );
 #endif
 };
 

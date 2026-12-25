@@ -953,7 +953,7 @@ Color C_ASW_Player::GetPlayerColor()
 	{
 		Assert( i < NELEMS( g_rgbaStatsReportPlayerColors ) );
 		C_ASW_Marine_Resource *pMR = pGameResource->GetMarineResource( i );
-		if ( !pMR || pMR->GetCommander() != this || i < NELEMS( g_rgbaStatsReportPlayerColors ) )
+		if ( !pMR || pMR->GetCommander() != this || i >= NELEMS( g_rgbaStatsReportPlayerColors ) )
 			continue;
 
 		if ( pMR->IsInhabited() )
