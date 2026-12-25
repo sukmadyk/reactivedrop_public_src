@@ -70,6 +70,7 @@
 #include "asw_inhabitable_npc.h"
 #include "asw_player.h"
 #include "asw_button_area.h"
+#include "asw_computer_area.h"
 #include "asw_marine.h"
 #include "asw_marine_resource.h"
 #endif
@@ -1898,6 +1899,33 @@ static bool VerifyResults( CFmtStr &strReason )
 	return bPass;
 }
 RD_SPLITSCREEN_CHECK( results, ASW_GS_INGAME, NULL, 10.0f, &VerifyResults );
+
+//-----------------------------------------------------------------------------
+// guestpda: messages that a guest finds don't belong to the first player
+//-----------------------------------------------------------------------------
+static const char *const s_szFoundContent = "cfg/swarmopedia_found.txt";
+static CUtlBuffer s_FoundBefore;
+static bool s_bHadFoundContent;
+
+static void SetupGuestPDA()
+{
+	s_FoundBefore.Purge();
+	s_bHadFoundContent = g_pFullFileSystem->ReadFile( s_szFoundContent, "MOD", s_FoundBefore );
+}
+
+static bool VerifyGuestPDA( CFmtStr &strReason )
+{
+	CUtlBuffer after;
+	bool bHasFile = g_pFullFileSystem->ReadFile( s_szFoundContent, "MOD", after );
+	bool bSame = bHasFile == s_bHadFoundContent && after.TellPut() == s_FoundBefore.TellPut() && !V_memcmp( after.Base(), s_FoundBefore.Base(), after.TellPut() );
+	strReason.sprintf( "the list of found messages changed" );
+	if ( !bSame && s_bHadFoundContent )
+		g_pFullFileSystem->WriteFile( s_szFoundContent, "MOD", s_FoundBefore );
+	else if ( !bSame )
+		g_pFullFileSystem->RemoveFile( s_szFoundContent, "MOD" );
+	return bSame;
+}
+RD_SPLITSCREEN_CHECK( guestpda, ASW_GS_INGAME, &SetupGuestPDA, 5.0f, &VerifyGuestPDA );
 #endif
 
 #if defined( RD_SPLITSCREEN_ENABLED ) && defined( GAME_DLL )
@@ -1929,6 +1957,37 @@ static CASW_Button_Area *TeleportToButton( CASW_Marine *pMarine )
 	}
 	return NULL;
 }
+
+static CHandle<CASW_Computer_Area> s_hUsedComputer;
+
+static void SetupGuestPDA()
+{
+	CASW_Marine *pMarine = GetTestMarine( 1 );
+	CBaseEntity *pEnt = NULL;
+	while ( pMarine && ( pEnt = gEntList.FindEntityByClassname( pEnt, "trigger_asw_computer_area" ) ) != NULL )
+	{
+		CASW_Computer_Area *pComputer = assert_cast<CASW_Computer_Area *>( pEnt );
+		if ( pComputer->m_bIsLocked || !pComputer->m_MailFile.Get()[0] )
+			continue;
+
+		Vector vecPosition = pComputer->WorldSpaceCenter();
+		pMarine->Teleport( &vecPosition, NULL, NULL );
+		pComputer->ActivateUseIcon( pMarine, ASW_USE_RELEASE_QUICK );
+		s_hUsedComputer = pComputer;
+		return;
+	}
+}
+
+static bool VerifyGuestPDA( CFmtStr &strReason )
+{
+	CASW_Marine *pMarine = GetTestMarine( 1 );
+	bool bUsed = s_hUsedComputer && pMarine && pMarine->m_hUsingEntity.Get() == s_hUsedComputer.Get();
+	strReason.sprintf( "computer %d, player 2 doesn't use it", s_hUsedComputer ? 1 : 0 );
+	if ( bUsed )
+		pMarine->StopUsing();
+	return bUsed;
+}
+RD_SPLITSCREEN_CHECK( guestpda, ASW_GS_INGAME, &SetupGuestPDA, 5.0f, &VerifyGuestPDA );
 
 static void SetupHints()
 {

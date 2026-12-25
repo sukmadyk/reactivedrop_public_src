@@ -43,6 +43,7 @@ $Checks = @(
 	# these two need a real controller and the window of the game in front, otherwise they are skipped
 	@{ Name = 'hints'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'pad_layout'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'guestpda'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'hacking'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	# ends the mission, so it has to stay behind the other checks with the same number of players
 	@{ Name = 'results'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }

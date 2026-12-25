@@ -174,6 +174,10 @@ void CASW_VGUI_Computer_Frame::RecordComputerContents()
 	if ( !pMR || !pMR->IsInhabited() || !pPlayer || !pPlayer->IsLocalPlayer() )
 		return;
 
+	// the list belongs to the first player
+	if ( !pPlayer->ShouldSaveProgress() )
+		return;
+
 	// remember any content we can visit from this computer's menu so it can be read out-of-game.
 	if ( pArea->m_MailFile.Get() && pArea->m_MailFile.Get()[0] != '\0' && !( pArea->m_iLockedScreens & ( 1 << COMPUTER_LOCKED_MAIL ) ) )
 	{
