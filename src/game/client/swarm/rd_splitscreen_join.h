@@ -16,6 +16,7 @@ class CRD_SplitScreen_Join : public CAutoGameSystemPerFrame
 public:
 	CRD_SplitScreen_Join() : CAutoGameSystemPerFrame( "CRD_SplitScreen_Join" ) {}
 
+	virtual void PostInit();
 	virtual void Update( float frametime );
 
 	bool IsLocalCoop() const { return m_bLocalCoop; }
@@ -33,9 +34,18 @@ public:
 	bool IsWaitingForController( int nSlot ) const;
 	void StopWaiting( int nSlot );
 
+	// The menu button of a guest asks if they want to leave.
+	void OnGuestMenuButton( int nSlot );
+	void SetConfirmingLeave( int nSlot, bool bConfirming );
+	bool IsConfirmingLeave( int nSlot ) const { return m_bConfirmingLeave[nSlot]; }
+
+	// The server lets a player without a marine take over a bot after a few seconds.
+	bool CanTakeBot( int nSlot ) const;
+
 private:
 	void UpdateJoining();
 	void UpdateMissingPlayers();
+	void UpdateMarineTimes();
 	void FreeControllers( int nSlot );
 
 	void OnLocalCoopStarted();
@@ -43,6 +53,8 @@ private:
 
 	bool m_bLocalCoop = false;
 	bool m_bWaiting[MAX_SPLITSCREEN_PLAYERS]{};
+	bool m_bConfirmingLeave[MAX_SPLITSCREEN_PLAYERS]{};
+	float m_flLastMarineTime[MAX_SPLITSCREEN_PLAYERS]{};
 	double m_flSlotGoneTime[MAX_SPLITSCREEN_PLAYERS]{};
 	InputHandle_t m_hJoining = 0;
 	double m_flJoinTimeout = 0;

@@ -13,7 +13,8 @@ utils/splitscreen_test.ps1 -Check aim
 param(
 	[string]$GameDir = $env:RD_SPLIT_TEST_DIR,
 	[Parameter( Mandatory )][string[]]$Check,
-	[int]$TimeoutSeconds = 180
+	[int]$TimeoutSeconds = 180,
+	[string]$Language
 )
 
 $ErrorActionPreference = 'Stop'
@@ -45,17 +46,24 @@ $Checks = @(
 	# localcoop and offline start a session from the main menu
 	@{ Name = 'solo'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'offline' }
 	@{ Name = 'session'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'prompt_full'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'assign'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'prompt_join'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'join'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'makeroom'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'joinmission'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'prompt_bot'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'leave'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'prompt_leave'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'prompt_lost'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'pause'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'lost'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'reconnect'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
-	# the next two let a guest leave
+	# players join and leave in the next ones
 	@{ Name = 'leavemission'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'leavecrouched'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'confirmleave'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'prompt_nobot'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	# ends the mission
 	@{ Name = 'scores'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'rejoin'; Players = 3; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
@@ -104,6 +112,7 @@ foreach ( $group in $selected | Group-Object { "$( $_.Start ) $( $_.Map ) $( $_.
 
 	# -insecure, sv_cheats and cl_cloud_settings 0 keep test results and settings away from the Steam account.
 	$gameArgs = "-game reactivedrop -insecure -rd_ss_nosave -override_vpk -condebug -novid -windowed -w 1280 -h 720 +cl_cloud_settings 0 +sv_cheats 1 +exec splitscreen_test.cfg $startMap"
+	if ( $Language ) { $gameArgs = "-language $Language $gameArgs" }
 	$process = Start-Process "$GameDir\reactivedrop.exe" -WorkingDirectory $GameDir -ArgumentList $gameArgs -PassThru
 	$watch = [Diagnostics.Stopwatch]::StartNew()
 	$done = $false

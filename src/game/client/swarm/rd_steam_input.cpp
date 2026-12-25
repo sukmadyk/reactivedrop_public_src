@@ -1060,7 +1060,7 @@ void CRD_Steam_Controller::OnDigitalAction( InputDigitalActionHandle_t hAction, 
 		if ( m_SplitScreenPlayerIndex > 0 && g_RD_SplitScreen_Join.IsLocalCoop() && !V_strcmp( szBind, "gameui_activate" ) )
 		{
 			if ( bState )
-				g_RD_SplitScreen_Join.RequestLeave( m_SplitScreenPlayerIndex );
+				g_RD_SplitScreen_Join.OnGuestMenuButton( m_SplitScreenPlayerIndex );
 			return;
 		}
 #endif

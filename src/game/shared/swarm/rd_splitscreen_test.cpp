@@ -46,6 +46,8 @@
 #include <vgui_controls/Button.h>
 #include <vgui_controls/Label.h>
 #include "rd_splitscreen_join.h"
+#include "vgui/rd_splitscreen_prompt.h"
+#include <vgui/ILocalize.h>
 #include "gameui/swarm/basemodpanel.h"
 #include "matchmaking/imatchframework.h"
 #else
@@ -280,6 +282,7 @@ void RD_SplitScreenTest_PressPad( InputHandle_t hController, const char *szBind,
 		// without Steam Input, all of the actions have the same handle
 		InputDigitalActionHandle_t hAction = pBind->m_hAction;
 		pBind->m_hAction = s_hFakePad;
+		pPad->m_bJustChangedActionSet = false;	// Steam never confirms the action set of a simulated controller, and the menu button waits for it
 		pPad->OnDigitalAction( s_hFakePad, bPressed );
 		pBind->m_hAction = hAction;
 		return;
@@ -313,7 +316,10 @@ static int GetPadSlot( InputHandle_t hPad )
 static void RemoveTestPads()
 {
 	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
 		g_RD_SplitScreen_Join.StopWaiting( i );
+		g_RD_SplitScreen_Join.SetConfirmingLeave( i, false );
+	}
 
 	for ( int i = 0; i < NELEMS( s_hTestPads ); i++ )
 	{
@@ -331,6 +337,11 @@ static bool s_bWalkBeforeClick;
 CON_COMMAND_F( rd_ss_test_press, "<controller> <0 or 1> <bind>: press or release a button of a simulated controller", FCVAR_CHEAT | FCVAR_HIDDEN )
 {
 	RD_SplitScreenTest_PressPad( V_atoi( args[1] ), args[3], V_atoi( args[2] ) != 0 );
+}
+
+CON_COMMAND_F( rd_ss_test_pad, "<controller> <player 1-4, 0 for nobody>: simulate a controller", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	AddTestPad( V_atoi( args[1] ), V_atoi( args[2] ) - 1 );
 }
 
 static void ClickTestPad( float flDelay, InputHandle_t hPad, const char *szBind )
@@ -2245,5 +2256,118 @@ static bool VerifyAfterLocal( CFmtStr &strReason )
 	return !engine->IsConnected() && nSlots == 1 && IsValidSplitScreenSlot( 0 ) && bPads && fov_desired.GetInt() == s_nFovBeforeTest && nSplitMode == s_nOriginalSplitMode && nPausable == s_nOriginalPausable;
 }
 RD_SPLITSCREEN_CHECK( afterlocal, ASW_GS_BRIEFING, &SetupAfterLocal, 6.0f, &VerifyAfterLocal );
+
+//-----------------------------------------------------------------------------
+// prompt_*: what players are told on the screen
+//-----------------------------------------------------------------------------
+static bool VerifyPrompts( CFmtStr &strReason, const RD_SplitScreenPrompt_t *pExpected, int nPlayers )
+{
+	bool bPass = CountLocalPlayers() == nPlayers;
+	strReason.sprintf( "%d players, prompts", CountLocalPlayers() );
+	for ( int i = 0; i < nPlayers; i++ )
+	{
+		RD_SplitScreenPrompt_t ePrompt = RD_GetSplitScreenPrompt( i );
+		strReason.AppendFormat( " %d (expected %d)", ePrompt, pExpected[i] );
+		bPass &= ePrompt == pExpected[i];
+	}
+	return bPass;
+}
+
+static void SetupPromptJoin()
+{
+	AddTestPad( 1001, -1 );
+}
+
+static bool VerifyPromptJoin( CFmtStr &strReason )
+{
+	const RD_SplitScreenPrompt_t Expected[] = { RD_SSP_JOIN };
+	bool bPass = VerifyPrompts( strReason, Expected, 1 );
+	bool bText = g_pVGuiLocalize->Find( "#rd_ss_join" ) != NULL;
+	strReason.AppendFormat( ", text %d", bText ? 1 : 0 );
+	return bPass && bText;
+}
+RD_SPLITSCREEN_CHECK( prompt_join, ASW_GS_BRIEFING, &SetupPromptJoin, 1.5f, &VerifyPromptJoin );
+
+static bool VerifyPromptFull( CFmtStr &strReason )
+{
+	const RD_SplitScreenPrompt_t Expected[] = { RD_SSP_NONE, RD_SSP_NONE, RD_SSP_NONE, RD_SSP_NONE };
+	return VerifyPrompts( strReason, Expected, 4 );
+}
+RD_SPLITSCREEN_CHECK( prompt_full, ASW_GS_BRIEFING, &SetupPromptJoin, 1.5f, &VerifyPromptFull );
+
+static bool VerifyPromptLost( CFmtStr &strReason )
+{
+	const RD_SplitScreenPrompt_t Expected[] = { RD_SSP_NONE, RD_SSP_CONTROLLER_LOST };
+	return VerifyPrompts( strReason, Expected, 2 );
+}
+RD_SPLITSCREEN_CHECK( prompt_lost, ASW_GS_INGAME, &SetupLost, 1.5f, &VerifyPromptLost );
+
+// a guest who joins a mission takes over a bot, and the next one has nobody to play as
+static void SetupPromptBot()
+{
+	AddTestPad( 1001, -1 );
+	ClickTestPad( 0.1f, 1001, "+use" );
+}
+
+static bool VerifyPromptBot( CFmtStr &strReason )
+{
+	const RD_SplitScreenPrompt_t Expected[] = { RD_SSP_NONE, RD_SSP_TAKE_BOT };
+	return VerifyPrompts( strReason, Expected, 2 );
+}
+RD_SPLITSCREEN_CHECK( prompt_bot, ASW_GS_INGAME, &SetupPromptBot, 4.0f, &VerifyPromptBot );
+
+static bool VerifyPromptNoBot( CFmtStr &strReason )
+{
+	const RD_SplitScreenPrompt_t Expected[] = { RD_SSP_NONE, RD_SSP_NONE, RD_SSP_NO_BOT };
+	return VerifyPrompts( strReason, Expected, 3 );
+}
+RD_SPLITSCREEN_CHECK( prompt_nobot, ASW_GS_INGAME, &SetupPromptBot, 4.0f, &VerifyPromptNoBot );
+
+// the menu button of a guest asks before leaving, and staying is selected
+static void SetupPromptLeave()
+{
+	AddTestPad( 1002, 1 );
+	ClickTestPad( 0.1f, 1002, "gameui_activate" );
+}
+
+static bool VerifyPromptLeave( CFmtStr &strReason )
+{
+	// a real controller could be asking the first player to press a button
+	const RD_SplitScreenPrompt_t Expected[] = { RD_GetSplitScreenPrompt( 0 ), RD_SSP_CONFIRM_LEAVE };
+	return VerifyPrompts( strReason, Expected, 2 );
+}
+RD_SPLITSCREEN_CHECK( prompt_leave, ASW_GS_BRIEFING, &SetupPromptLeave, 1.5f, &VerifyPromptLeave );
+
+static bool s_bAsked, s_bStayed;
+
+CON_COMMAND_F( rd_ss_test_remember_question, "remember if the second player was asked about leaving", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	s_bAsked = RD_GetSplitScreenPrompt( 1 ) == RD_SSP_CONFIRM_LEAVE;
+}
+
+CON_COMMAND_F( rd_ss_test_remember_stay, "remember if the second player stayed without a prompt", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	s_bStayed = s_bAsked && CountLocalPlayers() == 2 && RD_GetSplitScreenPrompt( 1 ) == RD_SSP_NONE;
+}
+
+static void SetupConfirmLeave()
+{
+	s_bAsked = s_bStayed = false;
+	SetupPromptLeave();
+	RD_SplitScreenTest_QueueCommand( 0.8f, "rd_ss_test_remember_question" );
+	ClickTestPad( 1.0f, 1002, "+rd_menu_confirm" );
+	RD_SplitScreenTest_QueueCommand( 1.8f, "rd_ss_test_remember_stay" );
+	ClickTestPad( 2.0f, 1002, "gameui_activate" );
+	ClickTestPad( 2.8f, 1002, "+rd_menu_left" );
+	ClickTestPad( 3.4f, 1002, "+rd_menu_confirm" );
+}
+
+static bool VerifyConfirmLeave( CFmtStr &strReason )
+{
+	strReason.sprintf( "asked %d, stayed after the first question %d, ", s_bAsked ? 1 : 0, s_bStayed ? 1 : 0 );
+	DescribePads( strReason );
+	return s_bStayed && CountLocalPlayers() == 1 && GetPadSlot( 1002 ) == -1;
+}
+RD_SPLITSCREEN_CHECK( confirmleave, ASW_GS_INGAME, &SetupConfirmLeave, 6.0f, &VerifyConfirmLeave );
 #endif
 #endif

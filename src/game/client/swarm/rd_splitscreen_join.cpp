@@ -11,6 +11,8 @@
 #include "rd_steam_input.h"
 #include "matchmaking/imatchframework.h"
 #include "gameui/swarm/basemodpanel.h"
+#include "asw_util_shared.h"
+#include "vgui/rd_splitscreen_prompt.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -47,6 +49,13 @@ void RD_StartSession( IMatchSession *pSession )
 #ifdef RD_SPLITSCREEN_ENABLED
 CRD_SplitScreen_Join g_RD_SplitScreen_Join;
 
+void CRD_SplitScreen_Join::PostInit()
+{
+	// English is for languages without a translation
+	UTIL_RD_AddLocalizeFile( "resource/rd_splitscreen_english.txt", "GAME", true );
+	UTIL_RD_AddLocalizeFile( "resource/rd_splitscreen_%language%.txt", "GAME", true );
+}
+
 void CRD_SplitScreen_Join::Update( float frametime )
 {
 	double flNow = Plat_FloatTime();
@@ -69,11 +78,21 @@ void CRD_SplitScreen_Join::Update( float frametime )
 		m_flDisconnectedTime = 0;
 	}
 
-	if ( !m_bLocalCoop || !engine->IsInGame() || engine->IsDrawingLoadingImage() )
+	if ( !m_bLocalCoop )
 		return;
+
+	RD_UpdateSplitScreenPrompts();
+
+	if ( !engine->IsInGame() || engine->IsDrawingLoadingImage() )
+	{
+		V_memset( m_bConfirmingLeave, 0, sizeof( m_bConfirmingLeave ) );
+		V_memset( m_flLastMarineTime, 0, sizeof( m_flLastMarineTime ) );
+		return;
+	}
 
 	UpdateJoining();
 	UpdateMissingPlayers();
+	UpdateMarineTimes();
 
 	if ( m_bWaiting[0] )
 	{
@@ -109,7 +128,9 @@ void CRD_SplitScreen_Join::OnLocalCoopEnded()
 	m_flDisconnectedTime = 0;
 	m_hJoining = 0;
 	V_memset( m_bWaiting, 0, sizeof( m_bWaiting ) );
+	V_memset( m_bConfirmingLeave, 0, sizeof( m_bConfirmingLeave ) );
 	V_memset( m_flSlotGoneTime, 0, sizeof( m_flSlotGoneTime ) );
+	RD_UpdateSplitScreenPrompts();
 	g_RD_Steam_Input.AssignAllToFirstPlayer();
 
 	ConVarRef( "ss_splitmode" ).SetValue( m_nOldSplitMode );
@@ -176,6 +197,7 @@ void CRD_SplitScreen_Join::RequestLeave( int nSlot )
 	if ( !m_bLocalCoop || nSlot < 1 || nSlot >= MAX_SPLITSCREEN_PLAYERS || !IsValidSplitScreenSlot( nSlot ) )
 		return;
 
+	SetConfirmingLeave( nSlot, false );
 	FreeControllers( nSlot );
 	StopWaiting( nSlot );
 	engine->ClientCmd_Unrestricted( CFmtStr( "ss_disconnect %d", nSlot ) );
@@ -206,10 +228,44 @@ void CRD_SplitScreen_Join::UpdateMissingPlayers()
 		}
 		else if ( Plat_FloatTime() > m_flSlotGoneTime[i] )
 		{
+			SetConfirmingLeave( i, false );
 			FreeControllers( i );
 			StopWaiting( i );
 		}
 	}
+}
+
+void CRD_SplitScreen_Join::OnGuestMenuButton( int nSlot )
+{
+	// pressing it again means staying
+	SetConfirmingLeave( nSlot, !m_bConfirmingLeave[nSlot] );
+}
+
+void CRD_SplitScreen_Join::SetConfirmingLeave( int nSlot, bool bConfirming )
+{
+	m_bConfirmingLeave[nSlot] = bConfirming;
+	RD_UpdateSplitScreenPrompts();
+}
+
+void CRD_SplitScreen_Join::UpdateMarineTimes()
+{
+	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		C_ASW_Player *pPlayer = IsValidSplitScreenSlot( i ) ? C_ASW_Player::GetLocalASWPlayer( i ) : NULL;
+		if ( !pPlayer )
+			m_flLastMarineTime[i] = 0;
+		else if ( pPlayer->GetNPC() )
+			m_flLastMarineTime[i] = gpGlobals->curtime;
+	}
+}
+
+bool CRD_SplitScreen_Join::CanTakeBot( int nSlot ) const
+{
+	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( nSlot );
+	if ( !pPlayer || pPlayer->GetNPC() )
+		return false;
+
+	return m_flLastMarineTime[nSlot] == 0 || gpGlobals->curtime > m_flLastMarineTime[nSlot] + 6;
 }
 
 void CRD_SplitScreen_Join::OnFreeControllerButton( InputHandle_t hController )

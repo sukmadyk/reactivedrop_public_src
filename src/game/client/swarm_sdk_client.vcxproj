@@ -2404,6 +2404,7 @@ exit /b 0
     <ClCompile Include="swarm\vgui\rd_hud_glow_helper.cpp" />
     <ClCompile Include="swarm\vgui\rd_hud_now_playing.cpp" />
     <ClCompile Include="swarm\vgui\rd_hud_sheet.cpp" />
+    <ClCompile Include="swarm\vgui\rd_splitscreen_prompt.cpp" />
     <ClCompile Include="swarm\vgui\rd_vgui_commander_mini_profile.cpp" />
     <ClCompile Include="swarm\vgui\rd_vgui_leaderboard_panel.cpp" />
     <ClCompile Include="swarm\vgui\rd_vgui_main_menu_hoiaf_leaderboard_entry.cpp" />
@@ -3539,6 +3540,7 @@ exit /b 0
     <ClInclude Include="swarm\vgui\rd_hud_glow_helper.h" />
     <ClInclude Include="swarm\vgui\rd_hud_now_playing.h" />
     <ClInclude Include="swarm\vgui\rd_hud_sheet.h" />
+    <ClInclude Include="swarm\vgui\rd_splitscreen_prompt.h" />
     <ClInclude Include="swarm\vgui\rd_vgui_commander_mini_profile.h" />
     <ClInclude Include="swarm\vgui\rd_vgui_leaderboard_panel.h" />
     <ClInclude Include="swarm\vgui\rd_vgui_main_menu_hoiaf_leaderboard_entry.h" />
