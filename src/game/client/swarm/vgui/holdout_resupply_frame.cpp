@@ -9,21 +9,22 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
 
-vgui::DHANDLE<Holdout_Resupply_Frame> g_hResupplyFrame;
+static vgui::DHANDLE<Holdout_Resupply_Frame> s_hResupplyFrame[MAX_SPLITSCREEN_PLAYERS];
 
-bool Holdout_Resupply_Frame::HasResupplyFrameOpen()
+bool Holdout_Resupply_Frame::HasResupplyFrameOpen( int nSlot )
 {
-	return ( g_hResupplyFrame.Get() != NULL );
+	return s_hResupplyFrame[nSlot == -1 ? GET_ACTIVE_SPLITSCREEN_SLOT() : nSlot].Get() != NULL;
 }
 
 Holdout_Resupply_Frame::Holdout_Resupply_Frame( vgui::Panel *parent, const char *name ) : vgui::Frame( parent, name )
 {	
-	if ( g_hResupplyFrame.Get() )
+	m_nOpenSlot = RD_GetPanelSplitScreenSlot( GetVPanel() );
+	if ( s_hResupplyFrame[m_nOpenSlot].Get() )
 	{
-		g_hResupplyFrame->MarkForDeletion();
+		s_hResupplyFrame[m_nOpenSlot]->MarkForDeletion();
 	}
 
-	g_hResupplyFrame = this;
+	s_hResupplyFrame[m_nOpenSlot] = this;
 	SetScheme( RD_LoadSwarmScheme() );
 	SetSize( ScreenWidth() + 1, ScreenHeight() + 1 );
 	SetTitle( "Resupply", true );
@@ -51,9 +52,9 @@ Holdout_Resupply_Frame::Holdout_Resupply_Frame( vgui::Panel *parent, const char 
 
 Holdout_Resupply_Frame::~Holdout_Resupply_Frame()
 {
-	if ( g_hResupplyFrame.Get() == this )
+	if ( s_hResupplyFrame[m_nOpenSlot].Get() == this )
 	{
-		g_hResupplyFrame = NULL;
+		s_hResupplyFrame[m_nOpenSlot] = NULL;
 	}
 }
 

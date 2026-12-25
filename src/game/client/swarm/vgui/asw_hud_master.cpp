@@ -1949,12 +1949,12 @@ void CASW_Hud_Master::MsgFunc_ASWInvalidDesination( bf_read &msg )
 	}
 }
 
-extern int g_asw_iPlayerListOpen;
-extern int g_asw_iTabbedGridDetailsOpen;
+extern int g_asw_iPlayerListOpen[MAX_SPLITSCREEN_PLAYERS];
+extern int g_asw_iTabbedGridDetailsOpen[MAX_SPLITSCREEN_PLAYERS];
 
 bool CASW_Hud_Master::ShouldDraw()
 {
-	if ( g_asw_iPlayerListOpen > 0 || g_asw_iTabbedGridDetailsOpen > 0 )
+	if ( g_asw_iPlayerListOpen[GET_ACTIVE_SPLITSCREEN_SLOT()] > 0 || g_asw_iTabbedGridDetailsOpen[GET_ACTIVE_SPLITSCREEN_SLOT()] > 0 )
 		return false;
 
 	return CASW_HudElement::ShouldDraw();

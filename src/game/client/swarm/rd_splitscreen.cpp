@@ -8,6 +8,8 @@
 #include <vgui_controls/Frame.h>
 #include "clientmode_asw.h"
 #include "c_asw_player.h"
+#include "c_asw_marine.h"
+#include "c_asw_marine_resource.h"
 #include "igamesystem.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -27,6 +29,26 @@ int RD_GetPanelSplitScreenSlot( vgui::VPANEL vPanel )
 	}
 
 	return 0;
+}
+
+int RD_GetLocalSlotForMarineResource( C_ASW_Marine_Resource *pMR )
+{
+	C_BaseEntity *pMarine = pMR ? pMR->GetMarineEntity() : NULL;
+	if ( !pMarine )
+		return -1;
+
+	int nWatching = -1;
+	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		C_ASW_Player *pPlayer = IsValidSplitScreenSlot( i ) ? C_ASW_Player::GetLocalASWPlayer( i ) : NULL;
+		if ( !pPlayer || pPlayer->GetViewNPC() != pMarine )
+			continue;
+		if ( pPlayer->GetNPC() == pMarine )
+			return i;
+		if ( nWatching == -1 )
+			nWatching = i;
+	}
+	return nWatching;
 }
 
 bool RD_IsCursorOver( vgui::Panel *pPanel )

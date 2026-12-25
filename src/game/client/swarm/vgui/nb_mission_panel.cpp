@@ -534,11 +534,14 @@ vgui::Frame(parent, panelName, showTaskbarIcon)
 	SetTitleBarVisible(false);
 	m_iAnimated = 0;
 
+	m_nOpenSlot = RD_GetPanelSplitScreenSlot( GetVPanel() );
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( m_nOpenSlot );
 	ASWInput()->SetCameraFixed( true );
 }
 
 InGameMissionPanelFrame::~InGameMissionPanelFrame()
 {
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( m_nOpenSlot );
 	ASWInput()->SetCameraFixed( false );
 }
 

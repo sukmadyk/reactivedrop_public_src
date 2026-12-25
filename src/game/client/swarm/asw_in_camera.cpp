@@ -422,8 +422,8 @@ void CASWInput::CAM_ToFirstPerson( void )
 	CInput::CAM_ToFirstPerson();
 }
 
-extern int g_asw_iPlayerListOpen;
-extern int g_asw_iTabbedGridDetailsOpen;
+extern int g_asw_iPlayerListOpen[MAX_SPLITSCREEN_PLAYERS];
+extern int g_asw_iTabbedGridDetailsOpen[MAX_SPLITSCREEN_PLAYERS];
 
 //-----------------------------------------------------------------------------
 // Purpose:
@@ -443,7 +443,7 @@ void CASWInput::CalculateCameraShift( C_ASW_Player *pPlayer, float flDeltaX, flo
 	if ( pMarine && pMarine->IsInVehicle() && !asw_vehicle_cam_shift_enable.GetBool() )
 		return;
 
-	if ( user.m_bCameraFixed || Holdout_Resupply_Frame::HasResupplyFrameOpen() || g_asw_iPlayerListOpen > 0 || g_asw_iTabbedGridDetailsOpen > 0 || ( pPlayer && pPlayer->GetSpectatingNPC() && !pPlayer->GetSpectatingNPC()->IsInhabited() ) )
+	if ( user.m_bCameraFixed || Holdout_Resupply_Frame::HasResupplyFrameOpen() || g_asw_iPlayerListOpen[GET_ACTIVE_SPLITSCREEN_SLOT()] > 0 || g_asw_iTabbedGridDetailsOpen[GET_ACTIVE_SPLITSCREEN_SLOT()] > 0 || ( pPlayer && pPlayer->GetSpectatingNPC() && !pPlayer->GetSpectatingNPC()->IsInhabited() ) )
 	{
 		user.m_fShiftFraction = Approach( 0.0f, user.m_fShiftFraction, gpGlobals->frametime );
 	}

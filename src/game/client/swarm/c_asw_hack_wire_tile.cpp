@@ -80,6 +80,7 @@ C_ASW_Hack_Wire_Tile::C_ASW_Hack_Wire_Tile()
 
 C_ASW_Hack_Wire_Tile::~C_ASW_Hack_Wire_Tile()
 {
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( m_nFrameSlot );
 	if (m_hFrame.Get())
 	{
 		if (m_hFrame->m_pNotifyHackOnClose == this)
@@ -98,6 +99,7 @@ bool C_ASW_Hack_Wire_Tile::ShouldPredict()
 
 void C_ASW_Hack_Wire_Tile::FrameDeleted(vgui::Panel *pPanel)
 {
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( m_nFrameSlot );
 	if (pPanel == m_hFrame.Get())
 	{
 		m_hFrame = NULL;
@@ -108,7 +110,9 @@ void C_ASW_Hack_Wire_Tile::FrameDeleted(vgui::Panel *pPanel)
 
 void C_ASW_Hack_Wire_Tile::ClientThink()
 {
-	HACK_GETLOCALPLAYER_GUARD( "Need to support launching multiple hack panels on one machine (1 for each splitscreen player) for this to make sense." );
+	if ( !m_bLaunchedHackPanel )
+		m_nFrameSlot = MAX( RD_GetLocalSlotForMarineResource( GetHackerMarineResource() ), 0 );
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( m_nFrameSlot );
 	C_ASW_Marine *pMarine = C_ASW_Marine::GetViewMarine();
 	if ( m_bLaunchedHackPanel )	// if we've launched our hack window, but the hack has lost its hacking marine, then close our window down
 	{

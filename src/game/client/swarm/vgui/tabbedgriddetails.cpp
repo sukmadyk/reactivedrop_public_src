@@ -19,7 +19,7 @@
 
 ConVar rd_mission_chooser_scroll_speed( "rd_mission_chooser_scroll_speed", "30", FCVAR_NONE, "Scroll speed in the mission chooser window in pixels." );
 
-int g_asw_iTabbedGridDetailsOpen = 0;
+int g_asw_iTabbedGridDetailsOpen[MAX_SPLITSCREEN_PLAYERS] = {};
 
 TabbedGridDetails::TabbedGridDetails() : BaseClass( BaseModUI::CBaseModPanel::GetSingletonPtr(), "TabbedGridDetails" )
 {
@@ -30,7 +30,8 @@ TabbedGridDetails::TabbedGridDetails() : BaseClass( BaseModUI::CBaseModPanel::Ge
 	SetMenuButtonVisible( false );
 	SetDeleteSelfOnClose( true );
 
-	g_asw_iTabbedGridDetailsOpen++;
+	m_nOpenSlot = GET_ACTIVE_SPLITSCREEN_SLOT();
+	g_asw_iTabbedGridDetailsOpen[m_nOpenSlot]++;
 
 	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme( scheme );
@@ -57,7 +58,7 @@ TabbedGridDetails::TabbedGridDetails() : BaseClass( BaseModUI::CBaseModPanel::Ge
 
 TabbedGridDetails::~TabbedGridDetails()
 {
-	g_asw_iTabbedGridDetailsOpen--;
+	g_asw_iTabbedGridDetailsOpen[m_nOpenSlot]--;
 }
 
 void TabbedGridDetails::ApplySchemeSettings( vgui::IScheme *pScheme )

@@ -25,6 +25,15 @@
 #include "clientmode_shared.h"
 #include "clientmode_asw.h"
 #include "asw_briefing.h"
+#include "vgui/asw_vgui_info_message.h"
+#include "vgui/missioncompleteframe.h"
+#include "vgui/asw_vgui_hack_wire_tile.h"
+#include "vgui/asw_vgui_stylin_cam.h"
+#include "c_asw_hack_wire_tile.h"
+#include "engine/IEngineSound.h"
+#include "engine/SndInfo.h"
+#include "filesystem.h"
+#include <vgui_controls/ImagePanel.h>
 #include <vgui_controls/Frame.h>
 #include <vgui/IInput.h>
 #include <vgui/ISurface.h>
@@ -34,6 +43,9 @@
 #else
 #include "asw_inhabitable_npc.h"
 #include "asw_player.h"
+#include "asw_button_area.h"
+#include "asw_marine.h"
+#include "asw_marine_resource.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -295,6 +307,18 @@ public:
 		m_Checks.Purge();
 		for ( int i = iFirstCheck; i < args.ArgC(); i++ )
 			m_Checks.AddToTail( args[i] );
+
+		// checks in the briefing have to come before the mission starts
+		int nBriefing = 0;
+		FOR_EACH_VEC( m_Checks, i )
+		{
+			RD_SplitScreenCheck_t *pCheck = RD_SplitScreenCheck_t::Find( m_Checks[i] );
+			if ( !pCheck || pCheck->m_iGameState != ASW_GS_BRIEFING )
+				continue;
+			CUtlString strCheck = m_Checks[i];
+			m_Checks.Remove( i );
+			m_Checks.InsertBefore( nBriefing++, strCheck );
+		}
 		m_nPlayers = clamp( nPlayers, 1, MAX_SPLITSCREEN_PLAYERS );
 		m_iCheck = 0;
 		m_bServerDone = true;
@@ -366,20 +390,6 @@ private:
 		Msg( "[SS-DONE]\n" );
 		m_iPhase = PHASE_NONE;
 		engine->ClientCmd_Unrestricted( "quit" );
-	}
-
-	bool NeedsMission() const
-	{
-		if ( !m_Checks.Count() )
-			return true;
-
-		FOR_EACH_VEC( m_Checks, i )
-		{
-			RD_SplitScreenCheck_t *pCheck = RD_SplitScreenCheck_t::Find( m_Checks[i] );
-			if ( pCheck && pCheck->m_iGameState == ASW_GS_INGAME )
-				return true;
-		}
-		return false;
 	}
 
 	void RunPhase()
@@ -1156,4 +1166,301 @@ static bool VerifyLayoutHud( CFmtStr &strReason )
 	return VerifyLayoutOfPlayers( strReason, 4, false );
 }
 RD_SPLITSCREEN_CHECK( layout_hud, ASW_GS_INGAME, NULL, 3.0f, &VerifyLayoutHud );
+//-----------------------------------------------------------------------------
+// windows: a window only stops the player who has it open
+//-----------------------------------------------------------------------------
+static Vector s_vecWindowsBefore;
+
+static void SetupWindows()
+{
+	for ( int n = 0; n < 2; n++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( n );
+		CASW_VGUI_Info_Message *pWindow = new CASW_VGUI_Info_Message( GetClientMode()->GetViewport(), "InfoMessageWindow", NULL );
+		pWindow->SetScheme( RD_LoadSwarmScheme() );
+		pWindow->InvalidateLayout( true );
+	}
+
+	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( 2 );
+	if ( pPlayer && pPlayer->GetNPC() )
+		s_vecWindowsBefore = pPlayer->GetNPC()->GetAbsOrigin();
+	RD_SplitScreenTest_SetFakeAxes( 2, -1, 0, 0, 0 );
+}
+
+static bool VerifyWindows( CFmtStr &strReason )
+{
+	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( 2 );
+	if ( !pPlayer || !pPlayer->GetNPC() )
+	{
+		strReason.sprintf( "player 3 has no marine" );
+		return false;
+	}
+
+	bool bOpen[3];
+	for ( int n = 0; n < 3; n++ )
+		bOpen[n] = CASW_VGUI_Info_Message::HasInfoMessageOpen( n );
+	float flMoved = pPlayer->GetNPC()->GetAbsOrigin().DistTo( s_vecWindowsBefore );
+	strReason.sprintf( "open %d %d %d, player 3 moved %.0f", bOpen[0], bOpen[1], bOpen[2], flMoved );
+	return bOpen[0] && bOpen[1] && !bOpen[2] && flMoved > 50.0f;
+}
+RD_SPLITSCREEN_CHECK( windows, ASW_GS_INGAME, &SetupWindows, 2.0f, &VerifyWindows );
+
+//-----------------------------------------------------------------------------
+// hacking: the second player hacks in their own part of the screen and their controller turns the tiles
+//-----------------------------------------------------------------------------
+static int s_nTileRotations = -1;
+
+static CASW_VGUI_Hack_Wire_Tile *GetHackWindow( int nSlot )
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( nSlot );
+	return dynamic_cast<CASW_VGUI_Hack_Wire_Tile *>( GetClientMode()->GetPanelFromViewport( "WireTileContainer/HackWireTile" ) );
+}
+
+static int GetTileRotations( C_ASW_Hack_Wire_Tile *pHack )
+{
+	int nRotations = 0;
+	for ( int x = 0; pHack && x < pHack->m_iNumColumns; x++ )
+		nRotations = nRotations * 4 + pHack->GetTileRotation( 1, x );
+	return nRotations;
+}
+
+CON_COMMAND_F( rd_ss_test_turn_tiles, "turn the first row of tiles in the hacking window of the second player", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	CASW_VGUI_Hack_Wire_Tile *pWindow = GetHackWindow( 1 );
+	if ( !pWindow || !pWindow->m_hHack )
+		return;
+
+	s_nTileRotations = GetTileRotations( pWindow->m_hHack );
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 1 );
+	CControllerFocus *pFocus = GetControllerFocus();
+	pFocus->SetControllerMode( true );
+	// some of the tiles are locked
+	for ( int x = 0; x < pWindow->m_hHack->m_iNumColumns; x++ )
+	{
+		pFocus->SetFocusPanel( pWindow->m_pTile[0][x][0], false );
+		pFocus->OnControllerButtonPressed( pFocus->m_KeyNum[CControllerFocus::JF_KEY_CONFIRM] );
+		pFocus->OnControllerButtonReleased( pFocus->m_KeyNum[CControllerFocus::JF_KEY_CONFIRM] );
+	}
+}
+
+static void SetupHacking()
+{
+	s_nTileRotations = -1;
+	RD_SplitScreenTest_QueueCommand( 1.5f, "rd_ss_test_turn_tiles" );
+}
+
+static bool VerifyHacking( CFmtStr &strReason )
+{
+	bool bFixed[2];
+	for ( int n = 0; n < 2; n++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( n );
+		bFixed[n] = ASWInput()->GetASWPerUser().m_bCameraFixed;
+	}
+
+	CASW_VGUI_Hack_Wire_Tile *pWindow = GetHackWindow( 1 );
+	int nAfter = pWindow ? GetTileRotations( pWindow->m_hHack ) : -1;
+	strReason.sprintf( "windows %d %d, fixed cameras %d %d, tiles %d -> %d", GetHackWindow( 0 ) != NULL, pWindow != NULL, bFixed[0], bFixed[1], s_nTileRotations, nAfter );
+	return !GetHackWindow( 0 ) && pWindow && !bFixed[0] && bFixed[1] && s_nTileRotations != -1 && s_nTileRotations != nAfter;
+}
+RD_SPLITSCREEN_CHECK( hacking, ASW_GS_INGAME, &SetupHacking, 2.5f, &VerifyHacking );
+
+//-----------------------------------------------------------------------------
+// sounds: what everybody hears is played once for the whole computer
+//-----------------------------------------------------------------------------
+static void SetupSounds()
+{
+	// a sound that every player's copy of a window plays
+	for ( int n = 0; n < MAX_SPLITSCREEN_PLAYERS; n++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( n );
+		CLocalPlayerFilter filter;
+		EmitSound_t ep;
+		ep.m_nChannel = CHAN_STATIC;	// sounds in the other channels replace each other
+		ep.m_pSoundName = "weapons/3d/flare/loop.wav";
+		C_BaseEntity::EmitSound( filter, SOUND_FROM_WORLD, ep );
+	}
+}
+
+static bool VerifySounds( CFmtStr &strReason )
+{
+	CUtlVector<SndInfo_t> sounds;
+	enginesound->GetActiveSounds( sounds );
+
+	int nCommander = 0, nObjective = 0, nHorde = 0, nWindow = 0, nRepeated = 0;
+	int nGuest[MAX_SPLITSCREEN_PLAYERS] = {};
+	bool bAudible = true;
+	CUtlVector<CUtlString> names;
+	FOR_EACH_VEC( sounds, i )
+	{
+		char szName[MAX_PATH] = "";
+		g_pFullFileSystem->String( sounds[i].m_filenameHandle, szName, sizeof( szName ) );
+		V_strlower( szName );
+		V_FixSlashes( szName, '/' );
+		names.AddToTail( szName );
+
+		nCommander += V_strstr( szName, "vo/command/" ) != NULL;
+		nObjective += V_strstr( szName, "objectivecomplete" ) != NULL;
+		nHorde += V_strstr( szName, "shockstinger" ) != NULL;
+		if ( V_strstr( szName, "flare/loop" ) )
+		{
+			nWindow += sounds[i].m_nSoundSource == SOUND_FROM_WORLD;
+			for ( int n = 2; n < MAX_SPLITSCREEN_PLAYERS; n++ )
+			{
+				C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( n );
+				if ( pPlayer && pPlayer->GetNPC() && pPlayer->GetNPC()->entindex() == sounds[i].m_nSoundSource )
+				{
+					nGuest[n]++;
+					bAudible = bAudible && sounds[i].m_flLastSpatializedVolume > 0;
+				}
+			}
+		}
+
+		// this map starts the engine of its ship twice, even for one player
+		int nCopies = V_strstr( szName, "ambient/vehicle/bloodhound" ) ? -1 : 0;
+		for ( int j = 0; j < i; j++ )
+			nCopies += names[j] == names[i] && sounds[j].m_nSoundSource == sounds[i].m_nSoundSource && sounds[j].m_nChannel == sounds[i].m_nChannel;
+		if ( nCopies > 0 )
+		{
+			Msg( "[SS] repeated sound %s from %d\n", szName, sounds[i].m_nSoundSource );
+			nRepeated++;
+		}
+	}
+
+	int nPortraits = 0;
+	for ( int n = 0; n < MAX_SPLITSCREEN_PLAYERS; n++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( n );
+		CASW_VGUI_Stylin_Cam *pCam = GET_HUDELEMENT( CASW_VGUI_Stylin_Cam );
+		nPortraits += pCam && pCam->IsVisible() && pCam->m_pCommanderImage->GetAlpha() > 0;
+	}
+
+	strReason.sprintf( "commander %d, objective %d, horde %d, window %d, near player 3 %d, near player 4 %d, audible %d, other repeated %d, portraits %d",
+		nCommander, nObjective, nHorde, nWindow, nGuest[2], nGuest[3], bAudible, nRepeated, nPortraits );
+	// the commander may be saying the first line of the mission at the same time; the same line twice counts as repeated
+	return nCommander >= 1 && nObjective == 1 && nHorde == 1 && nWindow == 1 && nGuest[2] == 1 && nGuest[3] == 1 && bAudible && !nRepeated && nPortraits == 1;
+}
+RD_SPLITSCREEN_CHECK( sounds, ASW_GS_INGAME, &SetupSounds, 1.5f, &VerifySounds );
+
+//-----------------------------------------------------------------------------
+// results: every player has their own results. The server part ends the mission, so this has to be the last check.
+//-----------------------------------------------------------------------------
+static bool VerifyResults( CFmtStr &strReason )
+{
+	bool bPass = true;
+	for ( int n = 0; n < 2; n++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( n );
+		vgui::Frame *pFrame = GetClientModeASW()->m_hMissionCompleteFrame.Get();
+		int nSlot = pFrame ? RD_GetPanelSplitScreenSlot( pFrame->GetVPanel() ) : -1;
+		int x = 0, y = 0, bx, by, bw, bh;
+		if ( pFrame )
+			pFrame->LocalToScreen( x, y );
+		VGui_GetHudBounds( n, bx, by, bw, bh );
+		bPass &= pFrame && nSlot == n && x == bx && y == by;
+		strReason.AppendFormat( "player %d: window of player %d at %d,%d; ", n + 1, nSlot + 1, x, y );
+	}
+	return bPass;
+}
+RD_SPLITSCREEN_CHECK( results, ASW_GS_INGAME, NULL, 10.0f, &VerifyResults );
+#endif
+
+#if defined( RD_SPLITSCREEN_ENABLED ) && defined( GAME_DLL )
+static CASW_Marine *GetTestMarine( int nSlot )
+{
+	CASW_Player *pPlayer = ToASW_Player( UTIL_PlayerByIndex( nSlot + 1 ) );
+	return pPlayer ? CASW_Marine::AsMarine( pPlayer->GetNPC() ) : NULL;
+}
+
+static CASW_Button_Area *s_pHackedButton = NULL;
+
+static void SetupHacking()
+{
+	s_pHackedButton = NULL;
+	CASW_Marine *pMarine = GetTestMarine( 1 );
+	CBaseEntity *pEnt = NULL;
+	while ( pMarine && ( pEnt = gEntList.FindEntityByClassname( pEnt, "trigger_asw_button_area" ) ) != NULL )
+	{
+		CASW_Button_Area *pButton = assert_cast<CASW_Button_Area *>( pEnt );
+		if ( !pButton->m_bIsLocked )
+			continue;
+
+		pButton->m_bNoPower = false;
+		pButton->m_bNeedsTech = false;
+		Vector vecPosition = pButton->WorldSpaceCenter();
+		trace_t tr;
+		UTIL_TraceLine( vecPosition, vecPosition - Vector( 0, 0, 200 ), MASK_PLAYERSOLID, pMarine, COLLISION_GROUP_NONE, &tr );
+		vecPosition = tr.endpos + Vector( 0, 0, 2 );
+		pMarine->Teleport( &vecPosition, NULL, NULL );
+		pButton->ActivateUseIcon( pMarine, ASW_USE_RELEASE_QUICK );
+		s_pHackedButton = pButton;
+		return;
+	}
+}
+
+static bool VerifyHacking( CFmtStr &strReason )
+{
+	CASW_Marine *pMarine = GetTestMarine( 1 );
+	strReason.sprintf( "button %d, player 2 uses %s", s_pHackedButton != NULL, pMarine && pMarine->m_hUsingEntity ? pMarine->m_hUsingEntity->GetClassname() : "nothing" );
+	return s_pHackedButton && pMarine && pMarine->m_hUsingEntity.Get() == s_pHackedButton;
+}
+RD_SPLITSCREEN_CHECK( hacking, ASW_GS_INGAME, &SetupHacking, 2.5f, &VerifyHacking );
+
+static void SetupSounds()
+{
+	ASWGameRules()->BroadcastSound( "Game.ObjectiveComplete" );
+	ASWGameRules()->BroadcastSound( "Spawner.Horde" );
+
+	ASWGameRules()->m_bShowCommanderFace = true;
+	CBaseEntity *pVoice = NULL, *pEnt = NULL;
+	while ( ( pEnt = gEntList.FindEntityByClassname( pEnt, "asw_voiceover_dialogue" ) ) != NULL )
+		pVoice = pEnt;
+	if ( pVoice )
+		pVoice->AcceptInput( "Start", NULL, NULL, variant_t(), 0 );
+
+	// players 3 and 4 hear sounds that are too far from player 1
+	CASW_Marine *pFirst = GetTestMarine( 0 );
+	CBaseEntity *pFarthest = NULL;
+	pEnt = NULL;
+	while ( pFirst && ( pEnt = gEntList.FindEntityByClassname( pEnt, "asw_spawner" ) ) != NULL )
+	{
+		if ( !pFarthest || pEnt->GetAbsOrigin().DistToSqr( pFirst->GetAbsOrigin() ) > pFarthest->GetAbsOrigin().DistToSqr( pFirst->GetAbsOrigin() ) )
+			pFarthest = pEnt;
+	}
+	for ( int n = 2; n < 4 && pFarthest; n++ )
+	{
+		CASW_Marine *pMarine = GetTestMarine( n );
+		if ( !pMarine )
+			continue;
+		Vector vecPosition = pFarthest->GetAbsOrigin() + Vector( ( n - 2 ) * 40, 0, 10 );
+		pMarine->Teleport( &vecPosition, NULL, NULL );
+		CPASAttenuationFilter filter( vecPosition, SNDLVL_75dB );
+		if ( n == 2 )
+			filter.MakeReliable();
+		EmitSound_t ep;
+		ep.m_nChannel = CHAN_STATIC;
+		ep.m_pSoundName = "weapons/3d/flare/loop.wav";
+		ep.m_SoundLevel = SNDLVL_75dB;
+		CBaseEntity::EmitSound( filter, pMarine->entindex(), ep );
+	}
+	Msg( "[SS] sounds %.0f units from player 1, commander %s\n", pFarthest && pFirst ? pFarthest->GetAbsOrigin().DistTo( pFirst->GetAbsOrigin() ) : 0.0f, pVoice ? "found" : "missing" );
+}
+
+static bool VerifySounds( CFmtStr &strReason )
+{
+	return true;	// the client listens
+}
+RD_SPLITSCREEN_CHECK( sounds, ASW_GS_INGAME, &SetupSounds, 1.5f, &VerifySounds );
+
+static void SetupResults()
+{
+	ASWGameRules()->CheatCompleteMission();
+}
+
+static bool VerifyResults( CFmtStr &strReason )
+{
+	strReason.sprintf( "game state %d", ASWGameRules()->GetGameState() );
+	return ASWGameRules()->GetGameState() == ASW_GS_DEBRIEF;
+}
+RD_SPLITSCREEN_CHECK( results, ASW_GS_INGAME, &SetupResults, 10.0f, &VerifyResults );
 #endif

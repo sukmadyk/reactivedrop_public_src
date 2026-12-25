@@ -40,7 +40,7 @@
 
 using BaseModUI::GenericPanelList;
 
-int g_asw_iPlayerListOpen = 0;
+int g_asw_iPlayerListOpen[MAX_SPLITSCREEN_PLAYERS] = {};
 
 ConVar rd_report_voted_players( "rd_report_voted_players", "0", FCVAR_ARCHIVE, "Automatically send a report when voting or muting a player on the player list." );
 extern ConVar rd_debug_quick_report_local_player;
@@ -145,7 +145,8 @@ PlayerListPanel::PlayerListPanel(vgui::Panel *parent, const char *name) :
 
 	UpdateKickLeaderTicks();
 
-	g_asw_iPlayerListOpen++;
+	m_nOpenSlot = GET_ACTIVE_SPLITSCREEN_SLOT();
+	g_asw_iPlayerListOpen[m_nOpenSlot]++;
 
 	m_szServerName[0] = '\0';
 
@@ -158,7 +159,7 @@ PlayerListPanel::PlayerListPanel(vgui::Panel *parent, const char *name) :
 
 PlayerListPanel::~PlayerListPanel()
 {
-	g_asw_iPlayerListOpen--;
+	g_asw_iPlayerListOpen[m_nOpenSlot]--;
 
 	if ( m_pSettingAutoReportVotes->HasBeenModified() )
 	{

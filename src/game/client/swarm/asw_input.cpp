@@ -61,8 +61,8 @@ ConVar rd_aim_ignore_above_camera_z( "rd_aim_ignore_above_camera_z", "-60", FCVA
 
 extern kbutton_t in_attack;
 extern kbutton_t in_walk;
-extern int g_asw_iPlayerListOpen;
-extern int g_asw_iTabbedGridDetailsOpen;
+extern int g_asw_iPlayerListOpen[MAX_SPLITSCREEN_PLAYERS];
+extern int g_asw_iTabbedGridDetailsOpen[MAX_SPLITSCREEN_PLAYERS];
 extern ConVar asw_DebugAutoAim;
 extern ConVar in_forceuser;
 extern ConVar asw_item_hotbar_hud;
@@ -1451,7 +1451,7 @@ bool MarineBusy()
 	if ( pPlayer && pPlayer->GetNPC() )
 	{
 		//|| pPlayer->GetMarine()->IsUsingComputerOrButtonPanel()
-		if ( g_asw_iPlayerListOpen > 0 || g_asw_iTabbedGridDetailsOpen > 0 || CASW_VGUI_Info_Message::HasInfoMessageOpen() )
+		if ( g_asw_iPlayerListOpen[GET_ACTIVE_SPLITSCREEN_SLOT()] > 0 || g_asw_iTabbedGridDetailsOpen[GET_ACTIVE_SPLITSCREEN_SLOT()] > 0 || CASW_VGUI_Info_Message::HasInfoMessageOpen() )
 			return true;
 	}
 

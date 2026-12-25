@@ -25,9 +25,9 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-int g_asw_iGUIWindowsOpen = 0;
+static int s_iInfoMessagesOpen[MAX_SPLITSCREEN_PLAYERS] = {};
 
-vgui::DHANDLE< CASW_VGUI_Info_Message >	g_hCurrentInfoPanel;
+static vgui::DHANDLE<CASW_VGUI_Info_Message> s_hCurrentInfoPanel[MAX_SPLITSCREEN_PLAYERS];
 
 int g_LastInfoSoundGUID = -1;
 ConVar asw_info_sound_continue("asw_info_sound_continue", "1", FCVAR_ARCHIVE, "Info message sounds continue after you close the window");
@@ -47,12 +47,13 @@ CASW_VGUI_Info_Message::CASW_VGUI_Info_Message( vgui::Panel *pParent, const char
 {
 	//input->MouseEvent(0, false);	// unclick all our mouse buttons when this panel pops up (so firing doesn't get stuck on)
 
-	if ( g_hCurrentInfoPanel.Get() )
+	m_nOpenSlot = RD_GetPanelSplitScreenSlot( GetVPanel() );
+	if ( s_hCurrentInfoPanel[m_nOpenSlot].Get() )
 	{
-		g_hCurrentInfoPanel->MarkForDeletion();
-		g_hCurrentInfoPanel->SetVisible( false );
+		s_hCurrentInfoPanel[m_nOpenSlot]->MarkForDeletion();
+		s_hCurrentInfoPanel[m_nOpenSlot]->SetVisible( false );
 	}
-	g_hCurrentInfoPanel = this;
+	s_hCurrentInfoPanel[m_nOpenSlot] = this;
 	m_hMessage = pMessage;
 	for ( int i = 0; i < 4; i++ )
 	{
@@ -142,20 +143,21 @@ CASW_VGUI_Info_Message::CASW_VGUI_Info_Message( vgui::Panel *pParent, const char
 
 	ASWInput()->SetCameraFixed( true );
 
-	g_asw_iGUIWindowsOpen++;
+	s_iInfoMessagesOpen[m_nOpenSlot]++;
 }
 
 CASW_VGUI_Info_Message::~CASW_VGUI_Info_Message()
 {
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( m_nOpenSlot );
 	if (GetControllerFocus())
 	{
 		GetControllerFocus()->RemoveFromFocusList(m_pOkayButton);
 		if (m_pLogButton)
 			GetControllerFocus()->RemoveFromFocusList(m_pLogButton);
 	}
-	g_asw_iGUIWindowsOpen--;
-	if (g_hCurrentInfoPanel.Get() == this)
-		g_hCurrentInfoPanel = NULL;
+	s_iInfoMessagesOpen[m_nOpenSlot]--;
+	if ( s_hCurrentInfoPanel[m_nOpenSlot].Get() == this )
+		s_hCurrentInfoPanel[m_nOpenSlot] = NULL;
 
 	NotifyServerOfClose();
 
@@ -452,7 +454,7 @@ void CASW_VGUI_Info_Message::OnCommand(char const* command)
 
 bool CASW_VGUI_Info_Message::CloseInfoMessage()
 {
-	if (g_asw_iGUIWindowsOpen <= 0)
+	if ( !HasInfoMessageOpen() )
 		return false;
 
 	bool bFound = false;
@@ -471,9 +473,9 @@ bool CASW_VGUI_Info_Message::CloseInfoMessage()
 	return bFound;
 }
 
-bool CASW_VGUI_Info_Message::HasInfoMessageOpen()
+bool CASW_VGUI_Info_Message::HasInfoMessageOpen( int nSlot )
 {
-	return (g_asw_iGUIWindowsOpen > 0);
+	return s_iInfoMessagesOpen[nSlot == -1 ? GET_ACTIVE_SPLITSCREEN_SLOT() : nSlot] > 0;
 }
 
 // =======================

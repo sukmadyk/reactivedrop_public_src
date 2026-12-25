@@ -776,6 +776,8 @@ void C_ASW_Player::ActivateInventoryItem( int slot )
 
 void C_ASW_Player::LaunchMissionCompleteFrame( bool bSuccess )
 {
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( GetSplitScreenPlayerSlot() );
+
 	// create the basic frame which holds our briefing panels
 	if ( !GetClientModeASW() )
 		return;
@@ -820,6 +822,8 @@ void C_ASW_Player::StopAllMusic()
 
 void C_ASW_Player::LaunchOutroFrame( void )
 {
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( GetSplitScreenPlayerSlot() );
+
 	if ( !GetClientModeASW() )
 	{
 		Msg( "Error, couldn't launch outro frame because clientmodeASW\n" );
@@ -838,6 +842,8 @@ void C_ASW_Player::LaunchOutroFrame( void )
 
 void C_ASW_Player::LaunchCampaignFrame( void )
 {
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( GetSplitScreenPlayerSlot() );
+
 	if ( GetClientModeASW()->m_hCampaignFrame.Get() )
 	{
 		GetClientModeASW()->m_hCampaignFrame->Close();
@@ -2922,6 +2928,8 @@ USER_MESSAGE_REGISTER( LaunchCampaignMap );
 
 void C_ASW_Player::LaunchCredits( vgui::Panel *pParent /*= NULL*/ )
 {
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( GetSplitScreenPlayerSlot() );
+
 	if ( !pParent )
 	{
 		pParent = GetClientMode()->GetViewport();
@@ -2937,6 +2945,8 @@ void C_ASW_Player::LaunchCredits( vgui::Panel *pParent /*= NULL*/ )
 
 void C_ASW_Player::LaunchCainMail()
 {
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( GetSplitScreenPlayerSlot() );
+
 	CainMailPanel *pPanel = new CainMailPanel( GetClientMode()->GetViewport(), "Credits" );
 	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	pPanel->SetScheme( scheme );

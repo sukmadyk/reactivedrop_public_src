@@ -33,6 +33,11 @@ $Checks = @(
 	@{ Name = 'briefing'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'layout'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'layout_hud'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'sounds'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'windows'; Players = 3; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'hacking'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	# ends the mission, so it has to stay behind the other checks with the same number of players
+	@{ Name = 'results'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 )
 
 if ( !$GameDir ) { $GameDir = [Environment]::GetEnvironmentVariable( 'RD_SPLIT_TEST_DIR', 'User' ) }
