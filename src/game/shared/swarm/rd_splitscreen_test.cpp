@@ -2525,6 +2525,46 @@ static void SetupLostPadTwice()
 RD_SPLITSCREEN_CHECK( lostpadtwice, ASW_GS_INGAME, &SetupLostPadTwice, 3.0f, &VerifySamePad );
 
 //-----------------------------------------------------------------------------
+// latepad, latereturn: the guest appears after the game stopped waiting for them, and still gets the controller
+//-----------------------------------------------------------------------------
+static bool s_bLateWaited;
+
+CON_COMMAND_F( rd_ss_test_remember_waiting, "remember if the second player waits for a controller and the game is paused", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	s_bLateWaited = CountLocalPlayers() == 2 && g_RD_SplitScreen_Join.IsWaitingForController( 1 ) && engine->IsPaused();
+}
+
+static void SetupLatePad()
+{
+	s_bLateWaited = false;
+	AddTestPad( 1001, 0 );
+	AddTestPad( 1002, -1 );
+	g_RD_SplitScreen_Join.RequestJoin( 1002, 0 );
+	RD_SplitScreenTest_QueueCommand( 3.0f, "rd_ss_test_remember_waiting" );
+	ClickTestPad( 3.5f, 1002, "+use" );
+}
+
+static bool VerifyLatePad( CFmtStr &strReason )
+{
+	strReason.sprintf( "waited %d, paused %d, ", s_bLateWaited ? 1 : 0, engine->IsPaused() ? 1 : 0 );
+	DescribePads( strReason );
+	return s_bLateWaited && !engine->IsPaused() && CountLocalPlayers() == 2 && GetPadSlot( 1002 ) == 1;
+}
+RD_SPLITSCREEN_CHECK( latepad, ASW_GS_INGAME, &SetupLatePad, 6.0f, &VerifyLatePad );
+
+static void SetupLateReturn()
+{
+	s_bLateWaited = false;
+	AddTestPad( 1001, 0 );
+	AddTestPad( 1002, 1 );
+	RD_SplitScreenTest_QueueCommand( 0.2f, "ss_disconnect 1" );
+	RD_SplitScreenTest_QueueCommand( 7.0f, "ss_connect" );
+	RD_SplitScreenTest_QueueCommand( 10.0f, "rd_ss_test_remember_waiting" );
+	ClickTestPad( 10.5f, 1002, "+use" );
+}
+RD_SPLITSCREEN_CHECK( latereturn, ASW_GS_INGAME, &SetupLateReturn, 13.0f, &VerifyLatePad );
+
+//-----------------------------------------------------------------------------
 // nextmission: everybody stays when the mission restarts
 //-----------------------------------------------------------------------------
 static void SetupNextMission()

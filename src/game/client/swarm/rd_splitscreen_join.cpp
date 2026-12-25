@@ -98,6 +98,7 @@ void CRD_SplitScreen_Join::Update( float frametime )
 
 	UpdateJoining();
 	UpdateMissingPlayers();
+	UpdateLatePlayers();
 	UpdateMarineTimes();
 	UpdateNames();
 
@@ -137,6 +138,7 @@ void CRD_SplitScreen_Join::OnLocalCoopEnded()
 	V_memset( m_bWaiting, 0, sizeof( m_bWaiting ) );
 	V_memset( m_bConfirmingLeave, 0, sizeof( m_bConfirmingLeave ) );
 	V_memset( m_flSlotGoneTime, 0, sizeof( m_flSlotGoneTime ) );
+	V_memset( m_bLate, 0, sizeof( m_bLate ) );
 	V_memset( m_szSentNames, 0, sizeof( m_szSentNames ) );
 	for ( int i = 1; i < MAX_SPLITSCREEN_PLAYERS; i++ )
 	{
@@ -166,13 +168,13 @@ bool CRD_SplitScreen_Join::CanJoin() const
 	return false;
 }
 
-void CRD_SplitScreen_Join::RequestJoin( InputHandle_t hController )
+void CRD_SplitScreen_Join::RequestJoin( InputHandle_t hController, float flTimeout )
 {
 	if ( !CanJoin() )
 		return;
 
 	m_hJoining = hController;
-	m_flJoinTimeout = Plat_FloatTime() + 10;
+	m_flJoinTimeout = Plat_FloatTime() + flTimeout;
 	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
 	{
 		m_bSlotUsedBeforeJoin[i] = IsValidSplitScreenSlot( i );
@@ -186,6 +188,14 @@ void CRD_SplitScreen_Join::UpdateJoining()
 	if ( !m_hJoining )
 		return;
 
+	if ( Plat_FloatTime() > m_flJoinTimeout )
+	{
+		m_hJoining = 0;
+		for ( int i = 1; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+			m_bLate[i] |= !m_bSlotUsedBeforeJoin[i];
+		return;
+	}
+
 	for ( int i = 1; i < MAX_SPLITSCREEN_PLAYERS; i++ )
 	{
 		if ( m_bSlotUsedBeforeJoin[i] || !IsValidSplitScreenSlot( i ) || !C_ASW_Player::GetLocalASWPlayer( i ) )
@@ -193,15 +203,26 @@ void CRD_SplitScreen_Join::UpdateJoining()
 
 		CRD_Steam_Controller *pController = g_RD_Steam_Input.FindController( m_hJoining );
 		m_hJoining = 0;
+		m_bLate[i] = false;
 		if ( pController && pController->m_bConnected )
 			g_RD_Steam_Input.AssignController( pController->m_hController, i );
 		else
 			OnControllerLost( i );
 		return;
 	}
+}
 
-	if ( Plat_FloatTime() > m_flJoinTimeout )
-		m_hJoining = 0;
+void CRD_SplitScreen_Join::UpdateLatePlayers()
+{
+	for ( int i = 1; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		if ( !m_bLate[i] || !IsValidSplitScreenSlot( i ) || !C_ASW_Player::GetLocalASWPlayer( i ) )
+			continue;
+
+		m_bLate[i] = false;
+		if ( !g_RD_Steam_Input.HasController( i ) )
+			OnControllerLost( i );
+	}
 }
 
 void CRD_SplitScreen_Join::RequestLeave( int nSlot )
@@ -210,6 +231,7 @@ void CRD_SplitScreen_Join::RequestLeave( int nSlot )
 		return;
 
 	OnGuestGone( nSlot );
+	m_bLate[nSlot] = false;
 	engine->ClientCmd_Unrestricted( CFmtStr( "ss_disconnect %d", nSlot ) );
 }
 
@@ -295,6 +317,9 @@ void CRD_SplitScreen_Join::UpdateMissingPlayers()
 		}
 		else if ( Plat_FloatTime() > m_flSlotGoneTime[i] )
 		{
+			// they could still come back, and would need a controller
+			if ( m_bWaiting[i] || g_RD_Steam_Input.HasController( i ) )
+				m_bLate[i] = true;
 			OnGuestGone( i );
 		}
 	}

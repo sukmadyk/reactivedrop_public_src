@@ -57,6 +57,7 @@ $Checks = @(
 	@{ Name = 'join'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'makeroom'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'joinmission'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'latepad'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'leavehud'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'prompt_bot'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'leave'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
@@ -75,6 +76,7 @@ $Checks = @(
 	@{ Name = 'leavemission'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'leavecrouched'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'confirmleave'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'latereturn'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'prompt_nobot'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	# ends the mission
 	@{ Name = 'scores'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }

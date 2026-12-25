@@ -22,7 +22,7 @@ public:
 	bool IsLocalCoop() const { return m_bLocalCoop; }
 
 	bool CanJoin() const;	// in the briefing or in a mission, with a free slot
-	void RequestJoin( InputHandle_t hController );
+	void RequestJoin( InputHandle_t hController, float flTimeout = 10 );
 	void RequestLeave( int nSlot );	// guests only
 
 	// Free controllers don't belong to any player. A button connects them to a player who waits for a controller, or adds a player.
@@ -45,6 +45,7 @@ public:
 private:
 	void UpdateJoining();
 	void UpdateMissingPlayers();
+	void UpdateLatePlayers();
 	void UpdateMarineTimes();
 	void UpdateNames();
 	void OnGuestGone( int nSlot );
@@ -65,6 +66,7 @@ private:
 	InputHandle_t m_hJoining = 0;
 	double m_flJoinTimeout = 0;
 	bool m_bSlotUsedBeforeJoin[MAX_SPLITSCREEN_PLAYERS]{};
+	bool m_bLate[MAX_SPLITSCREEN_PLAYERS]{};	// the game stopped waiting for this guest, and nobody has their controller
 
 	double m_flDisconnectedTime = 0;
 	double m_flNextPauseTime = 0;
