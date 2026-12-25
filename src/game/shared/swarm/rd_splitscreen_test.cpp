@@ -59,6 +59,7 @@
 #include "vgui/briefingframe.h"
 #include "vgui/briefingtooltip.h"
 #include "vgui/nb_main_panel.h"
+#include "vgui/nb_select_marine_panel.h"
 #include "vgui/forcereadypanel.h"
 #include "c_gameinstructor.h"
 #include "c_baselesson.h"
@@ -2951,6 +2952,33 @@ static bool VerifyPadReady( CFmtStr &strReason )
 	return !s_bReadyBefore && !V_strcmp( s_strReady, "1000000000000" ) && s_bRepeatStopped;
 }
 RD_SPLITSCREEN_CHECK( padready, ASW_GS_BRIEFING, &SetupPadReady, 4.5f, &VerifyPadReady );
+
+//-----------------------------------------------------------------------------
+// keepselection: a player who is choosing a marine keeps the window when another player leaves
+//-----------------------------------------------------------------------------
+static vgui::DHANDLE<vgui::Frame> s_hOldBriefing;
+
+static void SetupKeepSelection()
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+	s_hOldBriefing = GetClientModeASW()->m_hBriefingFrame;
+	if ( BriefingFrame *pFrame = dynamic_cast<BriefingFrame *>( s_hOldBriefing.Get() ) )
+		pFrame->m_pMainPanel->ChangeMarine( 0 );
+	RD_SplitScreenTest_QueueCommand( 0.5f, "rd_ss_test_leave 2" );
+}
+
+static bool VerifyKeepSelection( CFmtStr &strReason )
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+	BriefingFrame *pFrame = dynamic_cast<BriefingFrame *>( GetClientModeASW()->m_hBriefingFrame.Get() );
+	bool bNew = pFrame && !s_hOldBriefing.Get();
+	bool bSelecting = pFrame && dynamic_cast<CNB_Select_Marine_Panel *>( pFrame->m_pMainPanel->m_hSubScreen.Get() );
+	strReason.sprintf( "%d players, new briefing %d, choosing a marine %d", CountLocalPlayers(), bNew ? 1 : 0, bSelecting ? 1 : 0 );
+	if ( bSelecting )
+		pFrame->m_pMainPanel->m_hSubScreen->MarkForDeletion();
+	return CountLocalPlayers() == 1 && bNew && bSelecting;
+}
+RD_SPLITSCREEN_CHECK( keepselection, ASW_GS_BRIEFING, &SetupKeepSelection, 3.5f, &VerifyKeepSelection );
 
 //-----------------------------------------------------------------------------
 // leavewindows: a guest who left has no windows, and a new one gets them again

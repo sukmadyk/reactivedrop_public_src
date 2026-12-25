@@ -48,6 +48,12 @@ public:
 
 	vgui::DHANDLE<vgui::Panel> m_hSubScreen;
 
+	// The briefing is created again when the number of local players changes. This opens the same selection as in the old one.
+	void ReopenSelection( CNB_Main_Panel *pOld );
+	vgui::DHANDLE<vgui::Panel> m_hSelection;	// the last m_hSubScreen that selects a marine or a weapon
+	int m_nSelectionLobbySlot;					// -1 is a new bot
+	int m_nSelectionInventorySlot;				// -1 is the marine
+
 	// == MANAGED_MEMBER_POINTERS_START: Do not edit by hand ==
 	CNB_Header_Footer *m_pHeaderFooter;
 	vgui::Label *m_pLeaderLabel;

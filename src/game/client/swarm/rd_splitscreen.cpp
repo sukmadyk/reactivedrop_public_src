@@ -7,6 +7,8 @@
 #include <vgui_controls/Controls.h>
 #include <vgui_controls/Frame.h>
 #include "clientmode_asw.h"
+#include "vgui/briefingframe.h"
+#include "vgui/nb_main_panel.h"
 #include "c_asw_player.h"
 #include "c_asw_marine.h"
 #include "c_asw_marine_resource.h"
@@ -184,9 +186,15 @@ private:
 		C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( nSlot );
 		if ( pPlayer && GetClientModeASW()->m_hBriefingFrame.Get() )
 		{
-			GetClientModeASW()->m_hBriefingFrame->MarkForDeletion();
+			vgui::DHANDLE<vgui::Frame> hOld = GetClientModeASW()->m_hBriefingFrame;
 			GetClientModeASW()->m_hBriefingFrame = NULL;
 			pPlayer->LaunchBriefingFrame();
+			BriefingFrame *pOld = dynamic_cast<BriefingFrame *>( hOld.Get() );
+			BriefingFrame *pNew = dynamic_cast<BriefingFrame *>( GetClientModeASW()->m_hBriefingFrame.Get() );
+			if ( pOld && pNew )
+				pNew->m_pMainPanel->ReopenSelection( pOld->m_pMainPanel );
+			if ( hOld.Get() )
+				hOld->MarkForDeletion();
 		}
 	}
 

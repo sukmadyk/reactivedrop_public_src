@@ -159,6 +159,8 @@ void CNB_Main_Panel::ProcessSkillSpendQueue()
 void CNB_Main_Panel::OnFinishedSpendingSkillPoints()
 {
 	m_hSubScreen = NULL;
+	m_nSelectionLobbySlot = -1;
+	m_nSelectionInventorySlot = -1;
 	ProcessSkillSpendQueue();
 }
 
@@ -404,6 +406,9 @@ void CNB_Main_Panel::ChangeMarine( int nLobbySlot )
 	Briefing()->SetChangingWeaponSlot( nLobbySlot, 1 );
 
 	m_hSubScreen = pMarinePanel;
+	m_hSelection = pMarinePanel;
+	m_nSelectionLobbySlot = nLobbySlot;
+	m_nSelectionInventorySlot = -1;
 
 	CLocalPlayerFilter filter;
 	C_BaseEntity::EmitSound( filter, -1, "ASWComputer.MenuButton" );
@@ -436,6 +441,9 @@ void CNB_Main_Panel::AddBot()
 	pMarinePanel->MoveToFront();
 
 	m_hSubScreen = pMarinePanel;
+	m_hSelection = pMarinePanel;
+	m_nSelectionLobbySlot = -1;
+	m_nSelectionInventorySlot = -1;
 
 	CLocalPlayerFilter filter;
 	C_BaseEntity::EmitSound(filter, -1, "ASWComputer.MenuButton");
@@ -475,6 +483,22 @@ void CNB_Main_Panel::ChangeWeapon( int nLobbySlot, int nInventorySlot )
 	pWeaponPanel->SetParent( this );
 
 	m_hSubScreen = pWeaponPanel;
+	m_hSelection = pWeaponPanel;
+	m_nSelectionLobbySlot = nLobbySlot;
+	m_nSelectionInventorySlot = nInventorySlot;
+}
+
+void CNB_Main_Panel::ReopenSelection( CNB_Main_Panel *pOld )
+{
+	if ( !pOld->m_hSubScreen.Get() || pOld->m_hSubScreen.Get() != pOld->m_hSelection.Get() )
+		return;
+
+	if ( pOld->m_nSelectionLobbySlot == -1 )
+		AddBot();
+	else if ( pOld->m_nSelectionInventorySlot == -1 )
+		ChangeMarine( pOld->m_nSelectionLobbySlot );
+	else
+		ChangeWeapon( pOld->m_nSelectionLobbySlot, pOld->m_nSelectionInventorySlot );
 }
 
 void CNB_Main_Panel::SpendSkillPointsOnMarine( int nProfileIndex )

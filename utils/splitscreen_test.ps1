@@ -79,6 +79,7 @@ $Checks = @(
 	# players join and leave in the next ones
 	@{ Name = 'leavesounds'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'leavewindows'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'keepselection'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'leavemission'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'leavecrouched'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'confirmleave'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
