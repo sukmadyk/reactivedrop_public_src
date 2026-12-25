@@ -67,7 +67,7 @@ try
 		New-Item -ItemType Directory -Force $p.Out | Out-Null
 		$p.Log = Join-Path $p.Out 'build.log'
 		# A trailing backslash would escape the closing quote, so these paths are passed unquoted.
-		$buildArgs = "`"$($p.Path)`"", '-nologo', '-v:minimal', '-clp:Summary', '-nr:false', "-p:Configuration=$Configuration", '-p:Platform=Win32', "-p:IntDir=$intDir", "-p:OutDir=$intDir", "-p:CL_MPCount=$Jobs"
+		$buildArgs = "`"$($p.Path)`"", '-nologo', '-v:minimal', '-clp:Summary', '-nr:false', "-p:Configuration=$Configuration", '-p:Platform=Win32', "-p:IntDir=$intDir", "-p:OutDir=$intDir", "-p:CL_MPCount=$Jobs", '-p:PostBuildEventUseInBuild=false'
 		$p.Process = Start-Process $msbuild -ArgumentList $buildArgs -WorkingDirectory $dir -RedirectStandardOutput $p.Log -NoNewWindow -PassThru
 		$null = $p.Process.Handle # keeps ExitCode available after the process ends
 		$p.Process.PriorityClass = 'BelowNormal'
