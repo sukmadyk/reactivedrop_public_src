@@ -241,6 +241,7 @@ public:
 	// Gets called each frame
 	virtual void Update( float frametime );
 
+	int CountLoops( int nSlot ) const { return m_PerUser[nSlot].m_loopingSounds.Count(); }
 	void PrintDebugInfo()
 	{
 		Msg( "\n------- CLIENT SOUNDSCAPES -------\n" );
@@ -381,6 +382,13 @@ private:
 
 // singleton system
 C_SoundscapeSystem g_SoundscapeSystem;
+
+#ifdef RD_SPLITSCREEN_ENABLED
+int RD_SplitScreenTest_CountLoops( int nSlot )
+{
+	return g_SoundscapeSystem.CountLoops( nSlot );
+}
+#endif
 ConVar *C_SoundscapeSystem::m_pDSPVolumeVar = NULL;
 ConVar *C_SoundscapeSystem::m_pSoundMixerVar = NULL;
 
@@ -767,6 +775,22 @@ void C_SoundscapeSystem::UpdateLoopingSounds( float frametime )
 
 void C_SoundscapeSystem::Update( float frametime ) 
 {
+	// nobody updates the sounds of a guest who left
+	for ( int i = 1; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		Split_t &slot = m_PerUser[i];
+		if ( IsValidSplitScreenSlot( i ) || ( !slot.m_loopingSounds.Count() && slot.m_params.soundscapeIndex == -1 ) )
+			continue;
+
+		FOR_EACH_VEC( slot.m_loopingSounds, j )
+			StopLoopingSound( slot.m_loopingSounds[j] );	// not if another player hears it too
+		slot.m_loopingSounds.Purge();
+		slot.m_randomSounds.Purge();
+		// the next guest starts the sounds again
+		slot.m_params.entIndex = 0;
+		slot.m_params.soundscapeIndex = -1;
+	}
+
 	FOR_EACH_VALID_SPLITSCREEN_PLAYER( hh )
 	{
 		ACTIVE_SPLITSCREEN_PLAYER_GUARD( hh );

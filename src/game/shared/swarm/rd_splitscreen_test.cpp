@@ -2952,6 +2952,32 @@ static bool VerifyPadReady( CFmtStr &strReason )
 RD_SPLITSCREEN_CHECK( padready, ASW_GS_BRIEFING, &SetupPadReady, 4.5f, &VerifyPadReady );
 
 //-----------------------------------------------------------------------------
+// leavesounds: the sounds of the place where a guest was end when they leave, and the others hear theirs
+//-----------------------------------------------------------------------------
+extern int RD_SplitScreenTest_CountLoops( int nSlot );
+static int s_nLoopsBefore[2];
+
+CON_COMMAND_F( rd_ss_test_remember_loops, "remember the number of sounds around the first two players", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	s_nLoopsBefore[0] = RD_SplitScreenTest_CountLoops( 0 );
+	s_nLoopsBefore[1] = RD_SplitScreenTest_CountLoops( 1 );
+}
+
+static void SetupLeaveSounds()
+{
+	RD_SplitScreenTest_QueueCommand( 1.5f, "rd_ss_test_remember_loops" );
+	RD_SplitScreenTest_QueueCommand( 1.7f, "rd_ss_test_leave 2" );
+}
+
+static bool VerifyLeaveSounds( CFmtStr &strReason )
+{
+	int nLoops[2] = { RD_SplitScreenTest_CountLoops( 0 ), RD_SplitScreenTest_CountLoops( 1 ) };
+	strReason.sprintf( "%d players, sounds of player 1 %d -> %d, player 2 %d -> %d", CountLocalPlayers(), s_nLoopsBefore[0], nLoops[0], s_nLoopsBefore[1], nLoops[1] );
+	return CountLocalPlayers() == 1 && s_nLoopsBefore[0] > 0 && nLoops[0] == s_nLoopsBefore[0] && s_nLoopsBefore[1] > 0 && nLoops[1] == 0;
+}
+RD_SPLITSCREEN_CHECK( leavesounds, ASW_GS_INGAME, &SetupLeaveSounds, 3.5f, &VerifyLeaveSounds );
+
+//-----------------------------------------------------------------------------
 // aimstep: finding a point on the screen doesn't turn the crosshair of a controller
 //-----------------------------------------------------------------------------
 static void SetupAimStep()
