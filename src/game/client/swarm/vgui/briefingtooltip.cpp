@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "BriefingTooltip.h"
 #include "MultiFontRichText.h"
 #include "controller_focus.h"
@@ -32,7 +33,7 @@ void BriefingTooltip::OnThink()
 {
 	BaseClass::OnThink();
 
-	if ( !m_pTooltipPanel || ( !m_bTooltipIgnoresCursor && !m_pTooltipPanel->IsCursorOver() ) || !m_bTooltipsEnabled || !m_pTooltipPanel->IsFullyVisible() )
+	if ( !m_pTooltipPanel || ( !m_bTooltipIgnoresCursor && !RD_IsCursorOver( m_pTooltipPanel ) ) || !m_bTooltipsEnabled || !m_pTooltipPanel->IsFullyVisible() )
 	{
 		SetVisible( false );
 		m_pTooltipPanel = NULL;

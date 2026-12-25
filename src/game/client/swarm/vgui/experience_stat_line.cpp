@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "experience_stat_line.h"
 #include "vgui_controls/AnimationController.h"
 #include "vgui_controls/Label.h"
@@ -324,7 +325,7 @@ BriefingTooltip* MedalStatLine::GetTooltip()
 
 void MedalStatLine::OnThink()
 {	
-	if ( ( m_nMedalIndex != -1 || m_nAchievementIndex != -1 ) && m_bShowTooltip && IsCursorOver()
+	if ( ( m_nMedalIndex != -1 || m_nAchievementIndex != -1 ) && m_bShowTooltip && RD_IsCursorOver( this )
 		&& GetTooltip() && GetTooltip()->GetTooltipPanel()!= this
 		&& IsFullyVisible())
 	{	

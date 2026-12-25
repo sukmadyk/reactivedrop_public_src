@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_horiz_list.h"
 #include "vgui_controls/ImagePanel.h"
 #include "vgui_controls/ScrollBar.h"
@@ -282,7 +283,7 @@ void CNB_Horiz_List::OnThink()
 	{
 		for ( int i = 0; i < m_Entries.Count(); i++ )
 		{
-			if ( m_Entries[i]->IsCursorOver() )
+			if ( RD_IsCursorOver( m_Entries[i] ) )
 			{
 				SetHighlight( i );
 				break;

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "stat_graph_player.h"
 #include "vgui_controls/Label.h"
 #include "vgui_controls/Button.h"
@@ -122,7 +123,7 @@ void StatGraphPlayer::OnThink()
 	int nTimeLineX, nTimeLineY;
 	m_pTimeLine->GetPos( nTimeLineX, nTimeLineY );
 
-	if ( m_pTimeLine->IsCursorOver() || m_pStatGraphs[ 0 ]->IsCursorOver() )
+	if ( RD_IsCursorOver( m_pTimeLine ) || RD_IsCursorOver( m_pStatGraphs[ 0 ] ) )
 	{
 		int nMouseX, nMouseY;
 		GetVGUICursorPos( nMouseX, nMouseY );

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_computer_weather.h"
 #include "asw_vgui_computer_menu.h"
 #include "vgui/ISurface.h"
@@ -252,7 +253,7 @@ void CASW_VGUI_Computer_Weather::OnThink()
 
 bool CASW_VGUI_Computer_Weather::MouseClick( int x, int y, bool bRightClick, bool bDown )
 {
-	if ( m_pBackButton->IsCursorOver() && !bDown )
+	if ( RD_IsCursorOver( m_pBackButton ) && !bDown )
 	{
 		// fade out and reshow menu
 		CASW_VGUI_Computer_Menu *pMenu = dynamic_cast< CASW_VGUI_Computer_Menu * >( GetParent() );

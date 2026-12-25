@@ -17,6 +17,11 @@
 #include "rd_steam_input.h"
 #include "vgui_int.h"
 #include "iasw_client_aim_target.h"
+#include "rd_splitscreen.h"
+#include "vgui/controller_focus.h"
+#include "clientmode_shared.h"
+#include <vgui/IInput.h>
+#include <vgui_controls/Button.h>
 #else
 #include "asw_inhabitable_npc.h"
 #include "asw_player.h"
@@ -913,3 +918,75 @@ RD_SPLITSCREEN_CHECK( autoaim, ASW_GS_INGAME, &SetupAutoaim, 0.5f, &VerifyAutoai
 #endif
 
 #endif // RD_SPLITSCREEN_ENABLED
+
+#if defined( RD_SPLITSCREEN_ENABLED ) && defined( CLIENT_DLL )
+//-----------------------------------------------------------------------------
+// focus: every player moves their own controller focus, and the guest doesn't move the mouse
+//-----------------------------------------------------------------------------
+static vgui::DHANDLE<vgui::Button> s_hFocusButton[2][2];
+
+static void SetupFocus()
+{
+	for ( int n = 0; n < 2; n++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( n );
+		for ( int i = 0; i < 2; i++ )
+		{
+			vgui::Button *pButton = new vgui::Button( GetClientMode()->GetViewport(), "FocusCheckButton", "check" );
+			pButton->SetBounds( 100, 100 + i * 60, 100, 30 );
+			pButton->SetVisible( true );
+			GetControllerFocus()->AddToFocusList( pButton );
+			s_hFocusButton[n][i] = pButton;
+		}
+	}
+
+}
+
+static bool VerifyFocus( CFmtStr &strReason )
+{
+	vgui::Button *pButton[2][2];
+	for ( int n = 0; n < 2; n++ )
+	{
+		for ( int i = 0; i < 2; i++ )
+		{
+			pButton[n][i] = s_hFocusButton[n][i].Get();
+			if ( !pButton[n][i] )
+			{
+				strReason.sprintf( "the buttons are gone" );
+				return false;
+			}
+		}
+	}
+
+	// screen positions of the buttons are only known after they have been drawn once
+	int x, y, xAfter, yAfter;
+	GetControllerFocus( 0 )->SetFocusPanel( pButton[0][0] );
+	vgui::input()->GetCursorPos( x, y );
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( 1 );
+		CControllerFocus *pFocus = GetControllerFocus();
+		pFocus->SetControllerMode( true );
+		pFocus->SetFocusPanel( pButton[1][0] );
+		pFocus->OnControllerButtonPressed( pFocus->m_KeyNum[CControllerFocus::JF_KEY_DOWN] );
+		pFocus->OnControllerButtonReleased( pFocus->m_KeyNum[CControllerFocus::JF_KEY_DOWN] );
+	}
+	vgui::input()->GetCursorPos( xAfter, yAfter );
+
+	bool bFirst = GetControllerFocus( 0 )->GetFocusPanel() == pButton[0][0];
+	bool bSecond = GetControllerFocus( 1 )->GetFocusPanel() == pButton[1][1];
+	bool bOver = RD_IsCursorOver( pButton[1][1] ) && !RD_IsCursorOver( pButton[1][0] );
+	bool bMouse = x == xAfter && y == yAfter;
+	strReason.sprintf( "player 1 focus %d, player 2 focus %d, player 2 cursor %d, mouse %d,%d -> %d,%d", bFirst, bSecond, bOver, x, y, xAfter, yAfter );
+
+	for ( int n = 0; n < 2; n++ )
+	{
+		for ( int i = 0; i < 2; i++ )
+		{
+			GetControllerFocus()->RemoveFromFocusList( pButton[n][i] );
+			pButton[n][i]->MarkForDeletion();
+		}
+	}
+	return bFirst && bSecond && bOver && bMouse;
+}
+RD_SPLITSCREEN_CHECK( focus, ASW_GS_BRIEFING, &SetupFocus, 0.5f, &VerifyFocus );
+#endif

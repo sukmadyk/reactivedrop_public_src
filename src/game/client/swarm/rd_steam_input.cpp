@@ -744,7 +744,7 @@ InputActionSetHandle_t CRD_Steam_Input::DetermineActionSet( CUtlVector<InputActi
 
 	// Action set layers override what came before them, so we need to add the most specific/useful layer LAST.
 
-	if ( GetControllerFocus()->HasAnyPanel() && pLayers )
+	if ( GetControllerFocus( nSlot )->HasAnyPanel() && pLayers )
 		pLayers->AddToTail( m_ActionSetLayers.InGameMenus );
 
 	return m_ActionSets.InGame;

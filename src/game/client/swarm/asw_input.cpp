@@ -1502,7 +1502,8 @@ void ASW_UpdateControllerCodes()
 		//	K_AXISX_POS + (iSide*2) + 1, K_AXISX_POS + (iSide*2),		// left/right
 		//	K_JOY1, K_JOY2);	// confirm/cancel (assume is always joy1/2)
 
-		GetControllerFocus()->SetControllerCodes(
+		for ( int nSlot = 0; nSlot < MAX_SPLITSCREEN_PLAYERS; nSlot++ )
+			GetControllerFocus( nSlot )->SetControllerCodes(
 			(ButtonCode_t) (JOYSTICK_FIRST_AXIS_BUTTON + (iForward*2) + 1),
 			(ButtonCode_t) (JOYSTICK_FIRST_AXIS_BUTTON + (iForward*2) ),	// up/down
 			(ButtonCode_t) (JOYSTICK_FIRST_AXIS_BUTTON + (iSide*2) + 1 ),

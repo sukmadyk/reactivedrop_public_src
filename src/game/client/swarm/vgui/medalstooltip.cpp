@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include <vgui/isurface.h>
 #include "MedalsTooltip.h"
 
@@ -39,7 +40,7 @@ void MedalsTooltip::OnThink()
 	BaseClass::OnThink();
 	if (m_pTooltipPanel)
 	{
-		if (!m_pTooltipPanel->IsCursorOver())
+		if (!RD_IsCursorOver( m_pTooltipPanel ))
 		{
 			SetVisible(false);
 			m_pTooltipPanel = NULL;

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_hud_squad_hotbar.h"
 #include "hud_macros.h"
 #include "squad_inventory_panel.h"
@@ -149,7 +150,7 @@ void CASW_Hud_Squad_Hotbar::OnThink()
 
 	for ( int i = 0; i < m_pEntries.Count(); i++ )
 	{
-		if ( m_pEntries[ i ]->IsCursorOver() )
+		if ( RD_IsCursorOver( m_pEntries[ i ] ) )
 		{
 			// make sure tooltip is created and parented correctly
 			BriefingTooltip::EnsureParent( GetParent() );

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_frame.h"
 #include "vgui/ISurface.h"
 #include "c_asw_hack_computer.h"
@@ -147,8 +148,8 @@ void CASW_VGUI_Frame::OnThink()
 
 bool CASW_VGUI_Frame::MouseClick(int x, int y, bool bRightClick, bool bDown)
 {
-	//Msg("CASW_VGUI_Frame::MouseClick x=%d y=%d closeover=%d miniover=%d down=%d\n", x, y, m_pCloseImage->IsCursorOver(), m_pMiniImage->IsCursorOver(), bDown);
-	if (m_pCloseImage->IsCursorOver() && !bDown)
+	//Msg("CASW_VGUI_Frame::MouseClick x=%d y=%d closeover=%d miniover=%d down=%d\n", x, y, RD_IsCursorOver( m_pCloseImage ), RD_IsCursorOver( m_pMiniImage ), bDown);
+	if (RD_IsCursorOver( m_pCloseImage ) && !bDown)
 	{
 		// close it all down		
 		C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
@@ -156,7 +157,7 @@ bool CASW_VGUI_Frame::MouseClick(int x, int y, bool bRightClick, bool bDown)
 			pPlayer->StopUsing();
 		return true;
 	}
-	if (m_pMiniImage->IsCursorOver() && !bDown)
+	if (RD_IsCursorOver( m_pMiniImage ) && !bDown)
 	{
 		// toggle minimized state
 		m_bFrameMinimized = !m_bFrameMinimized;

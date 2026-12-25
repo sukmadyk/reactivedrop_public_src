@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_skill_panel.h"
 #include "vgui_controls/Label.h"
 #include "vgui_controls/ImagePanel.h"
@@ -97,7 +98,7 @@ void CNB_Skill_Panel::OnThink()
 	m_pSkillBar->AddMinMax( 0, nMaxSkillPoints );
 	m_pSkillBar->Init( m_nSkillPoints, m_nSkillPoints, 0.1f, true, false );
 
-	if ( IsCursorOver() )
+	if ( RD_IsCursorOver( this ) )
 	{
 		BriefingTooltip::EnsureParent( GetParent() );
 

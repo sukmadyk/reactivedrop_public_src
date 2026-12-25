@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_computer_frame.h"
 #include "asw_vgui_computer_menu.h"
 #include "asw_vgui_computer_splash.h"
@@ -351,7 +352,7 @@ void CASW_VGUI_Computer_Frame::OnCommand( const char *pCommand )
 
 bool CASW_VGUI_Computer_Frame::MouseClick( int x, int y, bool bRightClick, bool bDown )
 {
-	if ( m_pLogoffLabel->IsCursorOver() && m_pLogoffLabel->IsVisible() )
+	if ( RD_IsCursorOver( m_pLogoffLabel ) && m_pLogoffLabel->IsVisible() )
 	{
 		C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
 		if ( pPlayer )

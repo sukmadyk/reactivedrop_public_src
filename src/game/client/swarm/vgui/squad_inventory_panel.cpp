@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "squad_inventory_panel.h"
 #include <vgui_controls/ImagePanel.h>
 #include <vgui_controls/Label.h>
@@ -61,7 +62,7 @@ void CSquad_Inventory_Panel::OnThink()
 
 	for ( int i = 0; i < m_pEntries.Count(); i++ )
 	{
-		if ( m_pEntries[ i ]->IsCursorOver() )
+		if ( RD_IsCursorOver( m_pEntries[ i ] ) )
 		{
 			BriefingTooltip::EnsureParent( GetParent() );
 
@@ -75,7 +76,7 @@ bool CSquad_Inventory_Panel::MouseClick(int x, int y, bool bRightClick, bool bDo
 {
 	for ( int i = 0; i < m_pEntries.Count(); i++ )
 	{
-		if ( m_pEntries[ i ]->IsCursorOver() )
+		if ( RD_IsCursorOver( m_pEntries[ i ] ) )
 		{
 			if ( bDown )
 			{

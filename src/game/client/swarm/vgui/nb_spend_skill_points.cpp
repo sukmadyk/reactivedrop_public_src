@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_spend_skill_points.h"
 #include "vgui_controls/Label.h"
 #include "vgui_controls/Button.h"
@@ -113,7 +114,7 @@ void CNB_Spend_Skill_Points::OnThink()
 		{
 			m_pSkillPanel[ i ]->SetSkillDetails( m_nProfileIndex, i, Briefing()->GetProfileSkillPoints( m_nProfileIndex, i ) );
 			m_pSkillPanel[ i ]->m_bSpendPointsMode = true;
-			if ( m_pSkillPanel[ i ]->IsCursorOver() )
+			if ( RD_IsCursorOver( m_pSkillPanel[ i ] ) )
 			{
 				nMouseOverSkill = i;
 			}

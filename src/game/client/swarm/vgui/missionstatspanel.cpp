@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "MissionStatsPanel.h"
 #include "MissionCompleteStatsLine.h"
 #include "vgui_controls/AnimationController.h"
@@ -252,12 +253,12 @@ void MissionStatsPanel::OnThink()
 	const char *szDescription = "";
 
 	vgui::Panel *pPanel = NULL;
-	if ( m_pTimeTakenBar->IsCursorOver() )
+	if ( RD_IsCursorOver( m_pTimeTakenBar ) )
 	{
 		pPanel = m_pTimeTakenBar;
 		szName = "#asw_stats_time"; szDescription = "#asw_stats_time_desc";
 	}
-	if ( m_pTotalKillsBar->IsCursorOver() )
+	if ( RD_IsCursorOver( m_pTotalKillsBar ) )
 	{
 		pPanel = m_pTotalKillsBar;
 		szName = "#asw_stats_tkills"; szDescription = "#asw_stats_tkills_desc";

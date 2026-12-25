@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "CampaignPanel.h"
 #include "MissionCompleteStatsLine.h"
 #include "vgui_controls/AnimationController.h"
@@ -544,7 +545,7 @@ void CampaignPanel::OnThink()
 		bool bOver = false;
 		for ( int i = 0; i < ASW_MAX_MISSIONS_PER_CAMPAIGN; i++ )
 		{
-			if ( m_pLocationPanel[i] && m_pLocationPanel[i]->IsVisible() && m_pLocationPanel[i]->IsCursorOver() )
+			if ( m_pLocationPanel[i] && m_pLocationPanel[i]->IsVisible() && RD_IsCursorOver( m_pLocationPanel[i] ) )
 			{
 				const RD_Campaign_t *pCampaign = ASWGameRules()->GetCampaignInfo();
 				if ( !pCampaign )

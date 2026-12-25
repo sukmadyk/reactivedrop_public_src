@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "MissionCompleteStatsLine.h"
 #include "vgui_controls/AnimationController.h"
 #include "c_asw_marine.h"
@@ -117,7 +118,7 @@ void MissionCompleteStatsLine::OnThink()
 	for ( int i = 0; i < ASW_NUM_STATS_BARS; i++ )
 	{
 		vgui::Panel *pPanel = NULL;
-		if ( m_pStats[i]->IsCursorOver() && m_pStats[i]->IsFullyVisible() )
+		if ( RD_IsCursorOver( m_pStats[i] ) && m_pStats[i]->IsFullyVisible() )
 			pPanel = m_pStats[i];
 
 		if ( pPanel )

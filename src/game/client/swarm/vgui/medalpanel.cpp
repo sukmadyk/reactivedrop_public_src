@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include <vgui_controls/ImagePanel.h>
 #include "vgui_controls/AnimationController.h"
 #include <vgui_controls/ImagePanel.h>
@@ -53,7 +54,7 @@ void MedalPanel::OnThink()
 {
 	BaseClass::OnThink();
 
-	if (m_iMedalIndex!= -1 && m_bShowTooltip && IsCursorOver()
+	if (m_iMedalIndex!= -1 && m_bShowTooltip && RD_IsCursorOver( this )
 		&& GetTooltip() && GetTooltip()->GetTooltipPanel()!= this
 		&& IsFullyVisible())
 	{	

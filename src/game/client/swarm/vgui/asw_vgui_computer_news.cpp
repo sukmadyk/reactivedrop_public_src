@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_computer_news.h"
 #include "asw_vgui_computer_menu.h"
 #include "vgui/ISurface.h"
@@ -402,7 +403,7 @@ bool CASW_VGUI_Computer_News::MouseClick( int x, int y, bool bRightClick, bool b
 		}
 		return true;
 	}
-	if ( m_pMoreButton->IsCursorOver() && !bDown )
+	if ( RD_IsCursorOver( m_pMoreButton ) && !bDown )
 	{
 		ScrollNews();
 		return true;

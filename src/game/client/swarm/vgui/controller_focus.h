@@ -56,7 +56,8 @@ public:
 		bool bClickOnFocus;
 		bool bModal;
 	};
-	CControllerFocus();
+	// one instance for each split-screen player
+	explicit CControllerFocus( int nSlot );
 
 	// registering for focus
 	void AddToFocusList(vgui::Panel* pPanel, bool bClickOnFocus=false, bool bModal=false);
@@ -108,9 +109,17 @@ public:
 	int m_iModal;	// how many modal-type focus panels we have.  If there are more than 1, all non-modal panels will be ignored when moving around
 	int m_iModalScope; // only pay attention to focus panels with the same modal scope setting.
 	bool m_bControllerMode;
+
+	int m_nSlot;
+	// the cursor of a guest, who doesn't have a mouse
+	bool m_bHasCursor;
+	int m_nCursorX, m_nCursorY;
+
+private:
+	void RemoveFromOwnFocusList( vgui::Panel *pPanel );
 };
 
-CControllerFocus* GetControllerFocus();
+CControllerFocus* GetControllerFocus( int nSlot = -1 );	// -1 is the active split-screen slot
 
 // graphical representaion of controller cursor focus - attaches to the focus' parent and puts itself
 //  in front of the focus, sized to match

@@ -5,6 +5,7 @@
 #include "controller_focus.h"
 #include "inputsystem/iinputsystem.h"
 #include "vgui/IInputInternal.h"
+#include <vgui/IVGui.h>
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -97,14 +98,21 @@ extern ConVar rd_gamepad_ignore_menus;
 
 static void ButtonPressHelper( ButtonCode_t eButton )
 {
-	g_InputInternal->InternalKeyCodePressed( eButton );
-	GetControllerFocus()->OnControllerButtonPressed( eButton );
+	CControllerFocus *pFocus = GetControllerFocus();
+	// VGUI has one keyboard focus, which belongs to the first player
+	if ( pFocus->m_nSlot == 0 )
+		g_InputInternal->InternalKeyCodePressed( eButton );
+	else if ( pFocus->GetFocusPanel() )
+		vgui::ivgui()->PostMessage( pFocus->GetFocusPanel()->GetVPanel(), new KeyValues( "KeyCodePressed", "code", eButton ), 0 );
+	pFocus->OnControllerButtonPressed( eButton );
 }
 
 static void ButtonReleaseHelper( ButtonCode_t eButton )
 {
-	g_InputInternal->InternalKeyCodeReleased( eButton );
-	GetControllerFocus()->OnControllerButtonReleased( eButton );
+	CControllerFocus *pFocus = GetControllerFocus();
+	if ( pFocus->m_nSlot == 0 )
+		g_InputInternal->InternalKeyCodeReleased( eButton );
+	pFocus->OnControllerButtonReleased( eButton );
 }
 
 #define RD_STEAM_INPUT_MENU_BIND( ActionName, ConCommandName, eButton, ... ) \

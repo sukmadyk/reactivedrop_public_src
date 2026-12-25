@@ -29,6 +29,7 @@ $Checks = @(
 	@{ Name = 'aim'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'autoaim'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'view'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'focus'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 )
 
 if ( !$GameDir ) { $GameDir = [Environment]::GetEnvironmentVariable( 'RD_SPLIT_TEST_DIR', 'User' ) }

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_info_message.h"
 #include "vgui/ISurface.h"
 #include "vgui_controls/TextImage.h"
@@ -361,7 +362,7 @@ void CASW_VGUI_Info_Message::OnThink()
 	
 	InvalidateLayout(true);
 
-	if (m_pOkayButton->IsCursorOver())
+	if (RD_IsCursorOver( m_pOkayButton ))
 	{
 		m_pOkayButton->SetBgColor(Color(255,255,255,200));
 		m_pOkayButton->SetFgColor(Color(0,0,0,255));
@@ -374,7 +375,7 @@ void CASW_VGUI_Info_Message::OnThink()
 
 	if (m_pLogButton)
 	{
-		if (m_pLogButton->IsCursorOver())
+		if (RD_IsCursorOver( m_pLogButton ))
 		{
 			m_pLogButton->SetBgColor(Color(255,255,255,200));
 			m_pLogButton->SetFgColor(Color(0,0,0,255));
@@ -398,11 +399,11 @@ bool CASW_VGUI_Info_Message::MouseClick(int x, int y, bool bRightClick, bool bDo
 	if (bDown)
 		return true;
 
-	if (m_pOkayButton->IsCursorOver())
+	if (RD_IsCursorOver( m_pOkayButton ))
 	{
 		CloseMessage();
 	}
-	else if (m_pLogButton && m_pLogButton->IsCursorOver())
+	else if (m_pLogButton && RD_IsCursorOver( m_pLogButton ))
 	{
 		C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
 		if (pPlayer)
@@ -632,7 +633,7 @@ void CASW_VGUI_Message_Log::OnThink()
 	{
 		if (m_pMessageButton[i] && m_pMessageButton[i]->IsVisible() && m_pMessageButton[i]->GetAlpha() > 0)
 		{
-			if (m_pMessageButton[i]->IsCursorOver())
+			if (RD_IsCursorOver( m_pMessageButton[i] ))
 			{
 				m_pMessageButton[i]->SetBgColor(Color(255,255,255,128));
 				m_pMessageButton[i]->SetFgColor(Color(0,0,0,255));
@@ -654,7 +655,7 @@ bool CASW_VGUI_Message_Log::MouseClick(int x, int y, bool bRightClick, bool bDow
 	for (int i=0;i<ASW_MAX_LOGGED_MESSAGES;i++)
 	{
 		if (m_pMessageButton[i] && m_pMessageButton[i]->IsVisible() && m_pMessageButton[i]->GetAlpha() > 0
-			&& m_pMessageButton[i]->IsCursorOver())
+			&& RD_IsCursorOver( m_pMessageButton[i] ))
 		{
 			ShowLoggedMessage(i);
 			return true;

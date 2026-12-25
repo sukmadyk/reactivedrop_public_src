@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_computer_menu.h"
 #include "asw_vgui_computer_camera.h"
 #include "asw_vgui_computer_plant.h"
@@ -473,7 +474,7 @@ void CASW_VGUI_Computer_Menu::FindMouseOverOption()
 
 	for ( int i = 0; i < m_iOptions; i++ )
 	{
-		if ( m_pMenuLabel[i]->IsWithin( x, y ) || m_pMenuLabel[i]->IsCursorOver() )
+		if ( m_pMenuLabel[i]->IsWithin( x, y ) || RD_IsCursorOver( m_pMenuLabel[i] ) )
 		{
 			m_iMouseOverOption = i;
 			return;

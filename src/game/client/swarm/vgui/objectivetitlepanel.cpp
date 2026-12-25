@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 
 #include "vgui_controls/ImagePanel.h"
 #include "vgui_controls/TextImage.h"
@@ -96,7 +97,7 @@ void ObjectiveTitlePanel::OnThink()
 {
 	BaseClass::OnThink();
 
-	if ( IsCursorOver() || m_bObjectiveSelected )
+	if ( RD_IsCursorOver( this ) || m_bObjectiveSelected )
 		m_ObjectiveLabel->SetFgColor( Color( 255, 255, 255, 255 ) );
 	else
 		m_ObjectiveLabel->SetFgColor( m_BlueColor );

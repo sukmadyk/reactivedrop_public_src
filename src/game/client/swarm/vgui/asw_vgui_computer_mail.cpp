@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_computer_mail.h"
 #include "asw_vgui_computer_frame.h"
 #include "asw_vgui_computer_menu.h"
@@ -608,7 +609,7 @@ bool CASW_VGUI_Computer_Mail::MouseClick( int x, int y, bool bRightClick, bool b
 	}
 	else
 	{
-		if ( m_pMoreButton->IsCursorOver() )
+		if ( RD_IsCursorOver( m_pMoreButton ) )
 		{
 			ScrollMail();
 		}

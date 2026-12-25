@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_manipulator.h"
 #include "vgui_controls/Button.h"
 #include "vgui_controls/Label.h"
@@ -239,7 +240,7 @@ void CASW_VGUI_Manipulator::FindAllPanelsUnderCursorRecurse(vgui::Panel *pPanel)
 	{
 		Panel *pChild = pPanel->GetChild(i);
 		// add child to the list?
-		if (pChild->IsCursorOver() && !ShouldSkipPanel(pChild))
+		if (RD_IsCursorOver( pChild ) && !ShouldSkipPanel(pChild))
 			m_UnderCursorList.AddToTail(pChild);
 		// get all the child's children too
 		FindAllPanelsUnderCursorRecurse(pChild);

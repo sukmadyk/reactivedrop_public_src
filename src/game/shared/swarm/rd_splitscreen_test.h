@@ -60,4 +60,8 @@ inline bool RD_SplitScreenTest_GetFakeEngineAxis( int nJoystick, float &flValue 
 inline void RD_SplitScreenTest_LogInput( int nSlot, const char *szInput ) {}
 inline bool RD_SplitScreenTest_BlocksProgress() { return false; }
 
+#else
+
+inline bool RD_SplitScreenTest_BlocksProgress() { return false; }
+
 #endif

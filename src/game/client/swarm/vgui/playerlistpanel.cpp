@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include <vgui_controls/ImagePanel.h>
 #include <vgui_controls/Label.h>
 #include <vgui_controls/CheckButton.h>
@@ -307,7 +308,7 @@ void PlayerListPanel::OnThink()
 				tip = "#L4D360UI_Lobby_OpenToPublic_Tip";
 			}
 
-			if ( m_pVisibilityButton->IsCursorOver() )
+			if ( RD_IsCursorOver( m_pVisibilityButton ) )
 				m_pTipsLabel->SetText( tip );
 		}
 	}

@@ -1,5 +1,6 @@
 
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "ImageButton.h"
 #include <vgui_controls/Label.h>
 #include <vgui_controls/ImagePanel.h>
@@ -69,7 +70,7 @@ ImageButton::~ImageButton()
 void ImageButton::SetButtonTexture(const char *szFilename)
 {
 	Q_strcpy(m_szButtonTexture, szFilename);
-	if ((!IsCursorOver() || !m_bButtonEnabled) && m_pBackdrop)
+	if ((!RD_IsCursorOver( this ) || !m_bButtonEnabled) && m_pBackdrop)
 	{
 		m_pBackdrop->SetImage(szFilename);
 		m_pBackdrop->SetShouldScaleImage(true);
@@ -80,7 +81,7 @@ void ImageButton::SetButtonTexture(const char *szFilename)
 void ImageButton::SetButtonOverTexture(const char *szFilename)
 {
 	Q_strcpy(m_szButtonOverTexture, szFilename);
-	if (IsCursorOver() && m_bButtonEnabled && m_pBackdrop)
+	if (RD_IsCursorOver( this ) && m_bButtonEnabled && m_pBackdrop)
 	{
 		m_pBackdrop->SetImage(szFilename);
 		m_pBackdrop->SetShouldScaleImage(true);
@@ -116,14 +117,14 @@ void ImageButton::OnThink()
 	// check for changing texture
 	if (m_bDoMouseOvers)
 	{
-		if (IsCursorOver() && !m_bUsingOverTexture)
+		if (RD_IsCursorOver( this ) && !m_bUsingOverTexture)
 		{
 			if (m_pBackdrop && m_szButtonOverTexture[0] != '\0')
 				m_pBackdrop->SetImage(m_szButtonOverTexture);
 			m_bUsingOverTexture = true;
 			UpdateColors();
 		}
-		if (!IsCursorOver() && m_bUsingOverTexture)
+		if (!RD_IsCursorOver( this ) && m_bUsingOverTexture)
 		{
 			if (m_pBackdrop && m_szButtonTexture[0] != '\0')
 				m_pBackdrop->SetImage(m_szButtonTexture);
@@ -262,7 +263,7 @@ void ImageButton::UpdateColors()
 	{
 		if (m_pLabel)
 		{
-			if (!IsCursorOver() || !m_bDoMouseOvers)
+			if (!RD_IsCursorOver( this ) || !m_bDoMouseOvers)
 				m_pLabel->SetFgColor(m_TextColor);
 			else
 				m_pLabel->SetFgColor(m_MouseOverTextColor);
