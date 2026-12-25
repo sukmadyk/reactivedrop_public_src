@@ -343,7 +343,7 @@ public:
 		}
 		FOR_EACH_MAP_FAST( autoStackDefs, i )
 		{
-			if ( autoStackDefs[i].Count() == 1 )
+			if ( autoStackDefs[i].Count() == 1 || RD_SplitScreenTest_BlocksProgress() )
 			{
 				continue;
 			}
@@ -639,6 +639,12 @@ public:
 
 	void CommitDynamicProperties()
 	{
+		if ( RD_SplitScreenTest_BlocksProgress() )
+		{
+			m_PendingDynamicPropertyUpdates.PurgeAndDeleteElements();
+			return;
+		}
+
 		if ( m_PendingDynamicPropertyUpdates.Count() == 0 )
 		{
 			if ( rd_debug_inventory.GetBool() )
@@ -1682,7 +1688,7 @@ public:
 				}
 
 				Assert( iStacked != k_SteamItemInstanceIDInvalid );
-				if ( iStacked != k_SteamItemInstanceIDInvalid )
+				if ( iStacked != k_SteamItemInstanceIDInvalid && !RD_SplitScreenTest_BlocksProgress() )
 				{
 					if ( rd_debug_inventory.GetBool() )
 					{
