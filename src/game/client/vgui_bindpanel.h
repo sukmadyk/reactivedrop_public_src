@@ -25,6 +25,8 @@ public:
 	virtual void ApplySettings( KeyValues *inResourceData );
 
 	const char *GetBind() { return m_szBind; }
+	const char *GetKey() const { return m_szKey; }
+	bool IsControllerButton() const { return m_bController; }
 	void SetBind( const char* szBind, int iSlot = -1 );
 
 	void SetScale( float fScale );

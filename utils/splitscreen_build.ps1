@@ -95,12 +95,13 @@ foreach ( $p in $projects )
 	Copy-Item "$($p.Out)$($p.Name).dll", "$($p.Out)$($p.Name).pdb" "$GameDir\reactivedrop\bin\"
 }
 
-# Resource files that differ from the upstream branch.
+# Game files that differ from the upstream branch.
 Push-Location $repo
 try
 {
 	$base = git merge-base HEAD upstream/reactivedrop_beta
-	$resources = @( git diff --name-only --diff-filter=d $base -- reactivedrop/resource ) + @( git ls-files --others --exclude-standard -- reactivedrop/resource )
+	$paths = 'reactivedrop/resource', 'reactivedrop/scripts'
+	$resources = @( git diff --name-only --diff-filter=d $base -- $paths ) + @( git ls-files --others --exclude-standard -- $paths )
 	foreach ( $file in $resources )
 	{
 		$target = Join-Path $GameDir $file

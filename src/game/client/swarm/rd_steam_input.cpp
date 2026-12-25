@@ -22,6 +22,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+extern kbutton_t in_walk;
+
 using namespace BaseModUI;
 
 #define RD_INPUT_GLYPH_SIZE k_ESteamInputGlyphSize_Medium
@@ -457,12 +459,13 @@ const char *CRD_Steam_Input::Key_LookupBindingEx( const char *pBinding, int iUse
 		{
 			for ( CRD_Steam_Input_Bind *pBind = CRD_Steam_Input_Bind::s_pBinds; pBind; pBind = pBind->m_pNext )
 			{
-				if ( V_stricmp( pBinding, pBind->m_szBind ) && ( pBind->m_szBind[0] != '+' || V_stricmp( pBinding, pBind->m_szBind + 1 ) ) )
-					continue;
-
 				FOR_EACH_VEC( m_Controllers, i )
 				{
 					if ( !m_Controllers[i]->m_bConnected || m_Controllers[i]->m_SplitScreenPlayerIndex != iRealUserId )
+						continue;
+
+					const char *szBind = m_Controllers[i]->GetBindOfButton( pBind );
+					if ( V_stricmp( pBinding, szBind ) && ( szBind[0] != '+' || V_stricmp( pBinding, szBind + 1 ) ) )
 						continue;
 
 					bAny = true;
@@ -588,6 +591,7 @@ void CRD_Steam_Input::DrawLegacyControllerGlyph( const char *szKey, int x, int y
 			vgui::surface()->DrawSetTexture( hTexture );
 			vgui::surface()->DrawSetColor( color );
 			vgui::surface()->DrawTexturedRect( x, y, x + tall, y + tall );
+			RD_SplitScreenTest_LogGlyph( nSlot, szKey, tall );
 
 			return;
 		}
@@ -934,6 +938,36 @@ void CRD_Steam_Controller::OnFrame( ISteamInput *pSteamInput )
 	}
 }
 
+bool CRD_Steam_Controller::HasButton( const char *szBind ) const
+{
+	ISteamInput *pSteamInput = SteamInput();
+	for ( CRD_Steam_Input_Bind *pBind = CRD_Steam_Input_Bind::s_pBinds; pBind && pSteamInput; pBind = pBind->m_pNext )
+	{
+		EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS]{};
+		if ( !V_stricmp( pBind->m_szBind, szBind ) && pSteamInput->GetDigitalActionOrigins( m_hController, pBind->m_hForceActionSet, pBind->m_hAction, origins ) > 0 )
+			return true;
+	}
+
+	return false;
+}
+
+const char *CRD_Steam_Controller::GetBindOfButton( const CRD_Steam_Input_Bind *pBind ) const
+{
+#ifdef RD_SPLITSCREEN_ENABLED
+	// The official layout has no button for crouching, and turns the camera with back buttons that most controllers don't have.
+	// Pressing the sticks gives orders to bots, which can also be done from the radial menu.
+	if ( engine->IsSplitScreenActive() )
+	{
+		if ( !V_stricmp( pBind->m_szBind, "asw_OrderMarinesHold" ) && !HasButton( "+walk" ) )
+			return "+walk";
+		if ( !V_stricmp( pBind->m_szBind, "asw_OrderMarinesFollow" ) && !HasButton( "rotatecameraleft" ) && !HasButton( "rotatecameraright" ) )
+			return "rotatecameraright";
+	}
+#endif
+
+	return pBind->m_szBind;
+}
+
 void CRD_Steam_Controller::OnDigitalAction( InputDigitalActionHandle_t hAction, bool bState )
 {
 	Assert( m_bConnected );
@@ -951,18 +985,27 @@ void CRD_Steam_Controller::OnDigitalAction( InputDigitalActionHandle_t hAction, 
 		if ( m_bJustChangedActionSet && pBind->m_bIgnoreOnActionSetChange && bState )
 			return;
 
+		const char *szBind = GetBindOfButton( pBind );
+		if ( szBind != pBind->m_szBind && !V_strcmp( szBind, "+walk" ) )
+		{
+			// it's hard to hold the stick down while moving it, so another press ends it
+			if ( !bState )
+				return;
+			bState = !( in_walk.GetPerUser( m_SplitScreenPlayerIndex ).state & 1 );
+		}
+
 		if ( bState )
-			RD_SplitScreenTest_LogInput( m_SplitScreenPlayerIndex, pBind->m_szBind );
+			RD_SplitScreenTest_LogInput( m_SplitScreenPlayerIndex, szBind );
 
 		char szCommand[1024];
 
-		bool bIsToggle = pBind->m_szBind[0] == '+';
+		bool bIsToggle = szBind[0] == '+';
 		if ( bState && bIsToggle )
-			V_snprintf( szCommand, sizeof( szCommand ), "cmd%d %s %d\n", m_SplitScreenPlayerIndex + 1, pBind->m_szBind, KEY_STEAM_INPUT );
+			V_snprintf( szCommand, sizeof( szCommand ), "cmd%d %s %d\n", m_SplitScreenPlayerIndex + 1, szBind, KEY_STEAM_INPUT );
 		else if ( bIsToggle )
-			V_snprintf( szCommand, sizeof( szCommand ), "cmd%d -%s %d\n", m_SplitScreenPlayerIndex + 1, pBind->m_szBind + 1, KEY_STEAM_INPUT );
+			V_snprintf( szCommand, sizeof( szCommand ), "cmd%d -%s %d\n", m_SplitScreenPlayerIndex + 1, szBind + 1, KEY_STEAM_INPUT );
 		else if ( bState )
-			V_snprintf( szCommand, sizeof( szCommand ), "cmd%d %s\n", m_SplitScreenPlayerIndex + 1, pBind->m_szBind );
+			V_snprintf( szCommand, sizeof( szCommand ), "cmd%d %s\n", m_SplitScreenPlayerIndex + 1, szBind );
 		else
 			return;
 

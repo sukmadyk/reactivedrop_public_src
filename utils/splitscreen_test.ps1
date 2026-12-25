@@ -35,6 +35,10 @@ $Checks = @(
 	@{ Name = 'layout_hud'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'sounds'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'windows'; Players = 3; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'sticks'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	# these two need a real controller and the window of the game in front, otherwise they are skipped
+	@{ Name = 'hints'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'pad_layout'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'hacking'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	# ends the mission, so it has to stay behind the other checks with the same number of players
 	@{ Name = 'results'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
@@ -88,12 +92,14 @@ foreach ( $group in $selected | Group-Object { "$( $_.Start ) $( $_.Map ) $( $_.
 	foreach ( $c in $group.Group )
 	{
 		$name = [regex]::Escape( $c.Name )
-		$results = @( $lines | Where-Object { $_ -match "^\[SS-(PASS|FAIL|NONE)\] (client|server) $name(:|$)" } )
+		$results = @( $lines | Where-Object { $_ -match "^\[SS-(PASS|FAIL|NONE|SKIP)\] (client|server) $name(:|$)" } )
 		$passed = @( $results -match '^\[SS-PASS\]' ).Count
 		$failed = @( $results -match '^\[SS-FAIL\]' )
+		$skipped = @( $results -match '^\[SS-SKIP\]' )
 		$expectFail = $Check -eq 'all' -and $c.ShouldFail
 
 		if ( $failed ) { $result = 'FAIL'; $code = 1 }
+		elseif ( $skipped ) { $result = 'SKIPPED'; $code = 0; $failed = $skipped }
 		elseif ( $passed -and $results.Count -eq 2 ) { $result = 'PASS'; $code = 0 }
 		else { $result = 'NO RESULT'; $code = 2 }
 		if ( $expectFail )

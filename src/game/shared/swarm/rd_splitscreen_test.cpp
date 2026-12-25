@@ -28,6 +28,11 @@
 #include "vgui/asw_vgui_info_message.h"
 #include "vgui/missioncompleteframe.h"
 #include "vgui/asw_vgui_hack_wire_tile.h"
+#include "asw_hudelement.h"
+#include "vgui/asw_hud_use_area.h"
+#include "vgui/asw_hud_use_icon.h"
+#include "vgui_bindpanel.h"
+#include "hud_locator_target.h"
 #include "vgui/asw_vgui_stylin_cam.h"
 #include "c_asw_hack_wire_tile.h"
 #include "engine/IEngineSound.h"
@@ -105,10 +110,12 @@ public:
 			return false;
 
 		CFmtStr strReason;
-		if ( m_pCheck->m_pfnVerify( strReason ) )
-			Msg( "[SS-PASS] " SS_DLL_NAME " %s\n", m_pCheck->m_szName );
-		else
+		if ( !m_pCheck->m_pfnVerify( strReason ) )
 			Msg( "[SS-FAIL] " SS_DLL_NAME " %s: %s\n", m_pCheck->m_szName, strReason.Access() );
+		else if ( !V_strncmp( strReason.Access(), "SKIPPED", 7 ) )
+			Msg( "[SS-SKIP] " SS_DLL_NAME " %s: %s\n", m_pCheck->m_szName, strReason.Access() );
+		else
+			Msg( "[SS-PASS] " SS_DLL_NAME " %s\n", m_pCheck->m_szName );
 #ifdef CLIENT_DLL
 		// for looking at what the players saw
 		engine->ClientCmd_Unrestricted( CFmtStr( "jpeg ss_%s", m_pCheck->m_szName ) );
@@ -215,6 +222,16 @@ void RD_SplitScreenTest_LogInput( int nSlot, const char *szInput )
 	Msg( "[SS-INPUT] %s\n", strInput.Get() );
 }
 
+// height of the picture of the button in the second player's tip
+static CUtlString s_strTipButton;
+static int s_nTipButtonTall;
+
+void RD_SplitScreenTest_LogGlyph( int nSlot, const char *szKey, int nTall )
+{
+	if ( nSlot == 1 && !V_strcmp( szKey, s_strTipButton ) )
+		s_nTipButtonTall = nTall;
+}
+
 static CRD_Steam_Controller *FindFakePad()
 {
 	FOR_EACH_VEC( g_RD_Steam_Input.m_Controllers, i )
@@ -281,6 +298,10 @@ bool RD_SplitScreenTest_MoveFakeMouse( int x, int y )
 	return s_bFakeMouse;
 }
 
+// tips like the ones of the game instructor, one for each of the first two players
+static int s_hTips[2] = { -1, -1 };
+static double s_flTipsEnd;
+
 static int CountLocalPlayers()
 {
 	int nPlayers = 0;
@@ -345,6 +366,18 @@ public:
 			CUtlString strCommand = s_QueuedCommands[i].m_strCommand;
 			s_QueuedCommands.Remove( i-- );
 			engine->ClientCmd_Unrestricted( strCommand );
+		}
+
+		// tips disappear when nobody updates them
+		for ( int i = 0; i < NELEMS( s_hTips ) && flNow < s_flTipsEnd; i++ )
+		{
+			ACTIVE_SPLITSCREEN_PLAYER_GUARD( i );
+			CLocatorTarget *pTip = Locator_GetTargetFromHandle( s_hTips[i] );
+			C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( i );
+			if ( !pTip || !pPlayer || !pPlayer->GetNPC() )
+				continue;
+			pTip->m_vecOrigin = pPlayer->GetNPC()->EyePosition() + Vector( 0, 0, 30 );
+			pTip->Update();
 		}
 
 		// a simulated controller stays in use even if somebody touches the real mouse or keyboard during the check
@@ -1216,6 +1249,179 @@ static bool VerifyWindows( CFmtStr &strReason )
 RD_SPLITSCREEN_CHECK( windows, ASW_GS_INGAME, &SetupWindows, 2.0f, &VerifyWindows );
 
 //-----------------------------------------------------------------------------
+// sticks: when the layout of a controller has no button for it, pressing the sticks crouches, stands up again, and turns the camera
+//-----------------------------------------------------------------------------
+static bool s_bCrouchedAfterPress[2];
+
+static void ClickFakePad( const char *szBind )
+{
+	RD_SplitScreenTest_PressFakePad( szBind, true );
+	RD_SplitScreenTest_PressFakePad( szBind, false );
+}
+
+CON_COMMAND_F( rd_ss_test_stand_up, "press the left stick of the second player's simulated controller again", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	for ( int n = 0; n < 2; n++ )
+		s_bCrouchedAfterPress[n] = ( C_ASW_Player::GetLocalASWPlayer( n )->m_nButtons & IN_WALK ) != 0;
+	ClickFakePad( "asw_OrderMarinesHold" );
+}
+
+static void SetupSticks()
+{
+	if ( !FindFakePad() )
+		AddFakePad( 1 );
+
+	for ( int n = 0; n < 2; n++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( n );
+		s_flCameraYawBefore[n] = ASWInput()->ASW_GetCameraYaw();
+	}
+
+	// what the official layout has on the sticks
+	ClickFakePad( "asw_OrderMarinesHold" );
+	ClickFakePad( "asw_OrderMarinesFollow" );
+	RD_SplitScreenTest_QueueCommand( 0.7f, "rd_ss_test_stand_up" );
+}
+
+static bool VerifySticks( CFmtStr &strReason )
+{
+	bool bPass = true;
+	for ( int n = 0; n < 2; n++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( n );
+		bool bCrouched = ( C_ASW_Player::GetLocalASWPlayer( n )->m_nButtons & IN_WALK ) != 0;
+		float flTurned = AngleDiff( ASWInput()->ASW_GetCameraYaw(), s_flCameraYawBefore[n] );
+		bPass &= s_bCrouchedAfterPress[n] == ( n == 1 ) && !bCrouched && fabsf( flTurned ) == ( n == 1 ? 90.0f : 0.0f );
+		strReason.AppendFormat( "player %d: crouched %d, then %d, camera turned %.0f; ", n + 1, s_bCrouchedAfterPress[n] ? 1 : 0, bCrouched ? 1 : 0, flTurned );
+	}
+	return bPass;
+}
+RD_SPLITSCREEN_CHECK( sticks, ASW_GS_INGAME, &SetupSticks, 1.5f, &VerifySticks );
+
+//-----------------------------------------------------------------------------
+// hints: things to use and tips name a key to the first player and a button to the second one, who has a controller
+//-----------------------------------------------------------------------------
+static CBindPanel *GetUseHint( int nSlot )
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( nSlot );
+	CASWHudUseArea *pUseArea = GET_HUDELEMENT( CASWHudUseArea );
+	return pUseArea ? pUseArea->m_pUseIcon->m_pBindPanel : NULL;
+}
+
+#define SS_NO_LAYOUT "SKIPPED, no controller is connected, or the game is not in front: Steam gives the layout only to the window in front"
+
+static void SetupHints()
+{
+	FOR_EACH_VEC( g_RD_Steam_Input.m_Controllers, i )
+		g_RD_Steam_Input.m_Controllers[i]->m_SplitScreenPlayerIndex = 1;
+
+	const char *pszTipButton = g_RD_Steam_Input.Key_LookupBindingEx( "rotatecameraright", 1, 0, 1 );
+	s_strTipButton = pszTipButton ? pszTipButton : "";
+	s_nTipButtonTall = 0;
+
+	for ( int n = 0; n < 2; n++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( n );
+		ASWInput()->SetControllerModeMouse( n == 1 );
+		ASWInput()->SetControllerModeKeyboard( n == 1 );
+		if ( CBindPanel *pHint = GetUseHint( n ) )
+			pHint->SetBind( "+use" );
+
+		s_hTips[n] = Locator_AddTarget();
+		if ( CLocatorTarget *pTip = Locator_GetTargetFromHandle( s_hTips[n] ) )
+		{
+			pTip->SetCaptionText( "#asw_instructor_rotate_camera", "" );
+			pTip->SetBinding( "rotatecameraright" );
+			pTip->SetOnscreenIconTextureName( "use_binding" );
+			pTip->SetOffscreenIconTextureName( "use_binding" );
+			pTip->SetVisible( true );
+		}
+	}
+	s_flTipsEnd = Plat_FloatTime() + 4.0;
+}
+
+static bool VerifyHints( CFmtStr &strReason )
+{
+	bool bPass = true;
+	if ( !s_strTipButton.IsEmpty() )
+	{
+		bPass = s_nTipButtonTall > 0;
+		strReason.AppendFormat( "picture in the tip: %d px; ", s_nTipButtonTall );
+	}
+
+	for ( int n = 0; n < 2; n++ )
+	{
+		CBindPanel *pHint = GetUseHint( n );
+		if ( !pHint )
+		{
+			strReason.sprintf( "player %d has no hint", n + 1 );
+			return false;
+		}
+
+		{
+			// that's how VGUI calls it
+			ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+			pHint->OnThink();
+		}
+
+		const char *pszKey = g_RD_Steam_Input.Key_LookupBindingEx( "use", n, 0, n == 1 );
+		CUtlString strExpected = pszKey ? pszKey : "?";
+		bPass &= !V_strcmp( pHint->GetKey(), strExpected ) && pHint->IsControllerButton() == g_RD_Steam_Input.IsOriginPlaceholderString( strExpected );
+		strReason.AppendFormat( "player %d: shows \"%s\" as a %s, expected \"%s\"; ", n + 1, pHint->GetKey(), pHint->IsControllerButton() ? "button" : "key", strExpected.Get() );
+
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( n );
+		char szTexture[64];
+		CLocatorTarget *pTip = Locator_GetTargetFromHandle( s_hTips[n] );
+		CUtlString strTip = pTip ? pTip->UseBindingImage( szTexture, sizeof( szTexture ) ) : "no tip";
+		pszKey = g_RD_Steam_Input.Key_LookupBindingEx( "rotatecameraright", n, 0, n == 1 );
+		strExpected = pszKey ? pszKey : "#GameUI_Icons_NONE";
+		bPass &= strTip == strExpected;
+		strReason.AppendFormat( "tip \"%s\", expected \"%s\"; ", strTip.Get(), strExpected.Get() );
+	}
+
+	if ( bPass && s_strTipButton.IsEmpty() )
+		strReason.sprintf( SS_NO_LAYOUT );
+	return bPass;
+}
+RD_SPLITSCREEN_CHECK( hints, ASW_GS_INGAME, &SetupHints, 2.5f, &VerifyHints );
+
+//-----------------------------------------------------------------------------
+// pad_layout: the connected controller has a button for everything a player needs. Skipped when there is none.
+//-----------------------------------------------------------------------------
+static bool VerifyPadLayout( CFmtStr &strReason )
+{
+	static const char *const s_szActions[] = { "+attack", "+attack2", "+alt1", "+grenade1", "+reload", "+jump", "+use", "+walk", "ASW_InvLast", "rotatecameraright",
+		"+mouse_menu", "+mouse_menu ASW_SelectMarine", "+mouse_menu ASW_UseExtra1", "+mouse_menu ASW_UseExtra2", "ingamebriefing", "gameui_activate" };
+
+	bool bConnected = false;
+	FOR_EACH_VEC( g_RD_Steam_Input.m_Controllers, i )
+		bConnected |= g_RD_Steam_Input.m_Controllers[i]->m_bConnected && g_RD_Steam_Input.m_Controllers[i]->m_hController != s_hFakePad;
+	if ( !bConnected )
+	{
+		strReason.sprintf( "SKIPPED, no controller is connected" );
+		return true;
+	}
+
+	int nButtons = 0;
+	strReason.sprintf( "no button for" );
+	for ( int i = 0; i < NELEMS( s_szActions ); i++ )
+	{
+		const char *pszKey = g_RD_Steam_Input.Key_LookupBindingEx( s_szActions[i], 1, 0, 1 );
+		const char *pszName = pszKey ? g_RD_Steam_Input.NameForOrigin( pszKey ) : NULL;
+		Msg( "  %s: %s\n", s_szActions[i], pszName ? pszName : "-" );
+		if ( pszName )
+			nButtons++;
+		else
+			strReason.AppendFormat( " %s", s_szActions[i] );
+	}
+
+	if ( !nButtons )
+		strReason.sprintf( SS_NO_LAYOUT );
+	return !nButtons || nButtons == NELEMS( s_szActions );
+}
+RD_SPLITSCREEN_CHECK( pad_layout, ASW_GS_INGAME, &SetupHints, 1.0f, &VerifyPadLayout );
+
+//-----------------------------------------------------------------------------
 // hacking: the second player hacks in their own part of the screen and their controller turns the tiles
 //-----------------------------------------------------------------------------
 static int s_nTileRotations = -1;
@@ -1384,10 +1590,8 @@ static CASW_Marine *GetTestMarine( int nSlot )
 
 static CASW_Button_Area *s_pHackedButton = NULL;
 
-static void SetupHacking()
+static CASW_Button_Area *TeleportToButton( CASW_Marine *pMarine )
 {
-	s_pHackedButton = NULL;
-	CASW_Marine *pMarine = GetTestMarine( 1 );
 	CBaseEntity *pEnt = NULL;
 	while ( pMarine && ( pEnt = gEntList.FindEntityByClassname( pEnt, "trigger_asw_button_area" ) ) != NULL )
 	{
@@ -1402,10 +1606,28 @@ static void SetupHacking()
 		UTIL_TraceLine( vecPosition, vecPosition - Vector( 0, 0, 200 ), MASK_PLAYERSOLID, pMarine, COLLISION_GROUP_NONE, &tr );
 		vecPosition = tr.endpos + Vector( 0, 0, 2 );
 		pMarine->Teleport( &vecPosition, NULL, NULL );
-		pButton->ActivateUseIcon( pMarine, ASW_USE_RELEASE_QUICK );
-		s_pHackedButton = pButton;
-		return;
+		return pButton;
 	}
+	return NULL;
+}
+
+static void SetupHints()
+{
+	s_pHackedButton = TeleportToButton( GetTestMarine( 1 ) );
+}
+
+static bool VerifyHints( CFmtStr &strReason )
+{
+	strReason.sprintf( "the second player has nothing to use" );
+	return s_pHackedButton != NULL;
+}
+RD_SPLITSCREEN_CHECK( hints, ASW_GS_INGAME, &SetupHints, 2.5f, &VerifyHints );
+
+static void SetupHacking()
+{
+	s_pHackedButton = TeleportToButton( GetTestMarine( 1 ) );
+	if ( s_pHackedButton )
+		s_pHackedButton->ActivateUseIcon( GetTestMarine( 1 ), ASW_USE_RELEASE_QUICK );
 }
 
 static bool VerifyHacking( CFmtStr &strReason )

@@ -70,6 +70,8 @@ public:
 	float m_flLastInputTime{};
 };
 
+class CRD_Steam_Input_Bind;
+
 // CRD_Steam_Controller: a gamepad/controller accessed via the Steam Input API. not necessarily a Steam controller.
 class CRD_Steam_Controller final
 {
@@ -83,6 +85,10 @@ public:
 	void OnFrame( ISteamInput *pSteamInput );
 	void OnDigitalAction( InputDigitalActionHandle_t hAction, bool bState );
 	void OnAnalogAction( InputAnalogActionHandle_t hAction, EInputSourceMode mode, float x, float y );
+
+	bool HasButton( const char *szBind ) const;
+	// What a button that has pBind in the layout does. In split-screen, some buttons do something else if the layout leaves it out.
+	const char *GetBindOfButton( const CRD_Steam_Input_Bind *pBind ) const;
 
 	const InputHandle_t m_hController;
 	bool m_bConnected;
