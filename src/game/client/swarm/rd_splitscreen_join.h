@@ -29,7 +29,8 @@ public:
 	void OnFreeControllerButton( InputHandle_t hController );
 	void AssignFirstControllers();
 
-	// The game is paused while a player in a mission waits for a controller.
+	// The game is paused while a player in a mission waits for a controller. When the first player opens and closes the menu,
+	// the game goes on without guests who wait.
 	void OnControllerLost( int nSlot );
 	bool IsWaitingForController( int nSlot ) const;
 	void StopWaiting( int nSlot );
@@ -46,6 +47,8 @@ private:
 	void UpdateJoining();
 	void UpdateMissingPlayers();
 	void UpdateLatePlayers();
+	void UpdateMenu();
+	bool IsAnyoneWaiting() const;
 	void UpdateMarineTimes();
 	void UpdateNames();
 	void OnGuestGone( int nSlot );
@@ -57,6 +60,8 @@ private:
 	bool m_bLocalCoop = false;
 	bool m_bWaiting[MAX_SPLITSCREEN_PLAYERS]{};
 	bool m_bConfirmingLeave[MAX_SPLITSCREEN_PLAYERS]{};
+	bool m_bMenuOpen = false;
+	bool m_bWaitingBeforeMenu[MAX_SPLITSCREEN_PLAYERS]{};
 	float m_flLastMarineTime[MAX_SPLITSCREEN_PLAYERS]{};
 	double m_flSlotGoneTime[MAX_SPLITSCREEN_PLAYERS]{};
 	char m_szSentNames[MAX_SPLITSCREEN_PLAYERS][MAX_PLAYER_NAME_LENGTH]{};

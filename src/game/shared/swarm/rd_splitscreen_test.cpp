@@ -2565,6 +2565,74 @@ static void SetupLateReturn()
 RD_SPLITSCREEN_CHECK( latereturn, ASW_GS_INGAME, &SetupLateReturn, 13.0f, &VerifyLatePad );
 
 //-----------------------------------------------------------------------------
+// waitmenu: the game stays paused for a guest without a controller, until the first player opens and closes the menu
+//-----------------------------------------------------------------------------
+static bool s_bStillWaiting;
+static CHandle<C_ASW_Marine> s_hWaitingMarine;
+
+CON_COMMAND_F( rd_ss_test_remember_still, "remember if the game is paused again", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	s_bStillWaiting = CountLocalPlayers() == 2 && g_RD_SplitScreen_Join.IsWaitingForController( 1 ) && engine->IsPaused();
+}
+
+static void SetupWaitMenu()
+{
+	s_bStillWaiting = false;
+	s_hWaitingMarine = C_ASW_Marine::AsMarine( C_ASW_Player::GetLocalASWPlayer( 1 )->GetNPC() );
+	SetupLost();
+	RD_SplitScreenTest_QueueCommand( 1.0f, "unpause nomsg" );
+	RD_SplitScreenTest_QueueCommand( 2.0f, "rd_ss_test_remember_still" );
+	RD_SplitScreenTest_QueueCommand( 2.2f, "jpeg ss_waitmenu_prompt" );
+	RD_SplitScreenTest_QueueCommand( 3.0f, "gameui_activate" );
+	RD_SplitScreenTest_QueueCommand( 4.0f, "gameui_hide" );
+}
+
+static bool VerifyWaitMenu( CFmtStr &strReason )
+{
+	C_ASW_Marine *pMarine = s_hWaitingMarine.Get();
+	bool bBot = pMarine && pMarine->IsAlive() && !pMarine->IsInhabited();
+	strReason.sprintf( "paused again %d, paused after the menu %d, a bot has the marine %d, ", s_bStillWaiting ? 1 : 0, engine->IsPaused() ? 1 : 0, bBot ? 1 : 0 );
+	DescribePads( strReason );
+	return s_bStillWaiting && !engine->IsPaused() && CountLocalPlayers() == 1 && bBot;
+}
+RD_SPLITSCREEN_CHECK( waitmenu, ASW_GS_INGAME, &SetupWaitMenu, 7.0f, &VerifyWaitMenu );
+
+// lostinbriefing: the mission waits for a guest who lost the controller before it started
+CON_COMMAND_F( rd_ss_test_start_mission, "<select, ready or start>", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	for ( int i = 0; i < 2; i++ )
+	{
+		C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( i );
+		if ( !pPlayer )
+			return;
+
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( i );
+		if ( !V_strcmp( args[1], "select" ) )
+			pPlayer->RosterSelectMarine( i == 0 ? 3 : 1 );
+		else if ( i == ( V_strcmp( args[1], "ready" ) ? 0 : 1 ) )
+			pPlayer->StartReady();
+	}
+}
+
+static void SetupLostInBriefing()
+{
+	AddTestPad( 1002, 1 );
+	g_RD_Steam_Input.FindController( 1002 )->OnDisconnected();
+	RD_SplitScreenTest_QueueCommand( 0.5f, "rd_ss_test_start_mission select" );
+	RD_SplitScreenTest_QueueCommand( 2.0f, "rd_ss_test_start_mission ready" );
+	RD_SplitScreenTest_QueueCommand( 3.0f, "rd_ss_test_start_mission start" );
+}
+
+static bool VerifyLostInBriefing( CFmtStr &strReason )
+{
+	int iState = ASWGameRules() ? ASWGameRules()->GetGameState() : -1;
+	strReason.sprintf( "game state %d, paused %d, waiting %d, ", iState, engine->IsPaused() ? 1 : 0, g_RD_SplitScreen_Join.IsWaitingForController( 1 ) ? 1 : 0 );
+	DescribePads( strReason );
+	return iState == ASW_GS_INGAME && engine->IsPaused() && g_RD_SplitScreen_Join.IsWaitingForController( 1 );
+}
+RD_SPLITSCREEN_CHECK( lostinbriefing, ASW_GS_BRIEFING, &SetupLostInBriefing, 14.0f, &VerifyLostInBriefing );
+
+//-----------------------------------------------------------------------------
 // nextmission: everybody stays when the mission restarts
 //-----------------------------------------------------------------------------
 static void SetupNextMission()

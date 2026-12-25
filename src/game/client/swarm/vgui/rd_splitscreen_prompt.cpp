@@ -95,10 +95,11 @@ private:
 	{
 		wchar_t wszText[64];	// empty for the button
 		int x, y, nWide;
+		bool bNewLine;
 	};
 
 	static const char *GetToken( RD_SplitScreenPrompt_t ePrompt );
-	void SetWords( const wchar_t *wszText );
+	void AddWords( const wchar_t *wszText );
 	void LayoutWords( int nMaxWide, int nTop, int &nWide, int &nBottom );
 	void ShowButtons( bool bShow );
 
@@ -216,7 +217,10 @@ void CRD_SplitScreen_Prompt::SetPrompt( RD_SplitScreenPrompt_t ePrompt )
 	m_ePrompt = ePrompt;
 	m_flNextFrontTime = 0;
 	const char *szToken = GetToken( ePrompt );
-	SetWords( szToken ? g_pVGuiLocalize->Find( szToken ) : NULL );
+	m_Words.RemoveAll();
+	AddWords( szToken ? g_pVGuiLocalize->Find( szToken ) : NULL );
+	if ( ePrompt == RD_SSP_CONTROLLER_LOST && m_nSlot > 0 )
+		AddWords( g_pVGuiLocalize->Find( "#rd_ss_go_on" ) );
 	m_pBind->SetVisible( ePrompt == RD_SSP_TAKE_BOT );
 	if ( ePrompt == RD_SSP_TAKE_BOT )
 		m_pBind->SetBind( "+attack", m_nSlot );
@@ -224,9 +228,9 @@ void CRD_SplitScreen_Prompt::SetPrompt( RD_SplitScreenPrompt_t ePrompt )
 	SetVisible( ePrompt != RD_SSP_NONE );
 }
 
-void CRD_SplitScreen_Prompt::SetWords( const wchar_t *wszText )
+void CRD_SplitScreen_Prompt::AddWords( const wchar_t *wszText )
 {
-	m_Words.RemoveAll();
+	bool bNewLine = m_Words.Count() > 0;
 	while ( wszText && *wszText )
 	{
 		const wchar_t *pEnd = wszText;
@@ -237,6 +241,8 @@ void CRD_SplitScreen_Prompt::SetWords( const wchar_t *wszText )
 		{
 			Word_t &word = m_Words[m_Words.AddToTail()];
 			V_memset( &word, 0, sizeof( word ) );
+			word.bNewLine = bNewLine;
+			bNewLine = false;
 			int nLength = MIN( int( pEnd - wszText ), NELEMS( word.wszText ) - 1 );
 			if ( nLength != 3 || wcsncmp( wszText, L"%s1", 3 ) )
 				V_memcpy( word.wszText, wszText, nLength * sizeof( wchar_t ) );
@@ -265,7 +271,7 @@ void CRD_SplitScreen_Prompt::LayoutWords( int nMaxWide, int nTop, int &nWide, in
 			word.nWide = m_pBind->GetWide();
 
 		int iLine = LineStart.Count() - 1;
-		if ( iLine < 0 || LineWide[iLine] + nSpace + word.nWide > nMaxWide )
+		if ( iLine < 0 || word.bNewLine || LineWide[iLine] + nSpace + word.nWide > nMaxWide )
 		{
 			LineStart.AddToTail( i );
 			iLine = LineWide.AddToTail( word.nWide );

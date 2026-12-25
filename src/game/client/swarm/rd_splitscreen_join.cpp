@@ -93,6 +93,7 @@ void CRD_SplitScreen_Join::Update( float frametime )
 	{
 		V_memset( m_bConfirmingLeave, 0, sizeof( m_bConfirmingLeave ) );
 		V_memset( m_flLastMarineTime, 0, sizeof( m_flLastMarineTime ) );
+		m_bMenuOpen = false;
 		return;
 	}
 
@@ -110,12 +111,44 @@ void CRD_SplitScreen_Join::Update( float frametime )
 			StopWaiting( 0 );
 	}
 
-	// OnGameUIActivated already did this, but the engine unpauses games with more than one slot after it
-	if ( enginevgui->IsGameUIVisible() && !engine->IsPaused() && flNow >= m_flNextPauseTime )
+	UpdateMenu();
+
+	// OnGameUIActivated and OnControllerLost already did this, but the engine unpauses games with more than one slot when
+	// the menu opens or closes, and a controller can also get lost before the mission starts
+	bool bWaitingInMission = IsAnyoneWaiting() && ASWGameRules() && ASWGameRules()->GetGameState() == ASW_GS_INGAME;
+	if ( ( enginevgui->IsGameUIVisible() || bWaitingInMission ) && !engine->IsPaused() && flNow >= m_flNextPauseTime )
 	{
 		m_flNextPauseTime = flNow + 0.25;
 		engine->ClientCmd_Unrestricted( "setpause nomsg" );
 	}
+}
+
+void CRD_SplitScreen_Join::UpdateMenu()
+{
+	bool bMenuOpen = enginevgui->IsGameUIVisible();
+	if ( bMenuOpen == m_bMenuOpen )
+		return;
+	m_bMenuOpen = bMenuOpen;
+
+	for ( int i = 1; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		// the text about this isn't visible while the menu is open, so only guests who waited before that leave
+		if ( bMenuOpen )
+			m_bWaitingBeforeMenu[i] = m_bWaiting[i] && !m_bWaiting[0];
+		else if ( m_bWaitingBeforeMenu[i] && m_bWaiting[i] && !m_bWaiting[0] )
+			RequestLeave( i );
+	}
+}
+
+bool CRD_SplitScreen_Join::IsAnyoneWaiting() const
+{
+	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		if ( m_bWaiting[i] )
+			return true;
+	}
+
+	return false;
 }
 
 void CRD_SplitScreen_Join::OnLocalCoopStarted()
@@ -404,11 +437,8 @@ void CRD_SplitScreen_Join::StopWaiting( int nSlot )
 		return;
 
 	m_bWaiting[nSlot] = false;
-	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
-	{
-		if ( m_bWaiting[i] )
-			return;
-	}
+	if ( IsAnyoneWaiting() )
+		return;
 
 	// the menu of the first player keeps the game paused
 	if ( engine->IsPaused() && !enginevgui->IsGameUIVisible() )
