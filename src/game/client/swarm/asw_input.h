@@ -131,6 +131,9 @@ public:
 	virtual bool		ControllerModeActiveMouse() { return GetASWPerUser().m_bControllerModeMouse; }
 	virtual bool		ControllerModeActiveKeyboard() { return GetASWPerUser().m_bControllerModeKeyboard; }
 	virtual bool		JoyStickActive();
+#ifdef RD_SPLITSCREEN_ENABLED
+	using CInput::JoyStickSampleAxes;	// for rd_splitscreen_test.cpp
+#endif
 	virtual void		JoyStickTurn( CUserCmd *cmd, float &yaw, float &pitch, float frametime, bool bAbsoluteYaw, bool bAbsolutePitch );
 	virtual void		JoyStickForwardSideControl( float forward, float side, float &joyForwardMove, float &joySideMove );
 	virtual void		JoyStickApplyMovement( CUserCmd *cmd, float joyForwardMove, float joySideMove );

@@ -4,6 +4,7 @@
 #ifdef RD_SPLITSCREEN_ENABLED
 
 #include "igamesystem.h"
+#include "in_buttons.h"
 #include "asw_gamerules.h"
 #include "asw_shareddefs.h"
 
@@ -145,6 +146,81 @@ bool RD_SplitScreenTest_GetFakeAxes( int nSlot, float *flMoveX, float *flMoveY, 
 }
 
 static int s_nOriginalFov;	// before other local players joined
+
+// A controller of the second player that Steam Input and the engine report at the same time, like a real one.
+static const InputHandle_t s_hFakePad = 0xF00D;
+static bool s_bFakeEnginePad;
+
+bool RD_SplitScreenTest_GetFakeEngineAxis( int nJoystick, float &flValue )
+{
+	if ( !s_bFakeEnginePad || nJoystick != 0 )
+		return false;
+
+	flValue = 32000.0f;
+	return true;
+}
+
+static bool s_bLogInput;
+static CUtlVector<CUtlString> s_LoggedInput;
+
+void RD_SplitScreenTest_LogInput( int nSlot, const char *szInput )
+{
+	if ( !s_bLogInput )
+		return;
+
+	CUtlString strInput = CFmtStr( "player %d: %s", nSlot + 1, szInput ).Access();
+	if ( s_LoggedInput.Find( strInput ) != s_LoggedInput.InvalidIndex() )
+		return;
+
+	s_LoggedInput.AddToTail( strInput );
+	Msg( "[SS-INPUT] %s\n", strInput.Get() );
+}
+
+static CRD_Steam_Controller *FindFakePad()
+{
+	FOR_EACH_VEC( g_RD_Steam_Input.m_Controllers, i )
+	{
+		if ( g_RD_Steam_Input.m_Controllers[i]->m_hController == s_hFakePad )
+			return g_RD_Steam_Input.m_Controllers[i];
+	}
+	return NULL;
+}
+
+static void AddFakePad( int nSlot )
+{
+	CRD_Steam_Controller *pPad = new CRD_Steam_Controller( s_hFakePad );
+	pPad->OnConnected();
+	pPad->m_SplitScreenPlayerIndex = nSlot;
+	g_RD_Steam_Input.m_Controllers.AddToTail( pPad );
+	s_bFakeEnginePad = true;
+}
+
+static void RemoveFakePad()
+{
+	s_bFakeEnginePad = false;
+	if ( CRD_Steam_Controller *pPad = FindFakePad() )
+	{
+		g_RD_Steam_Input.m_Controllers.FindAndRemove( pPad );
+		delete pPad;
+	}
+}
+
+void RD_SplitScreenTest_PressFakePad( const char *szBind, bool bPressed )
+{
+	for ( CRD_Steam_Input_Bind *pBind = CRD_Steam_Input_Bind::s_pBinds; pBind; pBind = pBind->m_pNext )
+	{
+		if ( V_strcmp( pBind->m_szBind, szBind ) )
+			continue;
+
+		// without Steam Input, all of the actions have the same handle
+		InputDigitalActionHandle_t hAction = pBind->m_hAction;
+		pBind->m_hAction = s_hFakePad;
+		FindFakePad()->OnDigitalAction( s_hFakePad, bPressed );
+		pBind->m_hAction = hAction;
+		return;
+	}
+	Warning( "no action for %s\n", szBind );
+}
 
 static bool s_bFakeMouse;
 static int s_nFakeMouseX, s_nFakeMouseY;
@@ -393,11 +469,13 @@ private:
 				m_iPhase = PHASE_NONE;
 				engine->ClientCmd_Unrestricted( "rd_ss_status" );
 				Msg( "[SS-READY]\n" );
+				s_bLogInput = true;
 				break;
 			}
 
 			RD_SplitScreenTest_ClearFakeAxes();
 			s_bFakeMouse = false;
+			RemoveFakePad();
 			m_bServerDone = false;
 			s_Runner.Start( m_Checks[m_iCheck] );
 			engine->ClientCmd_Unrestricted( CFmtStr( "rd_ss_check_sv %s", m_Checks[m_iCheck].Get() ) );
@@ -696,6 +774,70 @@ static bool VerifyMouse( CFmtStr &strReason )
 }
 RD_SPLITSCREEN_CHECK( mouse, ASW_GS_INGAME, &SetupMouse, 1.5f, &VerifyMouse );
 RD_SPLITSCREEN_CHECK( mouse_split, ASW_GS_INGAME, &SetupMouse, 1.5f, &VerifyMouse );
+
+//-----------------------------------------------------------------------------
+// gamepad: the second player's controller doesn't do anything to the first player, who uses the mouse and has controllers disabled
+//-----------------------------------------------------------------------------
+static const char *const s_szHeldButtons[] = { "+attack", "+attack2", "+secondary", "+alt1", "+grenade1", "+reload", "+jump", "+use", "+walk" };
+static float s_flCameraYawBefore[2];
+static bool s_bEngineButtonIgnored;
+
+static void SetupGamepad()
+{
+	SetupMouse();
+	FOR_EACH_VEC( g_RD_Steam_Input.m_Controllers, i )
+		g_RD_Steam_Input.m_Controllers[i]->m_SplitScreenPlayerIndex = 1;
+	AddFakePad( 1 );
+
+	for ( int n = 0; n < 2; n++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( n );
+		ASWInput()->SetControllerModeMouse( false );
+		ASWInput()->SetControllerModeKeyboard( false );
+		s_flCameraYawBefore[n] = ASWInput()->ASW_GetCameraYaw();
+	}
+
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+		s_bEngineButtonIgnored = ASWInput()->KeyEvent( 1, KEY_XBUTTON_RTRIGGER, "+attack" ) == 0;
+		ASWInput()->KeyEvent( 0, KEY_XBUTTON_B, "+alt1" );
+	}
+
+	for ( int i = 0; i < NELEMS( s_szHeldButtons ); i++ )
+		RD_SplitScreenTest_PressFakePad( s_szHeldButtons[i], true );
+	RD_SplitScreenTest_PressFakePad( "rotatecameraleft", true );
+	FindFakePad()->OnAnalogAction( g_RD_Steam_Input.m_AnalogActions.Look, k_EInputSourceMode_JoystickMove, 1.0f, 0.0f );
+}
+
+static bool VerifyGamepad( CFmtStr &strReason )
+{
+	const int nExpectedButtons[2] = { 0, IN_ATTACK | IN_ATTACK2 | IN_ALT1 | IN_GRENADE1 | IN_RELOAD | IN_JUMP | IN_USE | IN_WALK };
+	bool bPass = s_bEngineButtonIgnored;
+	strReason.sprintf( "engine button %s", s_bEngineButtonIgnored ? "ignored" : "NOT IGNORED" );
+	for ( int n = 0; n < 2; n++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( n );
+		const ASWPerUserInput_t &user = ASWInput()->GetASWPerUser( n );
+		int nButtons = C_ASW_Player::GetLocalASWPlayer( n )->m_nButtons;
+		float flTurned = AngleDiff( ASWInput()->ASW_GetCameraYaw(), s_flCameraYawBefore[n] );
+		float flForward, flSide, flPitch, flYaw;
+		bool bAbsoluteYaw, bAbsolutePitch;
+		ASWInput()->JoyStickSampleAxes( flForward, flSide, flPitch, flYaw, bAbsoluteYaw, bAbsolutePitch );
+
+		bPass &= nButtons == nExpectedButtons[n];
+		bPass &= user.m_bControllerModeMouse == ( n == 1 ) && user.m_bControllerModeKeyboard == ( n == 1 );
+		bPass &= fabsf( flTurned ) == ( n == 1 ? 90.0f : 0.0f );
+		bPass &= flForward == 0.0f && flSide == 0.0f && flPitch == 0.0f && flYaw == 0.0f;
+		bPass &= ASWInput()->JoyStickActive() == ( n == 1 );
+		strReason.AppendFormat( "; player %d: buttons %x, controller mode %d %d, camera turned %.0f, engine stick %.1f %.1f %.1f %.1f, sticks enabled %d", n + 1, nButtons,
+			user.m_bControllerModeMouse ? 1 : 0, user.m_bControllerModeKeyboard ? 1 : 0, flTurned, flSide, flForward, flYaw, flPitch, ASWInput()->JoyStickActive() ? 1 : 0 );
+	}
+
+	for ( int i = 0; i < NELEMS( s_szHeldButtons ); i++ )
+		RD_SplitScreenTest_PressFakePad( s_szHeldButtons[i], false );
+	return bPass;
+}
+RD_SPLITSCREEN_CHECK( gamepad, ASW_GS_INGAME, &SetupGamepad, 1.0f, &VerifyGamepad );
 #endif
 
 //-----------------------------------------------------------------------------

@@ -38,6 +38,12 @@ bool RD_SplitScreenTest_GetFakeAxes( int nSlot, float *flMoveX, float *flMoveY, 
 // Simulated mouse, so that checks don't depend on the real one, which somebody may be using.
 bool RD_SplitScreenTest_GetFakeMouse( int &x, int &y );
 bool RD_SplitScreenTest_MoveFakeMouse( int x, int y );	// returns false if the mouse isn't simulated
+
+// Simulated stick of the first controller as the engine sees it, without Steam Input.
+bool RD_SplitScreenTest_GetFakeEngineAxis( int nJoystick, float &flValue );
+
+// After rd_ss_play, prints each kind of controller input that a player gets, once.
+void RD_SplitScreenTest_LogInput( int nSlot, const char *szInput );
 #endif
 
 #elif defined( CLIENT_DLL )
@@ -45,5 +51,7 @@ bool RD_SplitScreenTest_MoveFakeMouse( int x, int y );	// returns false if the m
 inline bool RD_SplitScreenTest_GetFakeAxes( int nSlot, float *flMoveX, float *flMoveY, float *flLookX, float *flLookY ) { return false; }
 inline bool RD_SplitScreenTest_GetFakeMouse( int &x, int &y ) { return false; }
 inline bool RD_SplitScreenTest_MoveFakeMouse( int x, int y ) { return false; }
+inline bool RD_SplitScreenTest_GetFakeEngineAxis( int nJoystick, float &flValue ) { return false; }
+inline void RD_SplitScreenTest_LogInput( int nSlot, const char *szInput ) {}
 
 #endif

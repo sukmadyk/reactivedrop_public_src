@@ -23,6 +23,10 @@ public:
 	CRD_Steam_Controller *FindController( InputHandle_t hController ) const;
 	CRD_Steam_Controller *FindOrAddController( InputHandle_t hController );
 	int GetJoystickCount();
+	bool HasController( int nSlot ) const;
+	// In split-screen, controllers belong to players by their Steam Input assignment. The engine reads the same
+	// controllers through XInput (even after EnableJoystickInput( false )) and would give them to the first player.
+	bool ShouldIgnoreEngineJoysticks() const;
 	const char *Key_LookupBindingEx( const char *pBinding, int iUserId = -1, int iStartCount = 0, int iAllowJoystick = -1 );
 	bool IsSteamInputBind( const char *szBinding );
 	static const char *OriginPlaceholderString( EInputActionOrigin eOrigin );
@@ -106,6 +110,9 @@ private:
 
 	friend class CRD_Steam_Input;
 	friend class CRD_Steam_Controller;
+#ifdef RD_SPLITSCREEN_ENABLED
+	friend void RD_SplitScreenTest_PressFakePad( const char *szBind, bool bPressed );
+#endif
 };
 
 #define RD_STEAM_INPUT_BIND( ActionName, ... ) CRD_Steam_Input_Bind SteamInputBind_##ActionName( #ActionName, __VA_ARGS__ )

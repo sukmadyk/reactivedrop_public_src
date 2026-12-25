@@ -2018,6 +2018,13 @@ bool CASWInput::JoyStickActive()
 	if ( RD_SplitScreenTest_GetFakeAxes( GET_ACTIVE_SPLITSCREEN_SLOT(), &flUnused, &flUnused, &flUnused, &flUnused ) )
 		return true;
 
+#ifdef RD_SPLITSCREEN_ENABLED
+	// The option to disable controllers belongs to the first player. A guest can't play without one.
+	int nSlot = GET_ACTIVE_SPLITSCREEN_SLOT();
+	if ( nSlot > 0 && g_RD_Steam_Input.HasController( nSlot ) )
+		return true;
+#endif
+
 	// verify joystick is available and that the user wants to use it
 	if ( !in_joystick.GetInt() || 0 == g_RD_Steam_Input.GetJoystickCount() )
 		return false; 

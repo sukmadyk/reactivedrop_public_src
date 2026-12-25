@@ -25,6 +25,7 @@ $Checks = @(
 	@{ Name = 'guestdata'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'mouse'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'mouse_split'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'gamepad'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'aim'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'autoaim'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'view'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
@@ -57,8 +58,9 @@ foreach ( $group in $selected | Group-Object { "$( $_.Start ) $( $_.Map ) $( $_.
 	$names = @( $group.Group | ForEach-Object { $_.Name } )
 	Remove-Item $log -ErrorAction SilentlyContinue
 
+	# Controllers are disabled in the settings of the first player. Guests have to be able to use them anyway.
 	# The engine passes only one argument to commands on the command line, so the command goes to a config file.
-	[IO.File]::WriteAllText( "$GameDir\reactivedrop\cfg\splitscreen_test.cfg", "rd_ss_autotest $( $first.Players ) $( $names -join ' ' )`n" )
+	[IO.File]::WriteAllText( "$GameDir\reactivedrop\cfg\splitscreen_test.cfg", "joystick 0`nrd_ss_autotest $( $first.Players ) $( $names -join ' ' )`n" )
 
 	# -insecure, sv_cheats and cl_cloud_settings 0 keep test results and settings away from the Steam account.
 	$gameArgs = "-game reactivedrop -insecure -override_vpk -condebug -novid -windowed -w 1280 -h 720 +cl_cloud_settings 0 +sv_cheats 1 +exec splitscreen_test.cfg +map $( $first.Map )"

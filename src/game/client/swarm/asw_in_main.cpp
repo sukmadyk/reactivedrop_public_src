@@ -22,6 +22,7 @@
 #include "menu.h"
 #include "rd_vgui_vscript_shared.h"
 #include "rd_steam_input.h"
+#include "rd_splitscreen_test.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -328,11 +329,20 @@ int CASWInput::KeyEvent( int down, ButtonCode_t code, const char *pszCurrentBind
 	const bool bCustomFunction2Binding = pszCurrentBinding && Q_stricmp( pszCurrentBinding, "scripted_user_func custom_function_2" ) == 0;
 	const bool bCustomFunctionBinding = bCustomFunction1Binding || bCustomFunction2Binding;
 
+	// This press already came from Steam Input for the player who owns the controller. Let releases through, so
+	// that a button held since before the other players joined doesn't get stuck.
+	const bool bIgnoreJoystick = code >= JOYSTICK_FIRST && code <= JOYSTICK_LAST && g_RD_Steam_Input.ShouldIgnoreEngineJoysticks();
+	if ( bIgnoreJoystick && down )
+	{
+		RD_SplitScreenTest_LogInput( GET_ACTIVE_SPLITSCREEN_SLOT(), "ignored a button from XInput" );
+		return 0;
+	}
+
 	if ( code >= KEY_FIRST && code <= KEY_LAST )
 	{
 		SetControllerModeKeyboard( false );
 	}
-	else if ( code >= JOYSTICK_FIRST && code <= JOYSTICK_LAST )
+	else if ( code >= JOYSTICK_FIRST && code <= JOYSTICK_LAST && !bIgnoreJoystick )
 	{
 		EngageControllerMode();
 	}

@@ -127,6 +127,7 @@ extern ConVar cl_pitchup;
 extern ConVar cl_pitchspeed;
 #ifdef INFESTED_DLL
 #include "asw_input.h"
+#include "rd_splitscreen_test.h"
 #endif
 extern ConVar cam_idealpitch;
 extern ConVar cam_idealyaw;
@@ -790,6 +791,10 @@ void CInput::JoyStickSampleAxes( float &forward, float &side, float &pitch, floa
 	axis_t gameAxes[ MAX_GAME_AXES ];
 	memset( &gameAxes, 0, sizeof(gameAxes) );
 
+#ifdef INFESTED_DLL
+	const bool bIgnoreEngineJoysticks = g_RD_Steam_Input.ShouldIgnoreEngineJoysticks();
+#endif
+
 	// Get each joystick axis value, and normalize the range
 	for ( int i = 0; i < MAX_JOYSTICK_AXES; ++i )
 	{
@@ -797,6 +802,11 @@ void CInput::JoyStickSampleAxes( float &forward, float &side, float &pitch, floa
 			continue;
 
 		float fAxisValue = inputsystem->GetAnalogValue( (AnalogCode_t)JOYSTICK_AXIS( GET_ACTIVE_SPLITSCREEN_SLOT(), i ) );
+#ifdef INFESTED_DLL
+		RD_SplitScreenTest_GetFakeEngineAxis( nSlot, fAxisValue );
+		if ( bIgnoreEngineJoysticks )
+			fAxisValue = 0;
+#endif
 
 		if ( joy_wwhack2.GetInt() != 0 )
 		{
@@ -823,6 +833,13 @@ void CInput::JoyStickSampleAxes( float &forward, float &side, float &pitch, floa
 		gameAxes[GAME_AXIS_YAW].controlType = JOY_ABSOLUTE_AXIS;
 		gameAxes[GAME_AXIS_PITCH].controlType = JOY_ABSOLUTE_AXIS;
 	}
+
+#ifdef INFESTED_DLL
+	if ( MAX( fabsf( gameAxes[GAME_AXIS_SIDE].value ), fabsf( gameAxes[GAME_AXIS_FORWARD].value ) ) > MAX_BUTTONSAMPLE * 0.5f )
+		RD_SplitScreenTest_LogInput( nSlot, "move stick" );
+	if ( MAX( fabsf( gameAxes[GAME_AXIS_YAW].value ), fabsf( gameAxes[GAME_AXIS_PITCH].value ) ) > MAX_BUTTONSAMPLE * 0.5f )
+		RD_SplitScreenTest_LogInput( nSlot, "look stick" );
+#endif
 
 	// Re-map the axis values if necessary, based on the joystick configuration
 	if ( (joy_advanced.GetInt() == 0) && (in_jlook.GetPerUser( nSlot ).state & 1) )

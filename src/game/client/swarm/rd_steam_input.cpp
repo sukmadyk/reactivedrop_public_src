@@ -286,6 +286,39 @@ int CRD_Steam_Input::GetJoystickCount()
 	return iCount ? iCount : inputsystem->GetJoystickCount();
 }
 
+bool CRD_Steam_Input::HasController( int nSlot ) const
+{
+	FOR_EACH_VEC( m_Controllers, i )
+	{
+		if ( m_Controllers[i]->m_bConnected && m_Controllers[i]->m_SplitScreenPlayerIndex == nSlot )
+			return true;
+	}
+
+	return false;
+}
+
+bool CRD_Steam_Input::ShouldIgnoreEngineJoysticks() const
+{
+#ifdef RD_SPLITSCREEN_ENABLED
+	int nPlayers = 0;
+	FOR_EACH_VALID_SPLITSCREEN_PLAYER( hh )
+	{
+		nPlayers++;
+	}
+
+	if ( nPlayers < 2 )
+		return false;
+
+	FOR_EACH_VEC( m_Controllers, i )
+	{
+		if ( m_Controllers[i]->m_bConnected )
+			return true;
+	}
+#endif
+
+	return false;
+}
+
 vgui::HTexture CRD_Steam_Input::GlyphForOrigin( EInputActionOrigin eOrigin )
 {
 	vgui::IImage *pImage = GlyphImageForOrigin( eOrigin );
@@ -905,6 +938,8 @@ void CRD_Steam_Controller::OnDigitalAction( InputDigitalActionHandle_t hAction, 
 {
 	Assert( m_bConnected );
 
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( m_SplitScreenPlayerIndex );
+
 	if ( ASWInput() && bState )
 		ASWInput()->EngageControllerMode();
 
@@ -915,6 +950,9 @@ void CRD_Steam_Controller::OnDigitalAction( InputDigitalActionHandle_t hAction, 
 
 		if ( m_bJustChangedActionSet && pBind->m_bIgnoreOnActionSetChange && bState )
 			return;
+
+		if ( bState )
+			RD_SplitScreenTest_LogInput( m_SplitScreenPlayerIndex, pBind->m_szBind );
 
 		char szCommand[1024];
 
@@ -937,6 +975,8 @@ void CRD_Steam_Controller::OnDigitalAction( InputDigitalActionHandle_t hAction, 
 void CRD_Steam_Controller::OnAnalogAction( InputAnalogActionHandle_t hAction, EInputSourceMode mode, float x, float y )
 {
 	Assert( m_bConnected );
+
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( m_SplitScreenPlayerIndex );
 
 	if ( ASWInput() && ( x != 0 || y != 0 ) )
 	{
