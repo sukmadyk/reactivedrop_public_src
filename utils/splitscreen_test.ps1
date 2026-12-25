@@ -53,6 +53,7 @@ $Checks = @(
 	@{ Name = 'join'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'makeroom'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'joinmission'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'leavehud'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'prompt_bot'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'leave'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'prompt_leave'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }

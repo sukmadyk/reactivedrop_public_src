@@ -160,7 +160,9 @@ private:
 		if ( hOld )
 			RD_SwapScheme( pViewport, hOld, hNew );
 
-		// reads HudLayout.res again, with positions from the size of this player's part
+		// Reads HudLayout.res again, with positions from the size of this player's part. Positions inside a panel that
+		// count from its bottom or right edge use the size from before the panel is resized, so they need a second pass.
+		GetClientMode()->Layout( true );
 		GetClientMode()->Layout( true );
 		pViewport->InvalidateLayout( false, true );
 

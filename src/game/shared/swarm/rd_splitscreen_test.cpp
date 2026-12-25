@@ -340,8 +340,23 @@ CON_COMMAND_F( rd_ss_test_press, "<controller> <0 or 1> <bind>: press or release
 	RD_SplitScreenTest_PressPad( V_atoi( args[1] ), args[3], V_atoi( args[2] ) != 0 );
 }
 
-CON_COMMAND_F( rd_ss_test_pad, "<controller> <player 1-4, 0 for nobody>: simulate a controller", FCVAR_CHEAT | FCVAR_HIDDEN )
+CON_COMMAND_F( rd_ss_test_pad, "<controller> <player 1-4, 0 for nobody>: simulate a controller, or give the connected one to a player when the controller is 0", FCVAR_CHEAT | FCVAR_HIDDEN )
 {
+	if ( V_atoi( args[1] ) == 0 )
+	{
+		FOR_EACH_VEC( g_RD_Steam_Input.m_Controllers, i )
+		{
+			CRD_Steam_Controller *pPad = g_RD_Steam_Input.m_Controllers[i];
+			if ( pPad->m_bConnected && pPad->m_hController != s_hFakePad && pPad->m_hController > 1003 )
+			{
+				g_RD_Steam_Input.AssignController( pPad->m_hController, V_atoi( args[2] ) - 1 );
+				return;
+			}
+		}
+		Warning( "no controller is connected\n" );
+		return;
+	}
+
 	AddTestPad( V_atoi( args[1] ), V_atoi( args[2] ) - 1 );
 }
 
@@ -2186,6 +2201,118 @@ static bool VerifyLeaveMission( CFmtStr &strReason )
 	return bAlive && bOwned && CountLocalPlayers() == 1 && GetPadSlot( 1002 ) == -1;
 }
 RD_SPLITSCREEN_CHECK( leavemission, ASW_GS_INGAME, &SetupLeaveMission, 3.0f, &VerifyLeaveMission );
+
+//-----------------------------------------------------------------------------
+// leavehud: the HUD has the same positions as before when a guest leaves again
+//-----------------------------------------------------------------------------
+class CRD_SplitScreenTest_HudPositions
+{
+public:
+	void Remember( int nSlot )
+	{
+		m_Names.RemoveAll();
+		m_Values.RemoveAll();
+		if ( !IsValidSplitScreenSlot( nSlot ) )
+			return;
+
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( nSlot );
+		vgui::Panel *pViewport = GetClientMode()->GetViewport();
+		Add( "viewport", "tall", pViewport->GetTall() );
+		for ( int i = 0; i < pViewport->GetChildCount(); i++ )
+		{
+			vgui::Panel *pPanel = pViewport->GetChild( i );
+			if ( !dynamic_cast<CHudElement *>( pPanel ) )
+				continue;
+
+			int x, y;
+			pPanel->GetPos( x, y );
+			Add( pPanel->GetName(), "xpos", x );
+			Add( pPanel->GetName(), "wide", pPanel->GetWide() );
+			Add( pPanel->GetName(), "bottom", y + pPanel->GetTall() );
+			// this one grows up from its bottom edge to fit its text
+			if ( V_strcmp( pPanel->GetName(), "ASWHudCounters" ) )
+				Add( pPanel->GetName(), "ypos", y );
+			for ( PanelAnimationMap *pMap = pPanel->GetAnimMap(); pMap; pMap = pMap->baseMap )
+			{
+				FOR_EACH_VEC( pMap->entries, j )
+				{
+					PanelAnimationMapEntry &entry = pMap->entries[j];
+					if ( StringHasPrefix( entry.type(), "proportional_" ) && !entry.isarray() )
+					{
+						void *pValue = entry.m_pfnLookup( pPanel );
+						Add( pPanel->GetName(), entry.name(), V_stricmp( entry.type(), "proportional_float" ) ? *static_cast<int *>( pValue ) : *static_cast<float *>( pValue ) );
+					}
+				}
+			}
+		}
+	}
+
+	int CountDifferences( const CRD_SplitScreenTest_HudPositions &before, CFmtStr &strReason ) const
+	{
+		int nDifferent = 0;
+		FOR_EACH_VEC( m_Names, i )
+		{
+			if ( i < before.m_Names.Count() && m_Names[i] == before.m_Names[i] && m_Values[i] == before.m_Values[i] )
+				continue;
+			if ( nDifferent++ < 12 )
+				strReason.AppendFormat( "%s %d -> %d, ", m_Names[i].Get(), i < before.m_Values.Count() ? before.m_Values[i] : -1, m_Values[i] );
+		}
+		return nDifferent;
+	}
+
+	int Count() const { return m_Names.Count(); }
+
+private:
+	void Add( const char *szPanel, const char *szName, int nValue )
+	{
+		m_Names.AddToTail( CUtlString( CFmtStr( "%s.%s", szPanel, szName ) ) );
+		m_Values.AddToTail( nValue );
+	}
+
+	CUtlVector<CUtlString> m_Names;
+	CUtlVector<int> m_Values;
+};
+
+// 0: alone, 1: two players, 2: two players after the third one left
+static CRD_SplitScreenTest_HudPositions s_HudPositions[3][2];
+static int s_nPlayersWithHud[3];
+
+CON_COMMAND_F( rd_ss_test_remember_hud, "<0-2>: remember positions in the HUD of the first two players", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	int iStep = clamp( V_atoi( args[1] ), 0, 2 );
+	s_nPlayersWithHud[iStep] = CountLocalPlayers();
+	for ( int i = 0; i < 2; i++ )
+		s_HudPositions[iStep][i].Remember( i );
+}
+
+static void SetupLeaveHud()
+{
+	AddTestPad( 1001, 0 );
+	AddTestPad( 1002, -1 );
+	AddTestPad( 1003, -1 );
+	RD_SplitScreenTest_QueueCommand( 0.1f, "rd_ss_test_remember_hud 0" );
+	ClickTestPad( 0.3f, 1002, "+use" );
+	RD_SplitScreenTest_QueueCommand( 3.0f, "rd_ss_test_remember_hud 1" );
+	ClickTestPad( 3.2f, 1003, "+use" );
+	RD_SplitScreenTest_QueueCommand( 6.0f, "rd_ss_test_leave 3" );
+	RD_SplitScreenTest_QueueCommand( 8.5f, "rd_ss_test_remember_hud 2" );
+	RD_SplitScreenTest_QueueCommand( 8.6f, "jpeg ss_leavehud_two" );
+	RD_SplitScreenTest_QueueCommand( 9.0f, "rd_ss_test_leave 2" );
+}
+
+static bool VerifyLeaveHud( CFmtStr &strReason )
+{
+	CRD_SplitScreenTest_HudPositions now;
+	now.Remember( 0 );
+	strReason.sprintf( "players %d, %d, %d, %d; %d positions; third left: ", s_nPlayersWithHud[0], s_nPlayersWithHud[1], s_nPlayersWithHud[2], CountLocalPlayers(), now.Count() );
+	int nDifferent = s_HudPositions[2][0].CountDifferences( s_HudPositions[1][0], strReason );
+	strReason.Append( "for player 2: " );
+	nDifferent += s_HudPositions[2][1].CountDifferences( s_HudPositions[1][1], strReason );
+	strReason.Append( "all left: " );
+	nDifferent += now.CountDifferences( s_HudPositions[0][0], strReason );
+	return nDifferent == 0 && now.Count() > 50 && s_nPlayersWithHud[0] == 1 && s_nPlayersWithHud[1] == 2 && s_nPlayersWithHud[2] == 2 && CountLocalPlayers() == 1;
+}
+RD_SPLITSCREEN_CHECK( leavehud, ASW_GS_INGAME, &SetupLeaveHud, 11.5f, &VerifyLeaveHud );
 
 //-----------------------------------------------------------------------------
 // lost, reconnect: the game waits for the player whose controller was disconnected
