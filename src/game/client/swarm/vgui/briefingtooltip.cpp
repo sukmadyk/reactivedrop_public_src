@@ -37,7 +37,7 @@ void BriefingTooltip::OnThink()
 	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
-	if ( !m_pTooltipPanel || ( !m_bTooltipIgnoresCursor && !RD_IsCursorOver( m_pTooltipPanel ) ) || !m_bTooltipsEnabled || !m_pTooltipPanel->IsFullyVisible() )
+	if ( !m_pTooltipPanel.Get() || ( !m_bTooltipIgnoresCursor && !RD_IsCursorOver( m_pTooltipPanel.Get() ) ) || !m_bTooltipsEnabled || !m_pTooltipPanel->IsFullyVisible() )
 	{
 		SetVisible( false );
 		m_pTooltipPanel = NULL;
@@ -80,7 +80,7 @@ void BriefingTooltip::SetTooltip( vgui::Panel *pPanel, const char *szMainText, c
 	if ( !pPanel || !m_bTooltipsEnabled )
 		return;
 
-	if ( m_pTooltipPanel != pPanel )
+	if ( m_pTooltipPanel.Get() != pPanel )
 	{
 		//CLocalPlayerFilter filter;
 		//C_BaseEntity::EmitSound( filter, -1 /*SOUND_FROM_LOCAL_PLAYER*/, "ASWInterface.TooltipBox" );
@@ -115,7 +115,7 @@ void BriefingTooltip::SetTooltip( vgui::Panel *pPanel, const wchar_t *szMainText
 	if ( !pPanel || !m_bTooltipsEnabled )
 		return;
 
-	if ( m_pTooltipPanel != pPanel )
+	if ( m_pTooltipPanel.Get() != pPanel )
 	{
 		//CLocalPlayerFilter filter;
 		//C_BaseEntity::EmitSound( filter, -1 /*SOUND_FROM_LOCAL_PLAYER*/, "ASWInterface.TooltipBox" );
@@ -224,9 +224,18 @@ void BriefingTooltip::EnsureParent( Panel *parent )
 
 void BriefingTooltip::Free( Panel *pOwner )
 {
-	vgui::DHANDLE<BriefingTooltip> &hTooltip = g_hBriefingTooltip.m_hTooltips[RD_GetPanelSplitScreenSlot( pOwner->GetVPanel() )];
-	if ( hTooltip )
+	// Panels call this when they are deleted. If their window is deleted with them, it isn't in any player's part of the screen
+	// anymore, so the slot of the panel can't tell whose tooltip this is.
+	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
 	{
+		vgui::DHANDLE<BriefingTooltip> &hTooltip = g_hBriefingTooltip.m_hTooltips[i];
+		if ( !hTooltip )
+			continue;
+
+		Panel *pAbout = hTooltip->GetTooltipPanel();
+		if ( !hTooltip->HasParent( pOwner->GetVPanel() ) && pAbout != pOwner && !( pAbout && pAbout->HasParent( pOwner->GetVPanel() ) ) )
+			continue;
+
 		hTooltip->SetVisible( false );
 		hTooltip->MarkForDeletion();
 		hTooltip = NULL;

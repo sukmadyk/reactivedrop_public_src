@@ -3023,6 +3023,40 @@ static bool VerifyTooltips( CFmtStr &strReason )
 RD_SPLITSCREEN_CHECK( tooltips, ASW_GS_INGAME, NULL, 0.5f, &VerifyTooltips );
 
 //-----------------------------------------------------------------------------
+// resultsleave: when a guest leaves during the results, the first player keeps the tooltip. The server part ends the mission.
+//-----------------------------------------------------------------------------
+static MissionCompletePanel *GetResultsPanel( int nSlot );
+static vgui::DHANDLE<BriefingTooltip> s_hResultTooltips[2];
+static bool s_bHadResultTooltips;
+
+CON_COMMAND_F( rd_ss_test_remember_tooltips, "remember the tooltips of the first two players", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	for ( int i = 0; i < 2; i++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( i );
+		s_hResultTooltips[i] = g_hBriefingTooltip.Get();
+	}
+	s_bHadResultTooltips = GetResultsPanel( 0 ) && GetResultsPanel( 1 ) && s_hResultTooltips[0].Get() && s_hResultTooltips[1].Get();
+}
+
+static void SetupResultsLeave()
+{
+	s_bHadResultTooltips = false;
+	RD_SplitScreenTest_QueueCommand( 8.0f, "rd_ss_test_remember_tooltips" );
+	RD_SplitScreenTest_QueueCommand( 8.2f, "rd_ss_test_leave 2" );
+}
+
+static bool VerifyResultsLeave( CFmtStr &strReason )
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+	bool bKept = g_hBriefingTooltip.Get() && g_hBriefingTooltip.Get() == s_hResultTooltips[0].Get();
+	bool bGuestGone = !s_hResultTooltips[1].Get();
+	strReason.sprintf( "%d players, both had a tooltip %d, player 1 kept it %d, the one of player 2 is gone %d", CountLocalPlayers(), s_bHadResultTooltips ? 1 : 0, bKept ? 1 : 0, bGuestGone ? 1 : 0 );
+	return CountLocalPlayers() == 1 && s_bHadResultTooltips && bKept && bGuestGone;
+}
+RD_SPLITSCREEN_CHECK( resultsleave, ASW_GS_INGAME, &SetupResultsLeave, 10.5f, &VerifyResultsLeave );
+
+//-----------------------------------------------------------------------------
 // leavesounds: the sounds of the place where a guest was end when they leave, and the others hear theirs
 //-----------------------------------------------------------------------------
 extern int RD_SplitScreenTest_CountLoops( int nSlot );
@@ -3515,6 +3549,7 @@ static bool VerifyForceReady( CFmtStr &strReason )
 RD_SPLITSCREEN_CHECK( forceready, ASW_GS_INGAME, &SetupForceReady, 22.0f, &VerifyForceReady );
 #else
 RD_SPLITSCREEN_CHECK( campaign, ASW_GS_INGAME, &SetupResults, 1.0f, &VerifyResults );
+RD_SPLITSCREEN_CHECK( resultsleave, ASW_GS_INGAME, &SetupResults, 1.0f, &VerifyResults );
 
 static void SetupForceReady()
 {

@@ -24,14 +24,14 @@ public:
 	void ApplySchemeSettings( vgui::IScheme *pScheme );
 	virtual void OnThink(); // called every frame before painting, but only if panel is visible
 
-	vgui::Panel *GetTooltipPanel() { return m_pTooltipPanel; }
+	vgui::Panel *GetTooltipPanel() { return m_pTooltipPanel.Get(); }
 	void SetTooltip( vgui::Panel *pPanel, const char *szMainText, const char *szSubText,
 		int iTooltipX, int iTooltipY, vgui::Label::Alignment iAlignment = vgui::Label::a_north, bool bZbalermorna = false );
 	void SetTooltip( vgui::Panel *pPanel, const wchar_t *szMainText, const wchar_t *szSubText,
 		int iTooltipX, int iTooltipY, vgui::Label::Alignment iAlignment = vgui::Label::a_north );
 
 	virtual void PerformLayout();
-	vgui::Panel *m_pTooltipPanel;
+	vgui::DHANDLE<vgui::Panel> m_pTooltipPanel;
 	vgui::MultiFontRichText *m_pMainLabel;
 	vgui::MultiFontRichText *m_pSubLabel;
 	vgui::HFont m_MainFont, m_SubFont;
@@ -45,7 +45,7 @@ public:
 	bool m_bTooltipIgnoresCursor;
 
 	static void EnsureParent( Panel *parent );
-	static void Free( Panel *pOwner );	// only the tooltip of the player who has this panel
+	static void Free( Panel *pOwner );	// only tooltips in this panel, or about it or something in it
 };
 
 // The tooltip of the active player.

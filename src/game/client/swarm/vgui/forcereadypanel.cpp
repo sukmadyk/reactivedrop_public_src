@@ -34,8 +34,9 @@ ForceReadyPanel::ForceReadyPanel(vgui::Panel *parent, const char *name, const ch
 		g_hPopupDialog = NULL;
 	}
 	g_hPopupDialog = this;
-	if (g_hBriefingTooltip.Get())
-		g_hBriefingTooltip->SetTooltipsEnabled(false);
+	m_hTooltip = g_hBriefingTooltip.Get();
+	if (m_hTooltip.Get())
+		m_hTooltip->SetTooltipsEnabled(false);
 
 	m_pGradientBar = new CNB_Gradient_Bar( this, "GradientBar" );
 	m_iForceReadyType = iForceReadyType;
@@ -76,9 +77,8 @@ ForceReadyPanel::ForceReadyPanel(vgui::Panel *parent, const char *name, const ch
 
 ForceReadyPanel::~ForceReadyPanel()
 {
-	RD_SPLITSCREEN_PANEL_GUARD();
-	if (g_hBriefingTooltip.Get())
-		g_hBriefingTooltip->SetTooltipsEnabled(true);
+	if (m_hTooltip.Get())
+		m_hTooltip->SetTooltipsEnabled(true);
 
 	if (g_hPopupDialog.Get() == this)
 	{

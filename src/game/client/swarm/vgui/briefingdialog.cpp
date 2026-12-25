@@ -23,8 +23,9 @@ BriefingDialog::BriefingDialog(vgui::Panel *parent, const char *name, const char
 				: vgui::Panel(parent, name)
 {
 	RD_SPLITSCREEN_PANEL_GUARD();	
-	if (g_hBriefingTooltip.Get())
-		g_hBriefingTooltip->SetTooltipsEnabled(false);
+	m_hTooltip = g_hBriefingTooltip.Get();
+	if (m_hTooltip.Get())
+		m_hTooltip->SetTooltipsEnabled(false);
 
 	if (g_hPopupDialog.Get())
 	{
@@ -74,9 +75,8 @@ BriefingDialog::BriefingDialog(vgui::Panel *parent, const char *name, const char
 
 BriefingDialog::~BriefingDialog()
 {
-	RD_SPLITSCREEN_PANEL_GUARD();
-	if (g_hBriefingTooltip.Get())
-		g_hBriefingTooltip->SetTooltipsEnabled(true);
+	if (m_hTooltip.Get())
+		m_hTooltip->SetTooltipsEnabled(true);
 
 	if (g_hPopupDialog.Get() == this)
 	{

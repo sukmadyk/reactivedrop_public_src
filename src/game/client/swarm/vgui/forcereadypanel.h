@@ -33,6 +33,7 @@ public:
 	CNB_Button* m_pForceButton;
 	CNB_Button* m_pCancelButton;
 	int m_iForceReadyType;
+	vgui::DHANDLE<BriefingTooltip> m_hTooltip;	// disabled while this panel is open
 };
 
 extern vgui::DHANDLE<vgui::Panel> g_hPopupDialog;

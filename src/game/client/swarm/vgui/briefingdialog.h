@@ -32,6 +32,7 @@ public:
 	
 	char m_szOkayCommand[128];
 	char m_szCancelCommand[128];
+	vgui::DHANDLE<BriefingTooltip> m_hTooltip;	// disabled while this panel is open
 };
 
 #endif // _INCLUDED_BRIEFING_DIALOG_H
