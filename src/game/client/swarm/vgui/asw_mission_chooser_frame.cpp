@@ -251,6 +251,14 @@ void CASW_Mission_Chooser_Frame::Init( ASW_HOST_TYPE iHostType )
 				continue;
 			}
 
+#ifdef RD_SPLITSCREEN_ENABLED
+			// local co-op is for playing together
+			if ( iHostType == ASW_HOST_TYPE::LOCALCOOP && ASW_CHOOSER_TYPE( j ) == ASW_CHOOSER_TYPE::DEATHMATCH )
+			{
+				break;
+			}
+#endif
+
 			CASW_Mission_Chooser_Tab *pChooserList = new CASW_Mission_Chooser_Tab( this, ASW_CHOOSER_TYPE( j ) );
 			m_MainTabs.AddToTail( pChooserList );
 			AddTab( pChooserList );

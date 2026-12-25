@@ -153,6 +153,8 @@ MainMenu::MainMenu( Panel *parent, const char *panelName ):
 	m_pCommanderProfile = new CRD_VGUI_Commander_Mini_Profile( this, "CommanderMiniProfile" );
 	m_pBtnMultiplayer = new BaseModHybridButton( this, "BtnMultiplayer", "#L4D360UI_FoudGames_CreateNew_campaign", this, "CreateGame" );
 	m_pBtnSingleplayer = new BaseModHybridButton( this, "BtnSingleplayer", "#L4D360UI_MainMenu_PlaySolo", this, "SoloPlay" );
+	m_pBtnLocalCoop = new BaseModHybridButton( this, "BtnLocalCoop", "#rd_ss_menu", this, "LocalCoop" );
+	m_pBtnLocalCoop->SetVisible( false );
 	m_pPnlQuickJoin = new QuickJoinPanel( this, "PnlQuickJoin" );
 	m_pPnlQuickJoinPublic = new QuickJoinPublicPanel( this, "PnlQuickJoinPublic" );
 	m_pBtnWorkshopShowcase = new BaseModHybridButton( this, "BtnWorkshopShowcase", "", this, "WorkshopShowcase" );
@@ -382,6 +384,24 @@ void MainMenu::ApplySchemeSettings( IScheme *pScheme )
 	}
 
 	BaseClass::ApplySchemeSettings( pScheme );
+
+#ifdef RD_SPLITSCREEN_ENABLED
+	if ( !m_bIsStub )
+	{
+		// The button isn't visible and nothing leads to it in the .res files, so nothing changes in builds without split-screen.
+		m_pBtnLocalCoop->SetVisible( true );
+		if ( m_bIsLegacy )
+		{
+			m_pBtnMultiplayer->SetNavDown( m_pBtnLocalCoop );
+			if ( vgui::Panel *pTraining = FindChildByName( "BtnTraining" ) )
+				pTraining->SetNavUp( m_pBtnLocalCoop );
+		}
+		else
+		{
+			m_pBtnSingleplayer->SetNavRight( m_pBtnLocalCoop );
+		}
+	}
+#endif
 
 	BaseModHybridButton *button = dynamic_cast< BaseModHybridButton* >( FindChildByName( "BtnPlaySolo" ) );
 	if ( button )
@@ -742,6 +762,12 @@ void MainMenu::OnCommand( const char *command )
 	{
 		engine->ClientCmd_Unrestricted( "asw_mission_chooser singleplayer" );
 	}
+#ifdef RD_SPLITSCREEN_ENABLED
+	else if ( !Q_strcmp( command, "LocalCoop" ) )
+	{
+		engine->ClientCmd_Unrestricted( "asw_mission_chooser localcoop" );
+	}
+#endif
 	else if ( !Q_strcmp( command, "DeveloperCommentary" ) )
 	{
 #ifdef _X360
@@ -1456,6 +1482,7 @@ void MainMenu::OnThink()
 		m_pCommanderProfile->GetPos( m_iTargetXCommanderProfile, discard );
 		m_pBtnMultiplayer->GetPos( m_iTargetXCreateLobby, discard );
 		m_pBtnSingleplayer->GetPos( m_iTargetXSingleplayer, discard );
+		m_pBtnLocalCoop->GetPos( m_iTargetXLocalCoop, discard );
 		m_pPnlQuickJoinPublic->GetPos( m_iTargetXQuickJoinPublic, discard );
 		m_pPnlQuickJoin->GetPos( m_iTargetXQuickJoinFriends, discard );
 		m_pBtnWorkshopShowcase->GetPos( m_iTargetXWorkshopShowcase, discard );
@@ -1537,6 +1564,7 @@ void MainMenu::OnThink()
 			UPDATE_PANEL_SLIDE( m_pCommanderProfile, m_iTargetXCommanderProfile, x, -, 0.2f, 0.8f );
 			UPDATE_PANEL_SLIDE( m_pBtnMultiplayer, m_iTargetXCreateLobby, x, -, 0.25f, 0.85f );
 			UPDATE_PANEL_SLIDE( m_pBtnSingleplayer, m_iTargetXSingleplayer, x, -, 0.3f, 0.9f );
+			UPDATE_PANEL_SLIDE( m_pBtnLocalCoop, m_iTargetXLocalCoop, x, -, 0.3f, 0.9f );
 			UPDATE_PANEL_SLIDE( m_pBtnWorkshopShowcase, m_iTargetXWorkshopShowcase, x, -, 0.2f, 0.8f );
 			UPDATE_PANEL_SLIDE( m_pTopLeaderboardEntries[0], m_iTargetXHoIAFLeaderboard[0], x, +, 0.0f, 0.6f );
 			for ( int i = 1; i < NELEMS( m_pTopLeaderboardEntries ); i++ )
@@ -1586,6 +1614,7 @@ void MainMenu::OnThink()
 		MaybeShowTooltip( m_pCommanderProfile, "#rd_main_menu_tip_commander_profile_title", "#rd_main_menu_tip_commander_profile_2024", 1.0f, 0.5f, vgui::Label::a_west );
 #endif
 		MaybeShowTooltip( m_pBtnSingleplayer, "#rd_main_menu_tip_single_player_title", "#rd_main_menu_tip_single_player", 1.0f, 0.5f, vgui::Label::a_west );
+		MaybeShowTooltip( m_pBtnLocalCoop, "#rd_ss_menu", "#rd_ss_menu_tip", 1.0f, 0.5f, vgui::Label::a_west );
 		MaybeShowTooltip( m_pPnlQuickJoinPublic, "#rd_main_menu_tip_quick_join_public_title", "#rd_main_menu_tip_quick_join_public", 1.0f, 0.5f, vgui::Label::a_west );
 		MaybeShowTooltip( m_pPnlQuickJoin, "#rd_main_menu_tip_quick_join_friends_title", "#rd_main_menu_tip_quick_join_friends", 1.0f, 0.5f, vgui::Label::a_west );
 		MaybeShowTooltip( m_pBtnWorkshopShowcase, "#rd_main_menu_tip_workshop_showcase_title", "#rd_main_menu_tip_workshop_showcase", 1.0f, 0.5f, vgui::Label::a_west );
@@ -1703,6 +1732,10 @@ void MainMenu::PaintBackground()
 
 	HUD_SHEET_DRAW_PANEL( m_pBtnMultiplayer, MainMenuSheet, UV_create_lobby );
 	HUD_SHEET_DRAW_PANEL( m_pBtnSingleplayer, MainMenuSheet, UV_singleplayer );
+	if ( m_pBtnLocalCoop->IsVisible() )
+	{
+		HUD_SHEET_DRAW_PANEL( m_pBtnLocalCoop, MainMenuSheet, UV_singleplayer );
+	}
 	{
 		// always draw quick join panel backgrounds (they are moved off the screen when inactive)
 		int x0, y0, x1, y1;
@@ -1769,6 +1802,7 @@ void MainMenu::PaintBackground()
 
 	m_GlowCreateLobby.Update( m_pBtnMultiplayer->GetCurrentState() == BaseModHybridButton::Focus );
 	m_GlowSingleplayer.Update( m_pBtnSingleplayer->GetCurrentState() == BaseModHybridButton::Focus );
+	m_GlowLocalCoop.Update( m_pBtnLocalCoop->GetCurrentState() == BaseModHybridButton::Focus );
 	m_GlowQuickJoinPublic.Update( m_pPnlQuickJoinPublic->HasMouseover() );
 	m_GlowQuickJoinFriends.Update( m_pPnlQuickJoin->HasMouseover() );
 	m_GlowWorkshopShowcase.Update( m_pBtnWorkshopShowcase->GetCurrentState() == BaseModHybridButton::Focus );
@@ -1791,6 +1825,11 @@ void MainMenu::PaintBackground()
 	HUD_SHEET_DRAW_PANEL_ALPHA( m_pBtnSingleplayer, MainMenuAdditive, UV_singleplayer_hover, m_GlowSingleplayer.Get() * flAlphaAdjust );
 	HUD_SHEET_DRAW_PANEL_ALPHA( m_pBtnSingleplayer, MainMenuAdditive, UV_singleplayer_create_lobby_hover, m_GlowCreateLobby.Get() * flAlphaAdjust );
 	HUD_SHEET_DRAW_PANEL_ALPHA( m_pBtnSingleplayer, MainMenuAdditive, UV_singleplayer_quick_join_hover, m_GlowQuickJoinPublic.Get() * flAlphaAdjust );
+
+	if ( m_pBtnLocalCoop->IsVisible() )
+	{
+		HUD_SHEET_DRAW_PANEL_ALPHA( m_pBtnLocalCoop, MainMenuAdditive, UV_singleplayer_hover, m_GlowLocalCoop.Get() * flAlphaAdjust );
+	}
 
 	HUD_SHEET_DRAW_PANEL_ALPHA( m_pPnlQuickJoinPublic, MainMenuAdditive, UV_quick_join_hover, m_GlowQuickJoinPublic.Get() * flAlphaAdjust );
 	HUD_SHEET_DRAW_PANEL_ALPHA( m_pPnlQuickJoinPublic, MainMenuAdditive, UV_quick_join_below_hover, m_GlowQuickJoinFriends.Get() * flAlphaAdjust );
@@ -2000,6 +2039,14 @@ void MainMenu::MaybeShowTooltip( vgui::Panel *pPanel, const char *szTitle, const
 		else
 		{
 			pPanel->GetBounds( x, y, w, t );
+
+			// the tip would cover the button on the right
+			if ( pPanel == m_pBtnSingleplayer && m_pBtnLocalCoop->IsVisible() )
+			{
+				int x2, y2, w2, t2;
+				m_pBtnLocalCoop->GetBounds( x2, y2, w2, t2 );
+				w = x2 + w2 - x;
+			}
 
 			for ( int i = 0; i < NELEMS( m_pBtnEventTimer ); i++ )
 			{
