@@ -131,6 +131,7 @@ void CASWHudOverlayMessages::VidInit()
 
 void CASWHudOverlayMessages::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	VPROF_BUDGET( "CASWHudOverlayMessages::OnThink", VPROF_BUDGETGROUP_ASW_CLIENT );
 	SetPaintEnabled( asw_draw_hud.GetBool() && ASWGameRules() && ASWGameRules()->GetGameState() >= ASW_GS_LAUNCHING );
 
@@ -149,6 +150,7 @@ void CASWHudOverlayMessages::OnThink()
 
 void CASWHudOverlayMessages::ApplySchemeSettings(IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	SetBgColor(Color(0,0,0,0));
 	m_pSpectatingLabel->SetFgColor(Color(255,255,255,255));
@@ -157,6 +159,7 @@ void CASWHudOverlayMessages::ApplySchemeSettings(IScheme *pScheme)
 
 void CASWHudOverlayMessages::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 	int iBorder = ((float) ScreenHeight() / 768.0f) * 8;
 	int iBarHeight = ScreenHeight() * ASW_SPECTATING_BAR_HEIGHT;

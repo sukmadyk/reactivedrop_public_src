@@ -52,6 +52,7 @@ void TechMarineFailPanel::ShowTechFailPanel()
 
 void TechMarineFailPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	m_hFont = pScheme->GetFont( "Default", IsProportional() );
@@ -66,6 +67,7 @@ void TechMarineFailPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void TechMarineFailPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 	
 	int w, t;
@@ -91,6 +93,7 @@ void TechMarineFailPanel::PerformLayout()
 
 void TechMarineFailPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
 	if (!pPlayer || !ASWGameResource())

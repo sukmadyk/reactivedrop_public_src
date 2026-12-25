@@ -119,6 +119,7 @@ void CASWHudHealth::VidInit()
 //-----------------------------------------------------------------------------
 void CASWHudHealth::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int newHealth = 0;
 	C_ASW_Player *local = C_ASW_Player::GetLocalASWPlayer();
 	if ( local )
@@ -218,6 +219,7 @@ void CASWHudHealth::DrawTexturedBox(int x, int y, int wide, int tall, Color colo
 
 void CASWHudHealth::ApplySchemeSettings(IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	SetBgColor(Color(255,255,255,255));
 }

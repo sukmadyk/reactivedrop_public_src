@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "CampaignPanel.h"
 #include "MissionCompleteStatsLine.h"
 #include "vgui_controls/AnimationController.h"
@@ -51,6 +52,7 @@ CampaignMapLocation::CampaignMapLocation(vgui::Panel *parent, const char *name, 
 
 void CampaignMapLocation::ApplySchemeSettings( vgui::IScheme *scheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(scheme);
 	m_pBlueCircle->SetAlpha(128);
 }
@@ -77,6 +79,7 @@ void CampaignMapLocation::ResizeTo(int width, int height)
 
 void CampaignMapLocation::OnMouseReleased(vgui::MouseCode code)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( m_pCampaignPanel && code == MOUSE_LEFT )
 	{
 		m_pCampaignPanel->LocationClicked(m_iMission);
@@ -123,6 +126,7 @@ int CampaignMapLocation::FindNumVotes()
 
 void CampaignMapLocation::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	bool bValid = ValidMissionChoice();
 	if (m_bValidMissionChoice != bValid)
 	{

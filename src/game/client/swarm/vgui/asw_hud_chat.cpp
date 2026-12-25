@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_hud_chat.h"
 #include "hud_macros.h"
 #include "text_message.h"
@@ -91,6 +92,7 @@ void CHudChat::Reset( void )
 
 void CHudChat::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	SetBgColor( Color( 0, 0, 0, 0 ) );
@@ -632,6 +634,7 @@ void CHudChat::SetBriefingPosition( bool bUseBriefingPosition )
 
 void CHudChat::PerformLayout( void )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	//if ( m_bBriefingPosition )

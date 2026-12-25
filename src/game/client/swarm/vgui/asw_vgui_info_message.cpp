@@ -202,6 +202,7 @@ void CASW_VGUI_Info_Message::GetMessagePanelSize(int &w, int &t)
 
 void CASW_VGUI_Info_Message::PerformLayout()
 {			
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int w, t;
 
 	GetMessagePanelSize(w, t);	
@@ -277,6 +278,7 @@ void CASW_VGUI_Info_Message::PerformLayout()
 
 void CASW_VGUI_Info_Message::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	SetPaintBackgroundType(0);
@@ -355,6 +357,7 @@ bool CASW_VGUI_Info_Message::HasMessageImage()
 
 void CASW_VGUI_Info_Message::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	UpdateMessage();
 
 	int x,y,w,t;
@@ -431,6 +434,7 @@ void CASW_VGUI_Info_Message::NotifyServerOfClose()
 
 void CASW_VGUI_Info_Message::OnCommand(char const* command)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if (!Q_strcmp(command, "OkayButton"))
 	{
 		CloseMessage();
@@ -513,6 +517,7 @@ CASW_VGUI_Message_Log::~CASW_VGUI_Message_Log()
 
 void CASW_VGUI_Message_Log::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	Color white(255,255,255,255);
@@ -534,6 +539,7 @@ void CASW_VGUI_Message_Log::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void CASW_VGUI_Message_Log::OnCommand(char const* command)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if (!Q_strncmp(command, "MsgButton", 9))
 	{
 		int index = atoi(command + 9);
@@ -563,6 +569,7 @@ void CASW_VGUI_Message_Log::GetMessagePanelSize(int &w, int &t)
 
 void CASW_VGUI_Message_Log::PerformLayout()
 {	
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	// sizes uses by baseclass
@@ -623,6 +630,7 @@ void CASW_VGUI_Message_Log::UpdateMessage()
 
 void CASW_VGUI_Message_Log::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if (m_pLogButton)

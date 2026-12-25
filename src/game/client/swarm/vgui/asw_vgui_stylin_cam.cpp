@@ -73,6 +73,7 @@ CASW_VGUI_Stylin_Cam::~CASW_VGUI_Stylin_Cam()
 // camera view takes up our full space
 void CASW_VGUI_Stylin_Cam::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int x = ScreenWidth() * 0.01f;
@@ -104,6 +105,7 @@ void CASW_VGUI_Stylin_Cam::PerformLayout()
 
 void CASW_VGUI_Stylin_Cam::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	SetPaintBackgroundType(0);
@@ -166,6 +168,7 @@ bool CASW_VGUI_Stylin_Cam::ShouldShowCommanderFace()
 
 void CASW_VGUI_Stylin_Cam::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !ASWGameRules() )
 		return;
 

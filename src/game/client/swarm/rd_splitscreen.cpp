@@ -2,6 +2,8 @@
 #include "rd_splitscreen.h"
 #include "vgui/controller_focus.h"
 #include <vgui/IPanel.h>
+#include <vgui/IScheme.h>
+#include <vgui/ISurface.h>
 #include <vgui_controls/Controls.h>
 #include <vgui_controls/Frame.h>
 #include "clientmode_asw.h"
@@ -37,28 +39,48 @@ bool RD_IsCursorOver( vgui::Panel *pPanel )
 	return pFocus->m_bHasCursor && CControllerFocus::IsPanelReallyVisible( pPanel ) && pPanel->IsWithin( pFocus->m_nCursorX, pFocus->m_nCursorY );
 }
 
-const char *RD_SwarmSchemeName()
+static vgui::HScheme s_hFullScheme = 0;
+static vgui::HScheme s_hSplitScheme = 0;
+
+vgui::HScheme RD_GetSwarmScheme()
 {
-	return engine->IsSplitScreenActive() ? "SwarmSchemeSplit" : "SwarmSchemeNew";
+	return engine->IsSplitScreenActive() && s_hSplitScheme ? s_hSplitScheme : vgui::scheme()->GetScheme( "SwarmSchemeNew" );
 }
 
 vgui::HScheme RD_LoadSwarmScheme( vgui::Panel *pPanel )
 {
 	if ( !engine->IsSplitScreenActive() )
-		return vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+		return s_hFullScheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
 
 	int nSlot = pPanel ? RD_GetPanelSplitScreenSlot( pPanel->GetVPanel() ) : 0;
 	if ( nSlot == 0 )
 		nSlot = engine->GetActiveSplitScreenPlayerSlot();
 
 	// The engine keeps one copy of a scheme file, sized to the first panel that loads it. All parts have the same height.
-	return vgui::scheme()->LoadSchemeFromFileEx( VGui_GetSplitScreenRootVPANEL( nSlot ), "resource/SwarmSchemeSplit.res", "SwarmSchemeSplit" );
+	return s_hSplitScheme = vgui::scheme()->LoadSchemeFromFileEx( VGui_GetSplitScreenRootVPANEL( nSlot ), "resource/SwarmSchemeSplit.res", "SwarmSchemeSplit" );
 }
+
+// Fonts and sizes with a default value in the code are looked up once in the life of a panel, so they need to be looked up again.
+struct PanelDefaultValues : public vgui::Panel
+{
+	static void Reload( vgui::Panel *pPanel )
+	{
+		void ( vgui::Panel::*pfnInit )( PanelAnimationMap * ) = &PanelDefaultValues::InternalInitDefaultValues;
+		// how the panel looks right now also counts as a value with a default
+		int nAlpha = pPanel->GetAlpha();
+		bool bVisible = pPanel->IsVisible();
+		( pPanel->*pfnInit )( pPanel->GetAnimMap() );
+		pPanel->SetAlpha( nAlpha );
+		pPanel->SetVisible( bVisible );
+	}
+};
 
 static void RD_SwapScheme( vgui::Panel *pPanel, vgui::HScheme hFrom, vgui::HScheme hTo )
 {
 	if ( pPanel->GetScheme() == hFrom )
 		pPanel->SetScheme( hTo );
+
+	PanelDefaultValues::Reload( pPanel );
 
 	for ( int i = 0; i < pPanel->GetChildCount(); i++ )
 	{
@@ -97,6 +119,9 @@ public:
 			if ( IsValidSplitScreenSlot( i ) )
 				Apply( i );
 		}
+
+		// The engine keeps the letters it already drew when a font changes its size, and would draw them scaled.
+		vgui::surface()->ResetFontCaches();
 	}
 
 private:
@@ -109,8 +134,7 @@ private:
 			return;
 
 		vgui::HScheme hNew = RD_LoadSwarmScheme( pViewport );
-		vgui::HScheme hOld = engine->IsSplitScreenActive() ?
-			vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" ) : vgui::scheme()->GetScheme( "SwarmSchemeSplit" );
+		vgui::HScheme hOld = engine->IsSplitScreenActive() ? s_hFullScheme : s_hSplitScheme;
 		if ( hOld )
 			RD_SwapScheme( pViewport, hOld, hNew );
 

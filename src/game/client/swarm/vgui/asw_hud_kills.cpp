@@ -108,6 +108,7 @@ CASWHudKills::CASWHudKills( const char *pElementName ) : CASW_HudElement( pEleme
 
 void CASWHudKills::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !m_pScoresLabel1 )
 	{
 		m_pScoresLabel1 = dynamic_cast<vgui::Label*>( FindChildByName( "ScoresLabel1" ) );
@@ -216,6 +217,7 @@ void CASWHudKills::VidInit()
 
 void CASWHudKills::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	C_AlienSwarm* pRules = ASWGameRules();
 	if ( !pRules || pRules->GetGameState() != ASW_GS_INGAME )
 		return;
@@ -323,6 +325,7 @@ void CASWHudKills::OnThink()
 
 void CASWHudKills::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "resource/UI/HudKills.res" );

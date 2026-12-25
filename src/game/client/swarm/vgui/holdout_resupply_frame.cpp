@@ -59,6 +59,7 @@ Holdout_Resupply_Frame::~Holdout_Resupply_Frame()
 
 void Holdout_Resupply_Frame::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	SetSize( ScreenWidth() + 1, ScreenHeight() + 1 );
 	SetPos( 0,0 );
 
@@ -67,6 +68,7 @@ void Holdout_Resupply_Frame::PerformLayout()
 
 void Holdout_Resupply_Frame::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "resource/UI/HoldoutResupplyFrame.res" );
@@ -74,6 +76,7 @@ void Holdout_Resupply_Frame::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void Holdout_Resupply_Frame::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( !ASWHoldoutMode() )
@@ -90,6 +93,7 @@ void Holdout_Resupply_Frame::OnThink()
 
 void Holdout_Resupply_Frame::OnCommand( const char* command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_strcmp( command, "okay_button" ) )
 	{
 		CLocalPlayerFilter filter;

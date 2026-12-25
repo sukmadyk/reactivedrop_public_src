@@ -8,6 +8,7 @@
 #include "c_asw_game_resource.h"
 #include "clientmode_asw.h"
 #include "asw_hudelement.h"
+#include "rd_splitscreen.h"
 #include <vgui/ILocalize.h>
 #include <vgui_controls/EditablePanel.h>
 #include <vgui_controls/TextImage.h>
@@ -319,7 +320,7 @@ CASWHudCounters::CASWHudCounters( const char *pElementName ) : CASW_HudElement( 
 	SetParent( GetClientMode()->GetViewport() );
 	SetHiddenBits( HIDEHUD_MISCSTATUS );
 
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme( scheme );
 
 	m_pLabel = new vgui::Label( this, "CounterText", "" );
@@ -374,6 +375,7 @@ static void AppendFormatCounter( wchar_t( &wszAllCounters )[N], const wchar_t *w
 
 void CASWHudCounters::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	C_ASW_Player *pLocalPlayer = C_ASW_Player::GetLocalASWPlayer();
 	if ( !pLocalPlayer )
 		return;
@@ -451,6 +453,7 @@ void CASWHudCounters::OnThink()
 
 void CASWHudCounters::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "resource/UI/HudCounters.res" );

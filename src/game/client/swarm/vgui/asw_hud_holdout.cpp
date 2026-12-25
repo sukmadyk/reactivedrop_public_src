@@ -65,12 +65,13 @@ void CASW_Hud_Holdout::VidInit()
 
 void CASW_Hud_Holdout::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	vgui::Panel::ApplySchemeSettings(pScheme);
 }
 
 bool CASW_Hud_Holdout::ShouldDraw( void )
 {
-	if ( !ASWHoldoutMode() )
+	if ( !ASWHoldoutMode() || !RD_ShowsSharedHud() )
 		return false;
 
 	return asw_draw_hud.GetBool() && CASW_HudElement::ShouldDraw();
@@ -78,6 +79,9 @@ bool CASW_Hud_Holdout::ShouldDraw( void )
 
 void CASW_Hud_Holdout::AnnounceNewWave( int nWave, float flDuration )
 {
+	if ( !RD_ShowsSharedHud() )
+		return;
+
 	// Spawn the panel announcing the new wave
 	Holdout_Wave_Announce_Panel *pPanel = new Holdout_Wave_Announce_Panel( this, "HoldoutWaveAnnouncePanel" );
 	pPanel->Init( nWave, flDuration );
@@ -85,6 +89,9 @@ void CASW_Hud_Holdout::AnnounceNewWave( int nWave, float flDuration )
 
 void CASW_Hud_Holdout::ShowWaveScores( int nWave, float flDuration )
 {
+	if ( !RD_ShowsSharedHud() )
+		return;
+
 	// Spawn the panel showing scores for this wave
 	Holdout_Wave_End_Panel *pPanel = new Holdout_Wave_End_Panel( this, "HoldoutWaveEndPanel" );
 	pPanel->Init( nWave, flDuration );

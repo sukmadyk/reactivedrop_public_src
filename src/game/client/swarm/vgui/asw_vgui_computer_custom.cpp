@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_computer_custom.h"
 #include "asw_vgui_computer_frame.h"
 #include "clientmode.h"
@@ -63,6 +64,7 @@ void CASW_VGUI_Computer_Custom::ASWClose()
 
 void CASW_VGUI_Computer_Custom::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int w, t;
@@ -72,6 +74,7 @@ void CASW_VGUI_Computer_Custom::PerformLayout()
 
 void CASW_VGUI_Computer_Custom::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( C_RD_Computer_VScript *pCustom = m_hCustom )

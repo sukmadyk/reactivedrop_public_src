@@ -197,6 +197,7 @@ CampaignPanel::~CampaignPanel()
 // sets the starting positions of the elements in this panel, based on the supplied screen res
 void CampaignPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int width = ScreenWidth();
 	int height = ScreenHeight();
 
@@ -325,6 +326,7 @@ void CampaignPanel::SetLabelPos( int iLabelIndex, int x, int y )
 // advance the campaign screen to the next stage in its animation when the time is hit
 void CampaignPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Briefing() )
 		return;
 
@@ -634,6 +636,7 @@ void CampaignPanel::OnThink()
 
 void CampaignPanel::ApplySchemeSettings( vgui::IScheme *scheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( scheme );
 
 	LoadControlSettings( "resource/ui/campaign_panel.res" );
@@ -1077,6 +1080,7 @@ void CampaignPanel::Paint()
 
 void CampaignPanel::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_stricmp( command, "LaunchButton" ) )
 	{
 		engine->ClientCmd( "cl_forcelaunch" );
@@ -1295,6 +1299,7 @@ void CampaignPanel::UpdateMapGenerationStatus()
 
 void CampaignPanel::OnTick()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnTick();
 
 	if ( ASWGameRules() && ASWGameRules()->GetCurrentVoteType() != ASW_VOTE_NONE )

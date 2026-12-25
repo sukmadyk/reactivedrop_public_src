@@ -29,11 +29,13 @@ CSquad_Inventory_Panel::~CSquad_Inventory_Panel()
 
 void CSquad_Inventory_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 }
 
 void CSquad_Inventory_Panel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	// position our child entries in a vertical list and expand to fit them
@@ -56,6 +58,7 @@ void CSquad_Inventory_Panel::PerformLayout()
 
 void CSquad_Inventory_Panel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	UpdateList();
@@ -221,6 +224,7 @@ void CSquad_Inventory_Panel_Entry::ActivateItem()
 
 void CSquad_Inventory_Panel_Entry::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	m_pMarineNameLabel->SetFgColor( Color( 255, 255, 255, 255 ) );
@@ -232,6 +236,7 @@ void CSquad_Inventory_Panel_Entry::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CSquad_Inventory_Panel_Entry::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int w = YRES( 76 );

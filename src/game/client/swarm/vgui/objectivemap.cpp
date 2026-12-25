@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 
 #include "vgui_controls/ImagePanel.h"
 #include "vgui_controls/TextImage.h"
@@ -77,6 +78,7 @@ ObjectiveMap::~ObjectiveMap()
 
 void ObjectiveMap::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 	
 	if (m_pMapImage)
@@ -97,6 +99,7 @@ void ObjectiveMap::PerformLayout()
 
 void ObjectiveMap::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if (m_bHaveQueuedItem)
@@ -194,6 +197,7 @@ int ObjectiveMap::GetArcSize( void )
 
 void ObjectiveMap::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	SetPaintBackgroundEnabled(true);
 	SetPaintBackgroundType(0);
@@ -668,6 +672,7 @@ void ObjectiveMapDrawingPanel::SendMapLine(int x, int y, bool bInitial)
 
 void ObjectiveMapDrawingPanel::OnMousePressed(vgui::MouseCode code)
 {	
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( code != MOUSE_LEFT )
 		return;
 
@@ -677,6 +682,7 @@ void ObjectiveMapDrawingPanel::OnMousePressed(vgui::MouseCode code)
 
 void ObjectiveMapDrawingPanel::OnMouseReleased(vgui::MouseCode code)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( code != MOUSE_LEFT )
 		return;
 
@@ -691,6 +697,7 @@ void ObjectiveMapDrawingPanel::OnCursorExited()
 
 void ObjectiveMapDrawingPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 
 }
 

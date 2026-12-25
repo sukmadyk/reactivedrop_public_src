@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "ForceReadyPanel.h"
 #include <vgui/vgui.h>
 #include <vgui_controls/Controls.h>
@@ -93,6 +94,7 @@ ForceReadyPanel::~ForceReadyPanel()
 
 void ForceReadyPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	m_pMessage->SetContentAlignment(vgui::Label::a_northwest);
@@ -111,6 +113,7 @@ void ForceReadyPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void ForceReadyPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	SetBounds(0, 0, ScreenWidth(), ScreenHeight());
@@ -139,6 +142,7 @@ void ForceReadyPanel::PerformLayout()
 
 void ForceReadyPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	int nTimeTillForceReady = clamp( static_cast<int>( ( ASWGameRules()->m_fBriefingStartedTime + 30.0f ) - gpGlobals->curtime ), 0, 30 );
@@ -163,6 +167,7 @@ void ForceReadyPanel::OnThink()
 
 void ForceReadyPanel::OnCommand(char const* command)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	//Msg("BriefingOptionsPanel row got command: %s\n", command);
 	if (!strcmp(command, "CancelButton"))
 	{

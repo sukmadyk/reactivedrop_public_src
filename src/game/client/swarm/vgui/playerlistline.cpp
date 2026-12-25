@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include <vgui_controls/ImagePanel.h>
 #include <vgui_controls/Label.h>
 #include <vgui_controls/CheckButton.h>
@@ -78,6 +79,7 @@ PlayerListLine::PlayerListLine(vgui::Panel *parent, const char *name) :
 
 void PlayerListLine::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	color32 white;
@@ -123,6 +125,7 @@ void PlayerListLine::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void PlayerListLine::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	C_ASW_Player *pPlayer = ToASW_Player( UTIL_PlayerByIndex( m_iPlayerIndex ) );
 
 	if ( !Q_stricmp( command, "MuteButton" ) )
@@ -153,6 +156,7 @@ void PlayerListLine::OnCommand( const char *command )
 
 void PlayerListLine::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	float fScale = (ScreenHeight() / 768.0f);
 	int top = 6.0f * fScale;
 	int top_line_height = 16.0f * fScale;
@@ -187,6 +191,7 @@ void PlayerListLine::PerformLayout()
 
 void PlayerListLine::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if (m_iPlayerIndex != -1 && ASWGameResource())
 	{
 		const char *szName = g_PR->GetPlayerName( m_iPlayerIndex );

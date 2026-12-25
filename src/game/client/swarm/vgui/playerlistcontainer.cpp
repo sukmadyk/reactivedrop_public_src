@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "vgui\PlayerListContainer.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -17,6 +18,7 @@ PlayerListContainer::~PlayerListContainer()
 
 void PlayerListContainer::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	SetPaintBackgroundEnabled(false);
@@ -25,6 +27,7 @@ void PlayerListContainer::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void PlayerListContainer::PerformLayout()
 {	
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	//SetPos( ScreenWidth() * 0.15f, ScreenHeight() * 0.07f);
@@ -53,6 +56,7 @@ PlayerListContainerFrame::~PlayerListContainerFrame()
 
 void PlayerListContainerFrame::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	//SetPos( ScreenWidth() * 0.15f, ScreenHeight() * 0.1f);
@@ -62,6 +66,7 @@ void PlayerListContainerFrame::PerformLayout()
 
 void PlayerListContainerFrame::ApplySchemeSettings(vgui::IScheme *scheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(scheme);
 
 	SetPaintBackgroundEnabled(false);

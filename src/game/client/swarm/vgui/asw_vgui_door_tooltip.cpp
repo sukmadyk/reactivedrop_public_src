@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_door_tooltip.h"
 #include "vgui/ISurface.h"
 #include "vgui_controls/TextImage.h"
@@ -48,6 +49,7 @@ CASW_VGUI_Door_Tooltip::~CASW_VGUI_Door_Tooltip()
 
 void CASW_VGUI_Door_Tooltip::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	SetPaintBackgroundType(0);
@@ -67,6 +69,7 @@ void CASW_VGUI_Door_Tooltip::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void CASW_VGUI_Door_Tooltip::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	MDLCACHE_CRITICAL_SECTION();
 	
 	C_ASW_Player* pPlayer = C_ASW_Player::GetLocalASWPlayer();

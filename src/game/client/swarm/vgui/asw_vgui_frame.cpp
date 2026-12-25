@@ -45,6 +45,7 @@ CASW_VGUI_Frame::~CASW_VGUI_Frame()
 
 void CASW_VGUI_Frame::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	m_fScale = ScreenHeight() / 768.0f;
 
 	// allow creator to size and position us?
@@ -68,6 +69,7 @@ void CASW_VGUI_Frame::PerformLayout()
 
 void CASW_VGUI_Frame::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	SetPaintBackgroundType(0);
@@ -94,6 +96,7 @@ void CASW_VGUI_Frame::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void CASW_VGUI_Frame::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int x, y;
 	ASWInput()->GetSimulatedFullscreenMousePos( &x, &y );
 

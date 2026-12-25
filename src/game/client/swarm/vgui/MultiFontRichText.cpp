@@ -2,6 +2,7 @@
 // Original copyright notice: Copyright Valve Corporation, All rights reserved.
 
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "MultiFontRichText.h"
 #include <vgui/IInput.h>
 #include <vgui/ILocalize.h>
@@ -244,6 +245,7 @@ void MultiFontRichText::SetDrawTextOnly()
 //-----------------------------------------------------------------------------
 void MultiFontRichText::ApplySchemeSettings( IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	m_hFontDefault = pScheme->GetFont( "Default", IsProportional() );
@@ -990,6 +992,7 @@ void MultiFontRichText::GenerateRenderStateForTextStreamIndex( int textStreamInd
 //-----------------------------------------------------------------------------
 void MultiFontRichText::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( m_bRecalcLineBreaks )
 	{
 		_recalcSavedRenderState = true;
@@ -1008,6 +1011,7 @@ void MultiFontRichText::OnThink()
 //-----------------------------------------------------------------------------
 void MultiFontRichText::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	// force a Repaint
@@ -1621,6 +1625,7 @@ void MultiFontRichText::OnCursorMoved( int x, int y )
 //-----------------------------------------------------------------------------
 void MultiFontRichText::OnMousePressed( MouseCode code )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( code == MOUSE_LEFT )
 	{
 		// clear current selection
@@ -1667,6 +1672,7 @@ void MultiFontRichText::OnMousePressed( MouseCode code )
 //-----------------------------------------------------------------------------
 void MultiFontRichText::OnMouseReleased( MouseCode code )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	_mouseSelection = false;
 	input()->SetMouseCapture( NULL );
 
@@ -1687,6 +1693,7 @@ void MultiFontRichText::OnMouseReleased( MouseCode code )
 //-----------------------------------------------------------------------------
 void MultiFontRichText::OnMouseDoublePressed( MouseCode code )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !m_bInteractive )
 		return;
 
@@ -1732,6 +1739,7 @@ void MultiFontRichText::OnMouseCaptureLost()
 //-----------------------------------------------------------------------------
 void MultiFontRichText::OnKeyCodeTyped( KeyCode code )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	bool shift = ( input()->IsKeyDown( KEY_LSHIFT ) || input()->IsKeyDown( KEY_RSHIFT ) );
 	bool ctrl = ( input()->IsKeyDown( KEY_LCONTROL ) || input()->IsKeyDown( KEY_RCONTROL ) );
 	bool alt = ( input()->IsKeyDown( KEY_LALT ) || input()->IsKeyDown( KEY_RALT ) );
@@ -1853,6 +1861,7 @@ void MultiFontRichText::OnKeyCodeTyped( KeyCode code )
 //-----------------------------------------------------------------------------
 void MultiFontRichText::OnMouseWheeled( int delta )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	MoveScrollBar( delta );
 }
 

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_fast_reload.h"
 #include "c_asw_player.h"
 #include "c_asw_marine.h"
@@ -30,6 +31,7 @@ CASW_VGUI_Fast_Reload::~CASW_VGUI_Fast_Reload()
 
 void CASW_VGUI_Fast_Reload::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int w, t;
 	GetSize( w, t );
 	m_pBar->SetBounds( 1, 1, w - 2, t - 2 );
@@ -123,6 +125,7 @@ void CASW_VGUI_Fast_Reload::PositionBars( C_ASW_Weapon *pWeapon )
 
 void CASW_VGUI_Fast_Reload::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	SetBgColor( Color( 255, 255, 255, 200 ) );
@@ -147,6 +150,7 @@ void CASW_VGUI_Fast_Reload::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void CASW_VGUI_Fast_Reload::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	SetAlpha( 0 );
 
 	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();

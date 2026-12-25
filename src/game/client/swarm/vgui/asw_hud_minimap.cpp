@@ -677,6 +677,7 @@ CASWHudMinimap::~CASWHudMinimap()
 
 void CASWHudMinimap::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int wide, tall, x, y;
@@ -746,6 +747,7 @@ void CASWHudMinimap::VidInit()
 
 void CASWHudMinimap::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	VPROF_BUDGET( "CASWHudMinimap::OnThink", VPROF_BUDGETGROUP_ASW_CLIENT );
 
 	if ( m_pScanLinePanel )
@@ -799,6 +801,7 @@ void CASWHudMinimap::OnThink()
 
 void CASWHudMinimap::ApplySchemeSettings( IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	SetBgColor( Color( 255, 255, 255, 0 ) );
 

@@ -91,6 +91,7 @@ void ImageButton::SetButtonOverTexture(const char *szFilename)
 
 void ImageButton::OnThink()
 {	
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	// check our label and backdrop are the right sizes
@@ -161,6 +162,7 @@ void ImageButton::SetFont(vgui::HFont font)
 
 void ImageButton::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	if (m_Font == vgui::INVALID_FONT)
 	{
@@ -215,6 +217,7 @@ KeyValues *ImageButton::GetCancelCommand()
 
 void ImageButton::OnMousePressed(vgui::MouseCode code)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if (m_ActivationType == ACTIVATE_ONPRESSED)
 	{
 		if (code == MOUSE_LEFT)
@@ -226,6 +229,7 @@ void ImageButton::OnMousePressed(vgui::MouseCode code)
 
 void ImageButton::OnMouseReleased(vgui::MouseCode code)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if (m_ActivationType == ACTIVATE_ONRELEASED)
 	{
 		if (code == MOUSE_LEFT)

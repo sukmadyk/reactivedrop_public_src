@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "BriefingDialog.h"
 #include <vgui/vgui.h>
 #include <vgui_controls/Controls.h>
@@ -90,6 +91,7 @@ BriefingDialog::~BriefingDialog()
 
 void BriefingDialog::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	m_pMessageBox->SetBgColor(pScheme->GetColor("DarkBlueTrans", Color(0,0,0,128)));
@@ -107,6 +109,7 @@ void BriefingDialog::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void BriefingDialog::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	SetBounds(0, 0, ScreenWidth(), ScreenHeight());
@@ -133,6 +136,7 @@ void BriefingDialog::PerformLayout()
 
 void BriefingDialog::OnCommand(char const* command)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if (!strcmp(command, "CancelButton"))
 	{
 		CLocalPlayerFilter filter;

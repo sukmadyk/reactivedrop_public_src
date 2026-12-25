@@ -360,6 +360,7 @@ void MissionCompletePanel::ShowImageAndPlaySound()
 
 void MissionCompletePanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int width = ScreenWidth();
 	int height = ScreenHeight();
 	SetPos( 0, 0 );
@@ -379,6 +380,7 @@ void MissionCompletePanel::PerformLayout()
 
 void MissionCompletePanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( m_fNextStageTime != 0 && gpGlobals->curtime > m_fNextStageTime )
 	{
 		// go to next stage
@@ -574,6 +576,7 @@ void MissionCompletePanel::UpdateVisibleButtons()
 
 void MissionCompletePanel::ApplySchemeSettings( vgui::IScheme *scheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( scheme );
 
 	LoadControlSettings( "resource/UI/MissionCompletePanel.res" );
@@ -596,6 +599,7 @@ void MissionCompletePanel::ApplySchemeSettings( vgui::IScheme *scheme )
 
 void MissionCompletePanel::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
 	if ( !pPlayer || !ASWGameRules() )
 		return;

@@ -146,6 +146,7 @@ void CASW_Hud_Master::VidInit()
 
 void CASW_Hud_Master::ApplySchemeSettings( IScheme *scheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( scheme );
 
 	m_pLblTimer->SetFont( scheme->GetFont( "DefaultExtraLarge", true ) );
@@ -153,6 +154,7 @@ void CASW_Hud_Master::ApplySchemeSettings( IScheme *scheme )
 
 void CASW_Hud_Master::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
@@ -1488,7 +1490,9 @@ void CASW_Hud_Master::PaintText()
 						surface()->GetTextSize( m_hDefaultFont, pwchKeyName, w, t );
 						surface()->DrawSetTextPos( m_nExtraItem_hotkey_x + m_nMarinePortrait_x - w,
 							m_nExtraItem_hotkey_y + m_nMarinePortrait_y );
-						surface()->DrawUnicodeString( pwchKeyName );
+						// guests have names of controller buttons here, they would cover the name of the weapon
+						if ( !engine->IsSplitScreenActive() || w <= m_nExtraItem_w )
+							surface()->DrawUnicodeString( pwchKeyName );
 					}
 				}
 			}

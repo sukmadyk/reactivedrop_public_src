@@ -178,6 +178,7 @@ void CASWHud3DMarineNames::VidInit()
 
 void CASWHud3DMarineNames::ApplySchemeSettings(IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	SetBgColor(Color(0,0,0,0));
 	//m_hMarineNameFont = ASW_GetDefaultFont(false);
@@ -198,6 +199,7 @@ bool CASWHud3DMarineNames::ShouldDraw( void )
 }
 void CASWHud3DMarineNames::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 	UpdateHealthTooltip();
 }

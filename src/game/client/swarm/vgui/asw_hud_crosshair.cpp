@@ -92,6 +92,7 @@ CASWHudCrosshair::CASWHudCrosshair( const char *pElementName ) :
 
 void CASWHudCrosshair::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	m_pTurretTextTopLeft->SetBounds( YRES( 5 ), YRES( 5 ), YRES( 200 ), YRES( 100 ) );
@@ -102,6 +103,7 @@ void CASWHudCrosshair::PerformLayout()
 
 void CASWHudCrosshair::ApplySchemeSettings( IScheme *scheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( scheme );
 
 	SetPaintBackgroundEnabled( false );
@@ -529,6 +531,7 @@ float CASWHudCrosshair::RescaleProgessForArt( float flProgress )
 
 void CASWHudCrosshair::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
 	if ( !pPlayer )
 		return;

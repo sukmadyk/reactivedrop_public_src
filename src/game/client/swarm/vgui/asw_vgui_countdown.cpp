@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_countdown.h"
 #include "vgui/ISurface.h"
 #include "vgui_controls/TextImage.h"
@@ -51,6 +52,7 @@ CASW_VGUI_Countdown_Panel::CASW_VGUI_Countdown_Panel( vgui::Panel *pParent, cons
 
 void CASW_VGUI_Countdown_Panel::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	LoadControlSettings( "resource/UI/NukeDetonation.res" );
@@ -155,6 +157,7 @@ void CASW_VGUI_Countdown_Panel::SlideOut( float flDelay )
 
 void CASW_VGUI_Countdown_Panel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( m_hCountdownObjective.Get() && m_hCountdownObjective.Get()->GetCountdownFinishTime() != 0 )
 	{
 		if ( !m_pCountdownLabel->IsVisible() )

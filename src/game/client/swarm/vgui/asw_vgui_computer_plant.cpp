@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_computer_plant.h"
 #include "asw_vgui_computer_menu.h"
 #include "vgui/ISurface.h"
@@ -116,6 +117,7 @@ CASW_VGUI_Computer_Plant::~CASW_VGUI_Computer_Plant()
 
 void CASW_VGUI_Computer_Plant::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	m_fScale = ScreenHeight() / 768.0f;
 
 	int w = GetParent()->GetWide();
@@ -244,6 +246,7 @@ void CASW_VGUI_Computer_Plant::ASWInit()
 
 void CASW_VGUI_Computer_Plant::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	SetPaintBackgroundType( 0 );
@@ -404,6 +407,7 @@ void CASW_VGUI_Computer_Plant::ScrollRawTable()
 
 void CASW_VGUI_Computer_Plant::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	SetPos( 0, 0 );
 
 	m_bMouseOverBackButton = false;
@@ -482,6 +486,7 @@ bool CASW_VGUI_Computer_Plant::GetReactorOnline()
 
 void CASW_VGUI_Computer_Plant::OnCommand( char const *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_strcmp( command, "Back" ) )
 	{
 		// fade out and reshow menu

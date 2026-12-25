@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_hud_powerups.h"
 #include "c_asw_player.h"
 #include "c_asw_marine.h"
@@ -30,6 +31,7 @@ CASW_Hud_Powerups::~CASW_Hud_Powerups()
 
 void CASW_Hud_Powerups::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 
 	int w, t;
 	GetSize(w, t);
@@ -110,6 +112,7 @@ void CASW_Hud_Powerups::UpdatePowerupIcon( C_ASW_Marine *pMarine )
 
 void CASW_Hud_Powerups::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	SetBgColor( Color( 255, 255, 255, 200 ) );
@@ -125,6 +128,7 @@ void CASW_Hud_Powerups::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void CASW_Hud_Powerups::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	C_ASW_Marine *pMarine = C_ASW_Marine::GetViewMarine();
 	if ( !pMarine )
 		return;

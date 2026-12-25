@@ -114,6 +114,7 @@ bool CASW_Hud_Squad_Hotbar::ShouldDraw( void )
 
 void CASW_Hud_Squad_Hotbar::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	SetBgColor( Color( 0, 0, 0, 100 ) );
@@ -121,6 +122,7 @@ void CASW_Hud_Squad_Hotbar::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CASW_Hud_Squad_Hotbar::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	// position our child entries in a horizontal list and expand to fit them
@@ -144,6 +146,7 @@ void CASW_Hud_Squad_Hotbar::PerformLayout()
 
 void CASW_Hud_Squad_Hotbar::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	UpdateList();
@@ -578,6 +581,7 @@ void CASW_Hotbar_Entry::ActivateItem()
 
 void CASW_Hotbar_Entry::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	m_pMarineNameLabel->SetFgColor( Color( 168, 168, 192, 255 ) );	
@@ -598,6 +602,7 @@ void CASW_Hotbar_Entry::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CASW_Hotbar_Entry::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int w = YRES( 38); // halfwide, presuming 'extra' sized items
@@ -686,6 +691,7 @@ void CASWSelectOverlayPulse::Initialize()
 //-----------------------------------------------------------------------------
 void CASWSelectOverlayPulse::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( m_pOverlayLabel && gpGlobals->curtime > m_fStartTime )
 	{
 		if ( m_bStarted )

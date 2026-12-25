@@ -6,6 +6,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_input.h"
 
 #include <assert.h>
@@ -100,6 +101,7 @@ void ASWCircularProgressBar::ApplySettings(KeyValues *inResourceData)
 //-----------------------------------------------------------------------------
 void ASWCircularProgressBar::ApplySchemeSettings(IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	SetFgColor(GetSchemeColor("CircularProgressBar.FgColor", pScheme));

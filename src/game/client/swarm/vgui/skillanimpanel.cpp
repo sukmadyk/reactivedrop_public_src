@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "SkillAnimPanel.h"
 #include "vgui/isurface.h"
 
@@ -68,6 +69,7 @@ void SkillAnimPanel::PaintParticle(SpendParticle* p)
 
 void SkillAnimPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 	if (!GetParent())
 		return;
@@ -152,6 +154,7 @@ SpendParticle* SkillAnimPanel::AddParticle(int xPos, int yPos, float xSpeed, flo
 
 void SkillAnimPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	UpdateParticles();
 }
 

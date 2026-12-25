@@ -80,6 +80,7 @@ CASW_VGUI_Computer_Menu::~CASW_VGUI_Computer_Menu()
 
 void CASW_VGUI_Computer_Menu::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	m_fScale = ScreenHeight() / 768.0f;
 
 	int w = GetParent()->GetWide();
@@ -336,6 +337,7 @@ void CASW_VGUI_Computer_Menu::ShowMenu()
 
 void CASW_VGUI_Computer_Menu::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	SetPaintBackgroundType( 0 );
@@ -391,6 +393,7 @@ void CASW_VGUI_Computer_Menu::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CASW_VGUI_Computer_Menu::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int x, y, w, t;
 	GetBounds( x, y, w, t );
 
@@ -876,6 +879,7 @@ void CASW_VGUI_Computer_Menu::DoFadeCurrentPage()
 
 void CASW_VGUI_Computer_Menu::OnCommand( char const *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !strnicmp( command, "Option", 6 ) )
 	{
 		int iControl = atoi( command + 6 );

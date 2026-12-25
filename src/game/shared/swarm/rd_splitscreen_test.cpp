@@ -1,4 +1,7 @@
 #include "cbase.h"
+#ifdef CLIENT_DLL
+#include "hudelement.h"
+#endif
 #include "rd_splitscreen_test.h"
 
 #ifdef RD_SPLITSCREEN_ENABLED
@@ -406,7 +409,7 @@ private:
 			if ( nPlayers == m_nPlayers )
 			{
 				engine->ClientCmd_Unrestricted( "ss_splitmode 1" );
-				SetPhase( NeedsMission() ? PHASE_SELECT : PHASE_CHECK, 1 );
+				SetPhase( m_Checks.Count() ? PHASE_CHECK : PHASE_SELECT, 1 );
 				break;
 			}
 
@@ -496,6 +499,13 @@ private:
 				engine->ClientCmd_Unrestricted( "rd_ss_status" );
 				Msg( "[SS-READY]\n" );
 				s_bLogInput = true;
+				break;
+			}
+
+			const RD_SplitScreenCheck_t *pNext = RD_SplitScreenCheck_t::Find( m_Checks[m_iCheck] );
+			if ( pNext && pNext->m_iGameState == ASW_GS_INGAME && ASWGameRules()->GetGameState() == ASW_GS_BRIEFING )
+			{
+				SetPhase( PHASE_SELECT, 0 );
 				break;
 			}
 
@@ -1059,17 +1069,34 @@ static void CheckInside( vgui::Panel *pPanel, int bx, int by, int bw, int bh, CU
 		vgui::Panel *pChild = pPanel->GetChild( i );
 		if ( !pChild->IsVisible() || pChild->GetAlpha() == 0 )
 			continue;
+		CHudElement *pHudElement = dynamic_cast<CHudElement *>( pChild );
+		if ( pHudElement && !pHudElement->ShouldDraw() )
+			continue;
+		// icons above objects in the world wait in the corner until they are needed
+		if ( !V_strcmp( pPanel->GetName(), "LocatorPanel" ) )
+			continue;
 
 		int x = 0, y = 0, w, h;
 		pChild->LocalToScreen( x, y );
 		pChild->GetSize( w, h );
-		// Overlays span the whole part and more, by design. So does the talking head, which hangs off the bottom even on a full screen.
+		if ( dynamic_cast<CHudElement *>( pPanel ) )
+		{
+			// parts of a HUD element are cut off by the element, the same as on a full screen
+			int px = 0, py = 0, pw, ph;
+			pPanel->LocalToScreen( px, py );
+			pPanel->GetSize( pw, ph );
+			w = MIN( x + w, px + pw ) - MAX( x, px );
+			h = MIN( y + h, py + ph ) - MAX( y, py );
+			x = MAX( x, px );
+			y = MAX( y, py );
+		}
+		// Overlays span the whole part and more, by design.
 		bool bSpansX = x <= bx && x + w >= bx + bw, bSpansY = y <= by && y + h >= by + bh;
 		// labels are often much bigger than their text
 		bool bLabel = dynamic_cast<vgui::Label *>( pChild ) != NULL;
 		bool bOutX = !bSpansX && ( x < bx - 2 || ( bLabel ? x > bx + bw : x + w > bx + bw + 4 ) );
 		bool bOutY = !bSpansY && ( y < by - 2 || ( bLabel ? y > by + bh : y + h > by + bh + 4 ) );
-		if ( w > 0 && h > 0 && ( bOutX || bOutY ) && V_strcmp( pChild->GetName(), "ASWHudStylinCam" ) )
+		if ( w > 0 && h > 0 && ( bOutX || bOutY ) )
 		{
 			if ( ++nOutside <= 8 )
 				strOutside += CFmtStr( " %s/%s(%d,%d %dx%d)", pPanel->GetName(), pChild->GetName(), x - bx, y - by, w, h ).Access();

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include <vgui_controls/ImagePanel.h>
 #include "vgui_controls/AnimationController.h"
 #include <vgui_controls/ImagePanel.h>
@@ -49,6 +50,7 @@ StatsBar::StatsBar(vgui::Panel *parent, const char *name) :
 
 void StatsBar::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	if ( !m_hExternalCounter.Get() )
@@ -74,6 +76,7 @@ void StatsBar::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void StatsBar::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int w, t;
@@ -84,6 +87,7 @@ void StatsBar::PerformLayout()
 
 void StatsBar::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( m_flNextUpdateTime > gpGlobals->curtime )

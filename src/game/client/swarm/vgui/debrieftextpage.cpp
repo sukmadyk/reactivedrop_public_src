@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "DebriefTextPage.h"
 #include "vgui_controls/ImagePanel.h"
 #include "vgui_controls/TextImage.h"
@@ -30,6 +31,7 @@ DebriefTextPage::DebriefTextPage(vgui::Panel *parent, const char *name) : vgui::
 
 void DebriefTextPage::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	SetPaintBackgroundEnabled( false );
@@ -44,6 +46,7 @@ void DebriefTextPage::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void DebriefTextPage::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	m_pBackground->SetBounds( 0, 0, GetWide(), GetTall() );
@@ -53,6 +56,7 @@ void DebriefTextPage::PerformLayout()
 
 void DebriefTextPage::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if (!m_hDebriefStats.Get())
 	{
 		unsigned int c = ClientEntityList().GetHighestEntityIndex();

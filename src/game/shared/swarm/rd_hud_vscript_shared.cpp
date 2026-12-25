@@ -4,6 +4,7 @@
 #include "c_rd_infection_deathmatch_stats.h"
 #include "asw_util_shared.h"
 #include "asw_input.h"
+#include "rd_splitscreen.h"
 #endif
 #include <vgui/IScheme.h>
 #include <vgui/ISurface.h>
@@ -232,7 +233,7 @@ int CRD_HUD_VScript::Script_LookupFont( const char *name )
 	if ( m_bIsPainting )
 		DevWarning( "%s (%s): LookupFont should not be called during Paint!\n", GetDebugClassname(), m_szClientVScript.Get() );
 
-	vgui::HScheme hScheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme hScheme = RD_LoadSwarmScheme();
 	vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( hScheme );
 	Assert( pScheme );
 	if ( !pScheme )

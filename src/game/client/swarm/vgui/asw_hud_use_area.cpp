@@ -96,6 +96,7 @@ void CASWHudCustomPaintPanel::Paint()
 
 void CASWHudCustomPaintPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int w, h;
@@ -167,6 +168,7 @@ void CASWHudUseArea::VidInit()
 
 void CASWHudUseArea::ApplySchemeSettings(IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	//Msg("CASWHudUseArea::ApplySchemeSettings\n");
 	BaseClass::ApplySchemeSettings(pScheme);
 	SetBgColor(Color(0,0,0,0));

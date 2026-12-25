@@ -36,6 +36,7 @@ OutroFrame::OutroFrame(Panel *parent, const char *panelName, bool showTaskbarIco
 
 void OutroFrame::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	SetSize( ScreenWidth() + 1, ScreenHeight() + 1 );
 	SetPos(0,0);	
 }

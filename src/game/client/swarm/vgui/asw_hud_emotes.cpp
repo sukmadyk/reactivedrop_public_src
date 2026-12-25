@@ -97,6 +97,7 @@ CASWHudEmotes::~CASWHudEmotes()
 
 void CASWHudEmotes::ApplySchemeSettings( IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	SetBgColor( Color( 0, 0, 0, 0 ) );
 	SetPaintBackgroundEnabled( false );

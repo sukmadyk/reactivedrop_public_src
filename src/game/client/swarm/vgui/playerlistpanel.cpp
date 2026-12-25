@@ -169,6 +169,7 @@ PlayerListPanel::~PlayerListPanel()
 
 void PlayerListPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	LoadControlSettings( "resource/ui/PlayerListPanel.res" );
@@ -207,6 +208,7 @@ void PlayerListPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void PlayerListPanel::PerformLayout()
 {	
+	RD_SPLITSCREEN_PANEL_GUARD();
 	float fScale = (ScreenHeight() / 768.0f);
 	int border = 12.0f * fScale;
 	int middle_button_width = 160.0f * fScale;
@@ -259,6 +261,7 @@ void PlayerListPanel::PerformLayout()
 
 void PlayerListPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	// make sure we have enough line panels per player and that each line knows the index of the player its displaying
 	int iNumPlayersInGame = 0;
 	bool bNeedsLayout = false;
@@ -615,6 +618,7 @@ void PlayerListPanel::SetShowCurrentVoteElements(bool bVisible)
 
 void PlayerListPanel::OnCommand( char const *cmd )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !V_stricmp( cmd, "NewMissionVote" ) || !V_stricmp( cmd, "NewCampaignVote" ) || !V_stricmp( cmd, "NewSavedVote" ) )
 	{
 		GetParent()->SetVisible( false );

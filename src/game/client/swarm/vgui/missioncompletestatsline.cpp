@@ -71,6 +71,7 @@ MissionCompleteStatsLine::~MissionCompleteStatsLine()
 
 void MissionCompleteStatsLine::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int width = ScreenWidth();
 	int height = ScreenHeight();
 
@@ -108,6 +109,7 @@ void MissionCompleteStatsLine::PerformLayout()
 
 void MissionCompleteStatsLine::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	UpdateLabels();
 	// check tooltips
 	if ( !g_hBriefingTooltip.Get() )
@@ -386,6 +388,7 @@ void MissionCompleteStatsLine::SetMarineIndex( int idx )
 
 void MissionCompleteStatsLine::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );	
 	m_pBGColor = pScheme->GetColor("DarkBlueTrans", Color(0,0,0,64));	
 	
@@ -417,6 +420,7 @@ MissionCompletePlayerStatsLine::MissionCompletePlayerStatsLine(Panel *parent, co
 
 void MissionCompletePlayerStatsLine::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	SetAlpha(0);
 	m_pBGColor = pScheme->GetColor("DarkBlueTrans", Color(0,0,0,64));	
@@ -429,6 +433,7 @@ void MissionCompletePlayerStatsLine::ApplySchemeSettings( vgui::IScheme *pScheme
 
 void MissionCompletePlayerStatsLine::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int w = ScreenWidth() * 0.85f;
 	int h = ScreenHeight() * 0.05f;
 	//SetSize(w, h * 0.9f);
@@ -444,6 +449,7 @@ void MissionCompletePlayerStatsLine::PerformLayout()
 
 void MissionCompletePlayerStatsLine::OnThink()
 {	
+	RD_SPLITSCREEN_PANEL_GUARD();
 	UpdateLabels();
 }
 

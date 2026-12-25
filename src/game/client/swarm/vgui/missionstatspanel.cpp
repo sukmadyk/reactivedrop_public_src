@@ -240,6 +240,7 @@ void MissionStatsPanel::ShowStats(bool bSuccess)
 
 void MissionStatsPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	// why do I have to do this every frame to get the colour to 'stick'?
 	//if (m_pTitle)
 		//m_pTitle->SetFgColor(Color(255,255,255,255));
@@ -361,6 +362,7 @@ void MissionStatsPanel::UpdateStatsLines()
 
 void MissionStatsPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !ASWGameResource() )
 		return;
 
@@ -445,6 +447,7 @@ void MissionStatsPanel::PerformLayout()
 
 void MissionStatsPanel::ApplySchemeSettings( vgui::IScheme *scheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( scheme );	
 	m_LargeFont = scheme->GetFont( "DefaultLarge", IsProportional() );
 	m_DefaultFont = scheme->GetFont( "Default", IsProportional() );

@@ -171,6 +171,7 @@ void CASWHudAmmo::VidInit()
 
 void CASWHudAmmo::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	VPROF_BUDGET( "CASWHudAmmo::OnThink", VPROF_BUDGETGROUP_ASW_CLIENT );	
 
 	if (m_pAmmoList)
@@ -362,6 +363,7 @@ void CASWHudAmmo::HideAmmoDisplay()
 
 void CASWHudAmmo::ApplySchemeSettings(IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);	
 	SetPaintBackgroundEnabled(false);
 	SetBgColor(Color(255,255,255,0));
@@ -387,6 +389,7 @@ void CASWHudAmmo::ApplySchemeSettings(IScheme *pScheme)
 
 void CASWHudAmmo::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();	
 
 	float fScale = (ScreenHeight() / 768.0f) * asw_hud_scale.GetFloat();

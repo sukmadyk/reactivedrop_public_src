@@ -71,16 +71,19 @@ ExperienceStatLine::~ExperienceStatLine()
 
 void ExperienceStatLine::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
 void ExperienceStatLine::OnThink()
 {	
+	RD_SPLITSCREEN_PANEL_GUARD();
 }
 
 
 void ExperienceStatLine::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "resource/UI/ExperienceStatLine.res" );
@@ -312,6 +315,7 @@ MedalStatLine::~MedalStatLine()
 
 void MedalStatLine::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
@@ -325,6 +329,7 @@ BriefingTooltip* MedalStatLine::GetTooltip()
 
 void MedalStatLine::OnThink()
 {	
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( ( m_nMedalIndex != -1 || m_nAchievementIndex != -1 ) && m_bShowTooltip && RD_IsCursorOver( this )
 		&& GetTooltip() && GetTooltip()->GetTooltipPanel()!= this
 		&& IsFullyVisible())
@@ -343,6 +348,7 @@ void MedalStatLine::OnThink()
 
 void MedalStatLine::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "resource/UI/MedalStatLine.res" );

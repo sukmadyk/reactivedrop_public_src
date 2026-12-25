@@ -37,6 +37,7 @@ MedalsTooltip::~MedalsTooltip()
 
 void MedalsTooltip::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 	if (m_pTooltipPanel)
 	{
@@ -55,6 +56,7 @@ void MedalsTooltip::OnThink()
 
 void MedalsTooltip::ApplySchemeSettings(IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	
 	SetZPos(200);
@@ -112,6 +114,7 @@ void MedalsTooltip::SetTooltip(vgui::Panel* pPanel, const char* szMainText, cons
 
 void MedalsTooltip::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 	m_pMainLabel->SetContentAlignment(vgui::Label::a_center);
 	m_pSubLabel->SetContentAlignment(vgui::Label::a_center);

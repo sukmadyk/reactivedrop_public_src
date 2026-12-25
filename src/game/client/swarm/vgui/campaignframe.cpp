@@ -52,6 +52,7 @@ CampaignFrame::~CampaignFrame()
 
 void CampaignFrame::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	SetSize( ScreenWidth() + 1, ScreenHeight() + 1 );
@@ -62,6 +63,7 @@ void CampaignFrame::PerformLayout()
 
 void CampaignFrame::ApplySchemeSettings(vgui::IScheme *scheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(scheme);
 
 	SetPaintBackgroundEnabled(false);

@@ -38,6 +38,7 @@ BriefingTooltip* MedalPanel::GetTooltip()
 
 void MedalPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	m_pMedalIcon->SetShouldScaleImage(true);
@@ -45,6 +46,7 @@ void MedalPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void MedalPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 	
 	m_pMedalIcon->SetBounds(0,0, GetWide(), GetTall());
@@ -52,6 +54,7 @@ void MedalPanel::PerformLayout()
 
 void MedalPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if (m_iMedalIndex!= -1 && m_bShowTooltip && RD_IsCursorOver( this )

@@ -69,6 +69,7 @@ void CFloatingNumber::Initialize( const char *pchText )
 
 void CFloatingNumber::ApplySchemeSettings( vgui::IScheme *scheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( scheme );
 
 	LoadControlSettings( "resource/UI/HudFloatingNumber.res" );
@@ -152,6 +153,7 @@ void CFloatingNumber::PositionWorldSpaceNumber()
 //-----------------------------------------------------------------------------
 void CFloatingNumber::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( m_params.bWorldSpace )
 	{
 		PositionWorldSpaceNumber();

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "rd_vgui_commander_mini_profile.h"
 #include "c_asw_steamstats.h"
 #include "rd_hud_sheet.h"
@@ -43,6 +44,7 @@ CRD_VGUI_Commander_Mini_Profile::~CRD_VGUI_Commander_Mini_Profile()
 
 void CRD_VGUI_Commander_Mini_Profile::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "resource/ui/miniprofile.res" );
@@ -119,6 +121,7 @@ void CRD_VGUI_Commander_Mini_Profile::PaintBackground()
 
 void CRD_VGUI_Commander_Mini_Profile::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( FStrEq( command, "OpenProfile" ) )
 	{
 		BaseModUI::CBaseModFrame *pCaller = BaseModUI::CBaseModPanel::GetSingleton().GetWindow( BaseModUI::CBaseModPanel::GetSingleton().GetActiveWindowType() );
@@ -137,6 +140,7 @@ void CRD_VGUI_Commander_Mini_Profile::OnCommand( const char *command )
 
 void CRD_VGUI_Commander_Mini_Profile::OnMousePressed( vgui::MouseCode code )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( code == MOUSE_LEFT )
 	{
 		OnCommand( "OpenProfile" );
@@ -149,6 +153,7 @@ void CRD_VGUI_Commander_Mini_Profile::OnMousePressed( vgui::MouseCode code )
 
 void CRD_VGUI_Commander_Mini_Profile::OnKeyCodePressed( vgui::KeyCode code )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	switch ( GetBaseButtonCode( code ) )
 	{
 	case KEY_XBUTTON_A:

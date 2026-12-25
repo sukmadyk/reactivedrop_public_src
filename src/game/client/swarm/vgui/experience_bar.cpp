@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include <vgui_controls/Label.h>
 #include "vgui_controls/AnimationController.h"
 #include <vgui_controls/ImagePanel.h>
@@ -64,6 +65,7 @@ void ExperienceBar::UpdateMinMaxes( int nPromotion )
 
 void ExperienceBar::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "resource/UI/ExperienceBar.res" );
@@ -73,11 +75,13 @@ void ExperienceBar::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void ExperienceBar::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
 void ExperienceBar::OnTick()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnTick();
 
 	SetVisible( m_hPlayer.Get() || asw_xp_screen_debug.GetBool() );
@@ -248,6 +252,7 @@ ExperienceBarSmall::ExperienceBarSmall(vgui::Panel *parent, const char *name) :
 
 void ExperienceBarSmall::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "resource/UI/ExperienceBarSmall.res" );

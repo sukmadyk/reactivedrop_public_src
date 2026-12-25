@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "experience_report.h"
 #include "vgui_controls/ImagePanel.h"
 #include "vgui_controls/TextImage.h"
@@ -92,6 +93,7 @@ CExperienceReport::~CExperienceReport()
 
 void CExperienceReport::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	LoadControlSettings( "resource/UI/ExperienceReport.res" );
 
 	BaseClass::ApplySchemeSettings(pScheme);
@@ -104,6 +106,7 @@ void CExperienceReport::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void CExperienceReport::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int x, y, w, h;
@@ -192,6 +195,7 @@ extern ConVar asw_skill;
 
 void CExperienceReport::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	bool bShowCheatsLabel = ASWGameRules() && ASWGameRules()->m_bCheated.Get();
 	if ( bShowCheatsLabel != m_pCheatsUsedLabel->IsVisible() )
 	{

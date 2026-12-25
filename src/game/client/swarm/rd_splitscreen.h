@@ -13,7 +13,12 @@ bool RD_IsCursorOver( vgui::Panel *pPanel );
 
 // SwarmSchemeNew, or SwarmSchemeSplit sized to a player's part of the screen. pPanel can be NULL to use the active player.
 vgui::HScheme RD_LoadSwarmScheme( vgui::Panel *pPanel = NULL );
-const char *RD_SwarmSchemeName();
+// The same scheme without loading it. Loading a scheme again resizes its fonts to the screen size of the moment.
+vgui::HScheme RD_GetSwarmScheme();
+
+// Things that are the same for the whole team (objectives, the talking commander, boss bars, waves) are on the screen once,
+// in the first player's part. Health, ammo, the minimap and windows belong to each player.
+inline bool RD_ShowsSharedHud() { return GET_ACTIVE_SPLITSCREEN_SLOT() == 0; }
 
 // Think, layout, scheme and command functions of panels run as the first player. This switches to the player who owns the panel.
 #define RD_SPLITSCREEN_PANEL_GUARD() ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( RD_GetPanelSplitScreenSlot( GetVPanel() ) )

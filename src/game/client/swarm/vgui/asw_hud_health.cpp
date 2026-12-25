@@ -92,6 +92,7 @@ void CASWHudHealth::VidInit()
 
 void CASWHudHealth::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( asw_door_healthbars.GetInt() == 0 )
 		return;
 
