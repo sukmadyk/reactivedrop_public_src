@@ -734,7 +734,7 @@ CRD_Equipment_WeaponFact::~CRD_Equipment_WeaponFact()
 {
 	GetControllerFocus()->RemoveFromFocusList( m_pSkillIcon );
 
-	BriefingTooltip::Free();
+	BriefingTooltip::Free( this );
 }
 
 void CRD_Equipment_WeaponFact::ApplySchemeSettings( vgui::IScheme *pScheme )
@@ -1080,6 +1080,7 @@ void CRD_Equipment_WeaponFact::PerformLayout()
 
 void CRD_Equipment_WeaponFact::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( m_pSkillIcon->IsCursorOver() || GetControllerFocus()->GetFocusPanel() == m_pSkillIcon )

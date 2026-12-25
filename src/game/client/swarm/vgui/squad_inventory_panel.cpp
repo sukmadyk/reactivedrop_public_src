@@ -24,7 +24,7 @@ CSquad_Inventory_Panel::CSquad_Inventory_Panel( vgui::Panel *pParent, const char
 
 CSquad_Inventory_Panel::~CSquad_Inventory_Panel()
 {
-	BriefingTooltip::Free();
+	BriefingTooltip::Free( this );
 }
 
 void CSquad_Inventory_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
@@ -183,6 +183,7 @@ void CSquad_Inventory_Panel_Entry::UpdateImage()
 
 void CSquad_Inventory_Panel_Entry::ShowTooltip()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !m_hMarine.Get() )
 		return;
 

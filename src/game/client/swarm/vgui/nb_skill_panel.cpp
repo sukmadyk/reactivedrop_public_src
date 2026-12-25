@@ -35,7 +35,7 @@ CNB_Skill_Panel::CNB_Skill_Panel( vgui::Panel *parent, const char *name ) : Base
 
 CNB_Skill_Panel::~CNB_Skill_Panel()
 {
-	BriefingTooltip::Free();
+	BriefingTooltip::Free( this );
 }
 
 void CNB_Skill_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )

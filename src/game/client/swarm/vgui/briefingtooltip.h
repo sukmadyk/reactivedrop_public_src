@@ -45,9 +45,19 @@ public:
 	bool m_bTooltipIgnoresCursor;
 
 	static void EnsureParent( Panel *parent );
-	static void Free();
+	static void Free( Panel *pOwner );	// only the tooltip of the player who has this panel
 };
 
-extern vgui::DHANDLE<BriefingTooltip> g_hBriefingTooltip;
+// The tooltip of the active player.
+class CBriefingTooltipHandle
+{
+public:
+	BriefingTooltip *Get() { return m_hTooltips[GET_ACTIVE_SPLITSCREEN_SLOT()].Get(); }
+	operator BriefingTooltip *() { return Get(); }
+	BriefingTooltip *operator->() { return Get(); }
+
+	vgui::DHANDLE<BriefingTooltip> m_hTooltips[MAX_SPLITSCREEN_PLAYERS];
+};
+extern CBriefingTooltipHandle g_hBriefingTooltip;
 
 #endif // _INCLUDED_BRIEFINGTOOLIP_H

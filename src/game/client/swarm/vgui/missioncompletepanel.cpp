@@ -207,7 +207,7 @@ MissionCompletePanel::MissionCompletePanel( Panel *parent, const char *name, boo
 
 MissionCompletePanel::~MissionCompletePanel()
 {
-	BriefingTooltip::Free();
+	BriefingTooltip::Free( this );
 
 	if ( m_szStatsMusic[0] != '\0' )
 		C_BaseEntity::StopSound( 0, m_szStatsMusic );

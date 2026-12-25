@@ -30,6 +30,7 @@ MedalPanel::MedalPanel(vgui::Panel *parent, const char *name, int iSlot, Briefin
 
 BriefingTooltip* MedalPanel::GetTooltip()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( m_hTooltip.Get() )
 		return m_hTooltip.Get();
 

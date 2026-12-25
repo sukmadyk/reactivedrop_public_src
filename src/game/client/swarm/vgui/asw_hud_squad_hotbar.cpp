@@ -66,7 +66,7 @@ CASW_Hud_Squad_Hotbar::CASW_Hud_Squad_Hotbar( const char *pElementName ) : CASW_
 
 CASW_Hud_Squad_Hotbar::~CASW_Hud_Squad_Hotbar()
 {
-	BriefingTooltip::Free();
+	BriefingTooltip::Free( this );
 }
 
 //-----------------------------------------------------------------------------
@@ -534,6 +534,7 @@ void CASW_Hotbar_Entry::UpdateImage()
 
 void CASW_Hotbar_Entry::ShowTooltip()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !m_hMarine.Get() )
 		return;
 

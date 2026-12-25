@@ -57,6 +57,7 @@
 #include "vgui/campaignpanel.h"
 #include "vgui/nb_button.h"
 #include "vgui/briefingframe.h"
+#include "vgui/briefingtooltip.h"
 #include "vgui/nb_main_panel.h"
 #include "vgui/forcereadypanel.h"
 #include "c_gameinstructor.h"
@@ -2950,6 +2951,34 @@ static bool VerifyPadReady( CFmtStr &strReason )
 	return !s_bReadyBefore && !V_strcmp( s_strReady, "1000000000000" ) && s_bRepeatStopped;
 }
 RD_SPLITSCREEN_CHECK( padready, ASW_GS_BRIEFING, &SetupPadReady, 4.5f, &VerifyPadReady );
+
+//-----------------------------------------------------------------------------
+// tooltips: every player has their own tooltip
+//-----------------------------------------------------------------------------
+static bool VerifyTooltips( CFmtStr &strReason )
+{
+	vgui::Panel *pParents[2];
+	for ( int i = 0; i < 2; i++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( i );
+		pParents[i] = GetClientMode()->GetViewport();
+		BriefingTooltip::EnsureParent( pParents[i] );
+	}
+
+	bool bOwn[2];
+	for ( int i = 0; i < 2; i++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( i );
+		bOwn[i] = g_hBriefingTooltip.Get() && g_hBriefingTooltip->GetParent() == pParents[i];
+	}
+
+	BriefingTooltip::Free( pParents[1] );
+	bool bFirstStayed = g_hBriefingTooltip.Get() != NULL;
+	BriefingTooltip::Free( pParents[0] );
+	strReason.sprintf( "own tooltip: player 1 %d, player 2 %d, player 1 kept it %d", bOwn[0] ? 1 : 0, bOwn[1] ? 1 : 0, bFirstStayed ? 1 : 0 );
+	return bOwn[0] && bOwn[1] && bFirstStayed;
+}
+RD_SPLITSCREEN_CHECK( tooltips, ASW_GS_INGAME, NULL, 0.5f, &VerifyTooltips );
 
 //-----------------------------------------------------------------------------
 // leavesounds: the sounds of the place where a guest was end when they leave, and the others hear theirs

@@ -9,7 +9,7 @@
 
 using namespace vgui;
 
-vgui::DHANDLE<BriefingTooltip> g_hBriefingTooltip;
+CBriefingTooltipHandle g_hBriefingTooltip;
 
 BriefingTooltip::BriefingTooltip( Panel *parent, const char *panelName ) :
 	Panel( parent, panelName )
@@ -25,8 +25,11 @@ BriefingTooltip::BriefingTooltip( Panel *parent, const char *panelName ) :
 
 BriefingTooltip::~BriefingTooltip()
 {
-	if ( g_hBriefingTooltip.Get() == this )
-		g_hBriefingTooltip = NULL;
+	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		if ( g_hBriefingTooltip.m_hTooltips[i].Get() == this )
+			g_hBriefingTooltip.m_hTooltips[i] = NULL;
+	}
 }
 
 void BriefingTooltip::OnThink()
@@ -207,23 +210,25 @@ void BriefingTooltip::PerformLayout()
 
 void BriefingTooltip::EnsureParent( Panel *parent )
 {
-	if ( !g_hBriefingTooltip )
+	vgui::DHANDLE<BriefingTooltip> &hTooltip = g_hBriefingTooltip.m_hTooltips[RD_GetPanelSplitScreenSlot( parent->GetVPanel() )];
+	if ( !hTooltip )
 	{
-		g_hBriefingTooltip = new BriefingTooltip( parent, "BriefingTooltip" );
-		g_hBriefingTooltip->SetScheme( RD_LoadSwarmScheme() );
+		hTooltip = new BriefingTooltip( parent, "BriefingTooltip" );
+		hTooltip->SetScheme( RD_LoadSwarmScheme( parent ) );
 	}
-	else if ( g_hBriefingTooltip->GetParent() != parent )
+	else if ( hTooltip->GetParent() != parent )
 	{
-		g_hBriefingTooltip->SetParent( parent );
+		hTooltip->SetParent( parent );
 	}
 }
 
-void BriefingTooltip::Free()
+void BriefingTooltip::Free( Panel *pOwner )
 {
-	if ( g_hBriefingTooltip )
+	vgui::DHANDLE<BriefingTooltip> &hTooltip = g_hBriefingTooltip.m_hTooltips[RD_GetPanelSplitScreenSlot( pOwner->GetVPanel() )];
+	if ( hTooltip )
 	{
-		g_hBriefingTooltip->SetVisible( false );
-		g_hBriefingTooltip->MarkForDeletion();
-		g_hBriefingTooltip = NULL;
+		hTooltip->SetVisible( false );
+		hTooltip->MarkForDeletion();
+		hTooltip = NULL;
 	}
 }

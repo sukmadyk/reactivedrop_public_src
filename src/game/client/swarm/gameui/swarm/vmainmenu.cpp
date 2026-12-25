@@ -185,7 +185,7 @@ MainMenu::~MainMenu()
 		delete m_pWorkshopTrendingPreview[i];
 	}
 
-	BriefingTooltip::Free();
+	BriefingTooltip::Free( this );
 }
 
 void MainMenu::OpenMainMenuJoinFailed( const char *msg )

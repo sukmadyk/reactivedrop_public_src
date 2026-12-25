@@ -19,7 +19,7 @@ BriefingPropertySheet::BriefingPropertySheet(vgui::Panel *parent, const char *na
 
 BriefingPropertySheet::~BriefingPropertySheet()
 {
-	BriefingTooltip::Free();
+	BriefingTooltip::Free( this );
 	if ( GetControllerFocus() )
 	{
 		for ( int i = 0; i < GetNumPages(); i++ )

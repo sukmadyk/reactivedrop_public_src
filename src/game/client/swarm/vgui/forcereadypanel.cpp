@@ -24,7 +24,8 @@
 vgui::DHANDLE<vgui::Panel> g_hPopupDialog;
 
 ForceReadyPanel::ForceReadyPanel(vgui::Panel *parent, const char *name, const char *message, int iForceReadyType) : vgui::Panel(parent, name)
-{	
+{
+	RD_SPLITSCREEN_PANEL_GUARD();	
 	SetProportional( true );
 	if (g_hPopupDialog.Get())
 	{
@@ -75,6 +76,7 @@ ForceReadyPanel::ForceReadyPanel(vgui::Panel *parent, const char *name, const ch
 
 ForceReadyPanel::~ForceReadyPanel()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if (g_hBriefingTooltip.Get())
 		g_hBriefingTooltip->SetTooltipsEnabled(true);
 

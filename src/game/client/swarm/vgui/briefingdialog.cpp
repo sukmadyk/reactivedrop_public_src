@@ -21,7 +21,8 @@
 BriefingDialog::BriefingDialog(vgui::Panel *parent, const char *name, const char *message,
 		const char *oktext, const char *canceltext, const char *okcmd, const char *cancelcmd)
 				: vgui::Panel(parent, name)
-{	
+{
+	RD_SPLITSCREEN_PANEL_GUARD();	
 	if (g_hBriefingTooltip.Get())
 		g_hBriefingTooltip->SetTooltipsEnabled(false);
 
@@ -73,6 +74,7 @@ BriefingDialog::BriefingDialog(vgui::Panel *parent, const char *name, const char
 
 BriefingDialog::~BriefingDialog()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if (g_hBriefingTooltip.Get())
 		g_hBriefingTooltip->SetTooltipsEnabled(true);
 

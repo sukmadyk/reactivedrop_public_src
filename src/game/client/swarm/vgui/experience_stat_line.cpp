@@ -321,6 +321,7 @@ void MedalStatLine::PerformLayout()
 
 BriefingTooltip* MedalStatLine::GetTooltip()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( m_hTooltip.Get() )
 		return m_hTooltip.Get();
 
