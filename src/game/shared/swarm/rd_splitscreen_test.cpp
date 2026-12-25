@@ -1006,20 +1006,39 @@ static bool VerifyGuestData( CFmtStr &strReason )
 	strReason.sprintf( "slot 0 saves=%d (expected 1), slot 1 saves=%d (expected 0)", bSave0 ? 1 : 0, bSave1 ? 1 : 0 );
 #ifdef CLIENT_DLL
 	// all slots have the same file for the hints that were shown
-	const char *szFile = "save/game_instructor_counts.txt";
-	CUtlBuffer before, after;
-	g_pFullFileSystem->ReadFile( szFile, "MOD", before );
+	const char *szFile = "save/game_instructor_counts.txt", *szMark = "nobody wrote to this file";
+	CUtlBuffer before, mark, after;
+	bool bHadFile = g_pFullFileSystem->ReadFile( szFile, "MOD", before );
+	mark.Put( szMark, V_strlen( szMark ) );
+	g_pFullFileSystem->WriteFile( szFile, "MOD", mark );
+	bool bWantedToWrite = false;
 	{
 		ACTIVE_SPLITSCREEN_PLAYER_GUARD( 1 );
 		C_GameInstructor &instructor = GetGameInstructor();
-		instructor.MarkDisplayed( "Killed By Infestation" );
-		instructor.MarkDisplayed( "Extinguish" );
-		instructor.MarkDisplayed( "Friendly Fire" );
+		static const char *const s_szLessons[] = { "Killed By Infestation", "Extinguish", "Friendly Fire" };
+		for ( int i = 0; i < NELEMS( s_szLessons ); i++ )
+		{
+			CBaseLesson *pLesson = const_cast<CBaseLesson *>( instructor.GetLesson( s_szLessons[i] ) );
+			if ( !pLesson )
+				continue;
+
+			// a hint that was already shown often enough wouldn't cause a write
+			int nOldCount = pLesson->GetDisplayCount();
+			pLesson->SetDisplayCount( 0 );
+			instructor.MarkDisplayed( s_szLessons[i] );
+			bWantedToWrite |= pLesson->GetDisplayCount() == 1;
+			pLesson->SetDisplayCount( nOldCount );
+		}
 		instructor.WriteSaveData();
 	}
 	g_pFullFileSystem->ReadFile( szFile, "MOD", after );
-	bool bSame = before.TellPut() == after.TellPut() && !V_memcmp( before.Base(), after.Base(), before.TellPut() );
-	strReason.AppendFormat( ", player 2 changed the saved hints=%d (expected 0)", bSame ? 0 : 1 );
+	bool bSame = mark.TellPut() == after.TellPut() && !V_memcmp( mark.Base(), after.Base(), mark.TellPut() );
+	if ( bHadFile )
+		g_pFullFileSystem->WriteFile( szFile, "MOD", before );
+	else
+		g_pFullFileSystem->RemoveFile( szFile, "MOD" );
+	strReason.AppendFormat( ", player 2 had hints to save=%d (expected 1), changed the saved hints=%d (expected 0)", bWantedToWrite ? 1 : 0, bSame ? 0 : 1 );
+	bSave0 &= bWantedToWrite;
 	bSave1 |= !bSame;
 #endif
 	return bSave0 && !bSave1;
