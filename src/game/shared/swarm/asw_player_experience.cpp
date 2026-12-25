@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen_test.h"
 
 #ifdef CLIENT_DLL
 	#define CASW_Equip_Req C_ASW_Equip_Req 
@@ -546,7 +547,7 @@ void CASW_Player::AwardExperience()
 	{
 		#if !defined(NO_STEAM)
 		// only upload if Steam is running
-		if ( ShouldSaveProgress() && SteamUserStats() )
+		if ( ShouldSaveProgress() && SteamUserStats() && !RD_SplitScreenTest_BlocksProgress() )
 		{
 			if( GetLocalASWPlayer() == this )
 				g_ASW_Steamstats.PrepStatsForSend( this );
@@ -799,7 +800,7 @@ void CASW_Player::AcceptPromotion()
 	if ( GetPromotion() >= ASW_PROMOTION_CAP )
 		return;
 
-	if ( engine->IsPlayingDemo() || !ShouldSaveProgress() )
+	if ( engine->IsPlayingDemo() || !ShouldSaveProgress() || RD_SplitScreenTest_BlocksProgress() )
 		return;
 
 	m_iExperience = 0;

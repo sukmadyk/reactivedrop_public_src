@@ -5,6 +5,7 @@
 //=============================================================================
 
 #include "cbase.h"
+#include "rd_splitscreen_test.h"
 #include "achievementmgr.h"
 #include "icommandline.h"
 #ifdef CLIENT_DLL
@@ -245,7 +246,7 @@ void CBaseAchievement::IncrementCount()
 
 #if !defined( NO_STEAM )
 		// if this achievement's progress should be stored in Steam, set the steam stat for it
-		if ( StoreProgressInSteam() && SteamUserStats() )
+		if ( StoreProgressInSteam() && SteamUserStats() && !RD_SplitScreenTest_BlocksProgress() )
 		{
 			// Set the Steam stat with the same name as the achievement.  Only cached locally until we upload it.
 			char pszProgressName[1024];
@@ -480,7 +481,7 @@ void CBaseAchievement::EnsureComponentBitSetAndEvaluate( int iBitNumber )
 
 #if !defined( NO_STEAM )
 		// if this achievement's progress should be stored in Steam, set the steam stat for it
-		if ( StoreProgressInSteam() && SteamUserStats() )
+		if ( StoreProgressInSteam() && SteamUserStats() && !RD_SplitScreenTest_BlocksProgress() )
 		{
 			// Set the Steam stat with the same name as the achievement.  Only cached locally until we upload it.
 			char pszProgressName[1024];

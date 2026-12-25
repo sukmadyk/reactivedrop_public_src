@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen_test.h"
 #include "c_asw_steamstats.h"
 #include "c_asw_debrief_stats.h"
 #include "asw_gamerules.h"
@@ -521,6 +522,8 @@ Class_T GetDamagingWeaponClassFromName( const char *szClassName )
 
 static void __MsgFunc_RDAlienKillStat( bf_read &msg )
 {
+	if ( RD_SplitScreenTest_BlocksProgress() ) return;
+
 	short iAlienClass = msg.ReadShort();
 	CFmtStr szApiName;
 	if ( iAlienClass == -1 )
@@ -555,6 +558,8 @@ extern void CheckDeathTypeCount();
 
 static void __MsgFunc_RDCauseOfDeath( bf_read &msg )
 {
+	if ( RD_SplitScreenTest_BlocksProgress() ) return;
+
 	RD_Cause_of_Death_t iCause = ( RD_Cause_of_Death_t )msg.ReadShort();
 	Assert( iCause >= DEATHCAUSE_UNKNOWN && iCause < DEATHCAUSE_COUNT );
 	if ( iCause < DEATHCAUSE_UNKNOWN || iCause >= DEATHCAUSE_COUNT )
@@ -790,6 +795,8 @@ bool CASW_Steamstats::FetchStats( CSteamID playerSteamID, CASW_Player *pPlayer )
 
 void CASW_Steamstats::PrepStatsForSend( CASW_Player *pPlayer )
 {
+	if ( RD_SplitScreenTest_BlocksProgress() ) return;
+
 	if( !SteamUserStats() )
 		return;
 
@@ -1713,6 +1720,8 @@ void CASW_Steamstats::PrepStatsForSend_Leaderboard( CASW_Player *pPlayer, bool b
 
 void CASW_Steamstats::LeaderboardFindResultCallback( LeaderboardFindResult_t *pResult, bool bIOFailure )
 {
+	if ( RD_SplitScreenTest_BlocksProgress() ) return;
+
 	if ( bIOFailure || !pResult->m_bLeaderboardFound )
 	{
 		engine->ServerCmd( "cl_leaderboard_ready\n" );
@@ -1744,6 +1753,8 @@ void CASW_Steamstats::LeaderboardFindResultCallback( LeaderboardFindResult_t *pR
 
 void CASW_Steamstats::LeaderboardDifficultyFindResultCallback( LeaderboardFindResult_t *pResult, bool bIOFailure )
 {
+	if ( RD_SplitScreenTest_BlocksProgress() ) return;
+
 	if ( bIOFailure || !pResult->m_bLeaderboardFound )
 	{
 		if ( asw_stats_leaderboard_debug.GetBool() )

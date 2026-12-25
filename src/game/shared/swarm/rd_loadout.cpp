@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen_test.h"
 #include "rd_loadout.h"
 #include "fmtstr.h"
 #ifdef CLIENT_DLL
@@ -351,7 +352,7 @@ namespace ReactiveDropLoadout
 
 		ConVarRef cl_cloud_settings{ "cl_cloud_settings" };
 		ISteamRemoteStorage *pSteamRemoteStorage = SteamRemoteStorage();
-		if ( ( cl_cloud_settings.GetInt() & STEAMREMOTESTORAGE_CLOUD_SAVED_LOADOUTS ) && pSteamRemoteStorage )
+		if ( ( cl_cloud_settings.GetInt() & STEAMREMOTESTORAGE_CLOUD_SAVED_LOADOUTS ) && pSteamRemoteStorage && !RD_SplitScreenTest_BlocksProgress() )
 		{
 			CUtlBuffer buf;
 			pKV->RecursiveSaveToFile( buf, 0 );

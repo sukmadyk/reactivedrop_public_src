@@ -63,7 +63,7 @@ foreach ( $group in $selected | Group-Object { "$( $_.Start ) $( $_.Map ) $( $_.
 	[IO.File]::WriteAllText( "$GameDir\reactivedrop\cfg\splitscreen_test.cfg", "joystick 0`nrd_ss_autotest $( $first.Players ) $( $names -join ' ' )`n" )
 
 	# -insecure, sv_cheats and cl_cloud_settings 0 keep test results and settings away from the Steam account.
-	$gameArgs = "-game reactivedrop -insecure -override_vpk -condebug -novid -windowed -w 1280 -h 720 +cl_cloud_settings 0 +sv_cheats 1 +exec splitscreen_test.cfg +map $( $first.Map )"
+	$gameArgs = "-game reactivedrop -insecure -rd_ss_nosave -override_vpk -condebug -novid -windowed -w 1280 -h 720 +cl_cloud_settings 0 +sv_cheats 1 +exec splitscreen_test.cfg +map $( $first.Map )"
 	$process = Start-Process "$GameDir\reactivedrop.exe" -WorkingDirectory $GameDir -ArgumentList $gameArgs -PassThru
 	$watch = [Diagnostics.Stopwatch]::StartNew()
 	$done = $false

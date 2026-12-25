@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen_test.h"
 #include "mathlib/mathlib.h"
 #include "util_shared.h"
 //#include "model_types.h"
@@ -273,7 +274,7 @@ public:
 
 		C_ASW_Marine *pMarine = C_ASW_Marine::AsMarine( pUser );
 		// sanity check
-		if ( engine->IsPlayingDemo() || !pMarine || !pMarine->IsInhabited() || !pMarine->GetCommander() || !pMarine->GetCommander()->IsLocalPlayer() || !ASWGameRules() || ASWGameRules()->m_bCheated )
+		if ( engine->IsPlayingDemo() || !pMarine || !pMarine->IsInhabited() || !pMarine->GetCommander() || !pMarine->GetCommander()->IsLocalPlayer() || !ASWGameRules() || ASWGameRules()->m_bCheated || RD_SplitScreenTest_BlocksProgress() )
 			return false;
 
 		ISteamInventory *pSteamInventory = SteamInventory();

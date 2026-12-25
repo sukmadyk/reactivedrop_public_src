@@ -160,6 +160,15 @@ bool RD_SplitScreenTest_GetFakeEngineAxis( int nJoystick, float &flValue )
 	return true;
 }
 
+// stays set until the game exits
+static bool s_bBlockProgress;
+
+bool RD_SplitScreenTest_BlocksProgress()
+{
+	// the command line covers the time before the first test command
+	return s_bBlockProgress || CommandLine()->CheckParm( "-rd_ss_nosave" );
+}
+
 static bool s_bLogInput;
 static CUtlVector<CUtlString> s_LoggedInput;
 
@@ -264,6 +273,7 @@ public:
 
 	void Start( int nPlayers, const CCommand &args, int iFirstCheck )
 	{
+		s_bBlockProgress = true;
 		m_Checks.Purge();
 		for ( int i = iFirstCheck; i < args.ArgC(); i++ )
 			m_Checks.AddToTail( args[i] );
@@ -541,6 +551,7 @@ CON_COMMAND_F( rd_ss_check, "<check>: run a split-screen check in the current ga
 		return;
 	}
 
+	s_bBlockProgress = true;
 	s_Runner.Start( args[1] );
 }
 

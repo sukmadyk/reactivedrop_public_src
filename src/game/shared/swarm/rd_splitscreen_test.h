@@ -44,6 +44,11 @@ bool RD_SplitScreenTest_GetFakeEngineAxis( int nJoystick, float &flValue );
 
 // After rd_ss_play, prints each kind of controller input that a player gets, once.
 void RD_SplitScreenTest_LogInput( int nSlot, const char *szInput );
+
+// Test runs must not write anything to the Steam account or the medal store, not even for the first player.
+bool RD_SplitScreenTest_BlocksProgress();
+#else
+inline bool RD_SplitScreenTest_BlocksProgress() { return false; }	// shared code, the server has nothing to block
 #endif
 
 #elif defined( CLIENT_DLL )
@@ -53,5 +58,6 @@ inline bool RD_SplitScreenTest_GetFakeMouse( int &x, int &y ) { return false; }
 inline bool RD_SplitScreenTest_MoveFakeMouse( int x, int y ) { return false; }
 inline bool RD_SplitScreenTest_GetFakeEngineAxis( int nJoystick, float &flValue ) { return false; }
 inline void RD_SplitScreenTest_LogInput( int nSlot, const char *szInput ) {}
+inline bool RD_SplitScreenTest_BlocksProgress() { return false; }
 
 #endif

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen_test.h"
 #include "rd_inventory_shared.h"
 #include "rd_crafting_defs.h"
 #include "rd_lobby_utils.h"
@@ -368,6 +369,9 @@ public:
 
 	bool TryCraftAuto( ISteamInventory *pInventory, const RD_Crafting_Recipe_Variant &recipe )
 	{
+#ifdef CLIENT_DLL
+		if ( RD_SplitScreenTest_BlocksProgress() ) return false;
+#endif
 		SteamItemDef_t output[1] = { recipe.m_ExchangeItem };
 		uint32_t outputqty[1] = { 1 };
 		CUtlVector<SteamItemInstanceID_t> input;
@@ -1764,6 +1768,9 @@ public:
 	}
 	void InitDynamicPropertiesAndShowcase( CraftItemTask_t *pTask, BaseModUI::ItemShowcase::Mode_t iMode, bool bCheckPreferences = false, bool bSilenceNotification = false, bool bIsRetry = false )
 	{
+#ifdef CLIENT_DLL
+		if ( RD_SplitScreenTest_BlocksProgress() ) return;
+#endif
 		GET_INVENTORY_OR_BAIL;
 
 		SteamInventoryUpdateHandle_t hUpdate = k_SteamInventoryUpdateHandleInvalid;
@@ -2469,6 +2476,9 @@ public:
 #ifdef RD_7A_DROPS
 	void PickUpCraftingMaterialAtLocation( int iLocation, RD_Crafting_Material_t eMaterial )
 	{
+#ifdef CLIENT_DLL
+		if ( RD_SplitScreenTest_BlocksProgress() ) return;
+#endif
 		GET_INVENTORY_OR_BAIL;
 
 		Assert( iLocation >= 0 && iLocation < RD_MAX_CRAFTING_MATERIAL_SPAWN_LOCATIONS );
@@ -2521,6 +2531,9 @@ public:
 
 	void PickUpCraftingMaterialAssist( RD_Crafting_Material_t eMaterial )
 	{
+#ifdef CLIENT_DLL
+		if ( RD_SplitScreenTest_BlocksProgress() ) return;
+#endif
 		GET_INVENTORY_OR_BAIL;
 
 		Assert( eMaterial > RD_CRAFTING_MATERIAL_NONE && eMaterial < NUM_RD_CRAFTING_MATERIAL_TYPES );
@@ -2637,6 +2650,9 @@ static void WriteInventoryCacheHelper()
 #ifdef CLIENT_DLL
 static void RD_Equipped_Item_Changed( IConVar *var, const char *pOldValue, float flOldValue )
 {
+#ifdef CLIENT_DLL
+	if ( RD_SplitScreenTest_BlocksProgress() ) return;
+#endif
 	s_RD_Inventory_Manager.ValidatePlayerEquipmentResult( true );
 
 	if ( ReactiveDropInventory::CheckMedalEquipCache() )
@@ -3517,6 +3533,9 @@ namespace ReactiveDropInventory
 #ifdef CLIENT_DLL
 	void AddPromoItem( SteamItemDef_t id )
 	{
+#ifdef CLIENT_DLL
+		if ( RD_SplitScreenTest_BlocksProgress() ) return;
+#endif
 		GET_INVENTORY_OR_BAIL;
 
 		pInventory->AddPromoItem( s_RD_Inventory_Manager.AddCraftItemTask( CRAFT_PROMO ), id );
@@ -3524,6 +3543,9 @@ namespace ReactiveDropInventory
 
 	void RequestGenericPromoItems()
 	{
+#ifdef CLIENT_DLL
+		if ( RD_SplitScreenTest_BlocksProgress() ) return;
+#endif
 		GET_INVENTORY_OR_BAIL;
 
 		pInventory->GrantPromoItems( s_RD_Inventory_Manager.AddCraftItemTask( CRAFT_PROMO ) );
@@ -3531,6 +3553,9 @@ namespace ReactiveDropInventory
 
 	void CheckPlaytimeItemGenerators()
 	{
+#ifdef CLIENT_DLL
+		if ( RD_SplitScreenTest_BlocksProgress() ) return;
+#endif
 #if defined( RD_7A_DROPS ) || defined( RD_7A_DROPS_PRE )
 		GET_INVENTORY_OR_BAIL;
 
@@ -3546,6 +3571,9 @@ namespace ReactiveDropInventory
 
 	void CommitDynamicProperties()
 	{
+#ifdef CLIENT_DLL
+		if ( RD_SplitScreenTest_BlocksProgress() ) return;
+#endif
 		s_RD_Inventory_Manager.CommitDynamicProperties();
 	}
 
@@ -3677,6 +3705,9 @@ namespace ReactiveDropInventory
 
 	bool CheckMedalEquipCache()
 	{
+#ifdef CLIENT_DLL
+		if ( RD_SplitScreenTest_BlocksProgress() ) return false;
+#endif
 		ISteamUtils *pUtils = SteamUtils();
 		Assert( pUtils );
 		// If we're not running as Alien Swarm: Reactive Drop (for example, if we're a mod or running through the SDK), don't check the medal cache because we'll fail.
@@ -3731,6 +3762,9 @@ namespace ReactiveDropInventory
 
 	void ChangeItemStyle( SteamItemInstanceID_t id, int iStyle )
 	{
+#ifdef CLIENT_DLL
+		if ( RD_SplitScreenTest_BlocksProgress() ) return;
+#endif
 		GET_INVENTORY_OR_BAIL;
 
 		SteamInventoryUpdateHandle_t hUpdate = pInventory->StartUpdateProperties();
@@ -3784,6 +3818,9 @@ namespace ReactiveDropInventory
 
 	void CommitNotificationSeen()
 	{
+#ifdef CLIENT_DLL
+		if ( RD_SplitScreenTest_BlocksProgress() ) return;
+#endif
 		GET_INVENTORY_OR_BAIL;
 
 		if ( s_RD_Inventory_Manager.m_QueuedNotificationSeen.Count() == 0 )
@@ -3852,6 +3889,9 @@ namespace ReactiveDropInventory
 
 	void DeleteNotificationItem( SteamItemInstanceID_t id )
 	{
+#ifdef CLIENT_DLL
+		if ( RD_SplitScreenTest_BlocksProgress() ) return;
+#endif
 		GET_INVENTORY_OR_BAIL;
 
 		const ItemInstance_t *pCached = GetLocalItemCache( id );
