@@ -50,6 +50,9 @@ void RD_SplitScreenTest_LogGlyph( int nSlot, const char *szKey, int nTall );
 bool RD_SplitScreenTest_BlocksProgress();
 #else
 inline bool RD_SplitScreenTest_BlocksProgress() { return false; }	// shared code, the server has nothing to block
+
+// Checks that are started with +map need guests outside of local co-op.
+bool RD_SplitScreenTest_AllowsGuests();
 #endif
 
 #elif defined( CLIENT_DLL )
@@ -65,5 +68,6 @@ inline bool RD_SplitScreenTest_BlocksProgress() { return false; }
 #else
 
 inline bool RD_SplitScreenTest_BlocksProgress() { return false; }
+inline bool RD_SplitScreenTest_AllowsGuests() { return false; }
 
 #endif

@@ -25,6 +25,9 @@ IMPLEMENT_CLIENTCLASS_DT( C_ASW_Game_Resource, DT_ASW_Game_Resource, CASW_Game_R
 	RecvPropBool( RECVINFO( m_bOneMarineEach ) ),
 	RecvPropInt( RECVINFO( m_iMaxMarines ) ),
 	RecvPropBool( RECVINFO( m_bOfflineGame ) ),
+#ifdef RD_SPLITSCREEN_ENABLED
+	RecvPropBool( RECVINFO( m_bLocalCoopGame ) ),
+#endif
 
 	// marine skills
 	RecvPropArray( RecvPropInt( RECVINFO( m_iSkillSlot0[0] ) ), m_iSkillSlot0 ),

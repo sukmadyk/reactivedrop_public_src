@@ -30,6 +30,9 @@ IMPLEMENT_SERVERCLASS_ST( CASW_Game_Resource, DT_ASW_Game_Resource )
 	SendPropBool( SENDINFO( m_bOneMarineEach ) ),
 	SendPropInt( SENDINFO( m_iMaxMarines ) ),
 	SendPropBool( SENDINFO( m_bOfflineGame ) ),
+#ifdef RD_SPLITSCREEN_ENABLED
+	SendPropBool( SENDINFO( m_bLocalCoopGame ) ),
+#endif
 
 	// marine skills
 	SendPropArray( SendPropInt( SENDINFO_ARRAY( m_iSkillSlot0 ), 3, SPROP_UNSIGNED ), m_iSkillSlot0 ),
@@ -79,6 +82,7 @@ END_DATADESC()
 CASW_Game_Resource *g_pASWGameResource = NULL;
 
 extern bool g_bOfflineGame;
+extern bool g_bLocalCoopGame;
 
 int CASW_Game_Resource::s_nNumConsecutiveFailures = 0;
 bool CASW_Game_Resource::s_bLeaderGivenDifficultySuggestion = false;
@@ -119,6 +123,9 @@ CASW_Game_Resource::CASW_Game_Resource()
 	}
 
 	m_bOfflineGame = g_bOfflineGame;
+#ifdef RD_SPLITSCREEN_ENABLED
+	m_bLocalCoopGame = g_bLocalCoopGame;
+#endif
 	m_iCampaignGame = 0;
 	m_szCampaignSaveName[0] = '\0';
 	// query map's launch options to see if we're in campaign mode

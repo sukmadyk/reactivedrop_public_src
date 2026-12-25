@@ -1544,6 +1544,12 @@ void CASW_Steamstats::PrepStatsForSend_Leaderboard( CASW_Player *pPlayer, bool b
 		return;
 	}
 
+	// nothing goes to the leaderboards, and C_ASW_Player::AwardExperience tells the server not to wait
+	if ( ASWGameResource()->IsLocalCoopGame() )
+	{
+		return;
+	}
+
 #ifdef RD_7A_WEAPONS
 #ifdef RD_DISABLE_ALL_RELEASE_FLAGS
 #error This should be disabled for release!

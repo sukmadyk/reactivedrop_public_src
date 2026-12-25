@@ -545,6 +545,13 @@ void CASW_Player::AwardExperience()
 #ifdef CLIENT_DLL
 	if ( IsLocalPlayer() && !engine->IsPlayingDemo() )
 	{
+		if ( ASWGameResource() && ASWGameResource()->IsLocalCoopGame() )
+		{
+			// the server waits for the scores of all players before it shows the leaderboard
+			ACTIVE_SPLITSCREEN_PLAYER_GUARD( GetSplitScreenPlayerSlot() );
+			engine->ServerCmd( "cl_leaderboard_ready\n" );
+		}
+
 		#if !defined(NO_STEAM)
 		// only upload if Steam is running
 		if ( ShouldSaveProgress() && SteamUserStats() && !RD_SplitScreenTest_BlocksProgress() )

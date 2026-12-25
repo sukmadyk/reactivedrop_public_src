@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen_test.h"
 #include "ammodef.h"
 
 #ifdef CLIENT_DLL
@@ -2002,6 +2003,24 @@ void CAlienSwarm::StartTutorial( CASW_Player *pPlayer )
 	StartMission();	// spawns marines and causes game state to go into ASW_GS_INGAME
 }
 
+void CAlienSwarm::MakeRoomForGuest( CASW_Player *pGuest )
+{
+	CASW_Game_Resource *pGameResource = ASWGameResource();
+	if ( !pGameResource || GetGameState() != ASW_GS_BRIEFING || pGameResource->m_iNumMarinesSelected < pGameResource->m_iMaxMarines || pGameResource->GetNumMarines( pGuest ) > 0 )
+		return;
+
+	// the first marine of each player is the one they are going to play
+	for ( int i = pGameResource->GetMaxMarineResources() - 1; i >= 0; i-- )
+	{
+		CASW_Marine_Resource *pMR = pGameResource->GetMarineResource( i );
+		if ( pMR && pMR != pGameResource->GetFirstMarineResourceForPlayer( pMR->GetCommander() ) )
+		{
+			pGameResource->DeleteMarineResource( pMR );
+			return;
+		}
+	}
+}
+
 void CAlienSwarm::ReserveMarines()
 {
 	// flag marines as reserved if a commander was using them last mission
@@ -2011,7 +2030,7 @@ void CAlienSwarm::ReserveMarines()
 		return;
 
 	// don't do reserving in singleplayer
-	if ( pGameResource->IsOfflineGame() )
+	if ( pGameResource->IsOfflineGame() || pGameResource->IsLocalCoopGame() )
 		return;
 
 	bool bAnyReserved = false;
@@ -2085,6 +2104,8 @@ void CAlienSwarm::PlayerSpawn( CBasePlayer *pPlayer )
 		else
 		{
 			AutoSelectMarines( pASWPlayer );
+			if ( pASWPlayer->IsSplitScreenPlayer() )
+				MakeRoomForGuest( pASWPlayer );
 		}
 	}
 
@@ -2112,6 +2133,8 @@ void CAlienSwarm::PlayerSpawn( CBasePlayer *pPlayer )
 	}
 }
 
+extern bool g_bLocalCoopGame;
+
 bool CAlienSwarm::ClientConnected( edict_t *pEntity, const char *pszName, const char *pszAddress, char *reject, int maxrejectlen )
 {	
 #ifndef CLIENT_DLL
@@ -2122,6 +2145,13 @@ bool CAlienSwarm::ClientConnected( edict_t *pEntity, const char *pszName, const 
 		highres_timer_set( rd_dedicated_high_resolution_timer_ms.GetFloat() );
 	}
 #endif
+
+	bool bSplitScreenPlayer = engine->IsSplitScreenPlayer( ENTINDEX( pEntity ) );
+	if ( !RD_CanClientConnect( pszAddress, bSplitScreenPlayer, g_bLocalCoopGame || ( bSplitScreenPlayer && RD_SplitScreenTest_AllowsGuests() ) ) )
+	{
+		V_strncpy( reject, "Local co-op game", maxrejectlen );
+		return false;
+	}
 
 	GetVoiceGameMgr()->ClientConnected( pEntity );
 

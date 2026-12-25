@@ -233,7 +233,7 @@ void CNB_Main_Panel::OnThink()
 		}
 	}
 
-	m_pFriendsButton->SetVisible( ! ( ASWGameResource() && ASWGameResource()->IsOfflineGame() ) );
+	m_pFriendsButton->SetVisible( ! ( ASWGameResource() && ( ASWGameResource()->IsOfflineGame() || ASWGameResource()->IsLocalCoopGame() ) ) );
 	m_pChatButton->SetVisible( gpGlobals->maxClients > 1 );
 	m_pVoteButton->SetVisible( gpGlobals->maxClients > 1 );
 	m_pLeaderboardButton->SetVisible( gpGlobals->maxClients > 1 && !ASWDeathmatchMode() && UTIL_RD_GetCurrentLobbyID().IsValid() );

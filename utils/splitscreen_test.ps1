@@ -42,6 +42,13 @@ $Checks = @(
 	@{ Name = 'hacking'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	# ends the mission, so it has to stay behind the other checks with the same number of players
 	@{ Name = 'results'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	# localcoop and offline start a session from the main menu
+	@{ Name = 'solo'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'offline' }
+	@{ Name = 'session'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'makeroom'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'pause'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	# ends the mission
+	@{ Name = 'scores'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 )
 
 if ( !$GameDir ) { $GameDir = [Environment]::GetEnvironmentVariable( 'RD_SPLIT_TEST_DIR', 'User' ) }
@@ -73,14 +80,21 @@ foreach ( $group in $selected | Group-Object { "$( $_.Start ) $( $_.Map ) $( $_.
 
 	# Controllers are disabled in the settings of the first player. Guests have to be able to use them anyway.
 	# The engine passes only one argument to commands on the command line, so the command goes to a config file.
-	[IO.File]::WriteAllText( "$GameDir\reactivedrop\cfg\splitscreen_test.cfg", "joystick 0`nrd_ss_autotest $( $first.Players ) $( $names -join ' ' )`n" )
+	$commands = "joystick 0`nrd_ss_autotest $( $first.Players ) $( $names -join ' ' )`n"
+	$startMap = "+map $( $first.Map )"
+	if ( $first.Start -ne 'map' )
+	{
+		$commands += "rd_ss_start_session jacob $( $first.Map ) $( $first.Start )`n"
+		$startMap = ''
+	}
+	[IO.File]::WriteAllText( "$GameDir\reactivedrop\cfg\splitscreen_test.cfg", $commands )
 
 	# -insecure, sv_cheats and cl_cloud_settings 0 keep test results and settings away from the Steam account.
-	$gameArgs = "-game reactivedrop -insecure -rd_ss_nosave -override_vpk -condebug -novid -windowed -w 1280 -h 720 +cl_cloud_settings 0 +sv_cheats 1 +exec splitscreen_test.cfg +map $( $first.Map )"
+	$gameArgs = "-game reactivedrop -insecure -rd_ss_nosave -override_vpk -condebug -novid -windowed -w 1280 -h 720 +cl_cloud_settings 0 +sv_cheats 1 +exec splitscreen_test.cfg $startMap"
 	$process = Start-Process "$GameDir\reactivedrop.exe" -WorkingDirectory $GameDir -ArgumentList $gameArgs -PassThru
 	$watch = [Diagnostics.Stopwatch]::StartNew()
 	$done = $false
-	while ( !$done -and !$process.HasExited -and $watch.Elapsed.TotalSeconds -lt $TimeoutSeconds )
+	while ( !$done -and !$process.HasExited -and $watch.Elapsed.TotalSeconds -lt $TimeoutSeconds + 15 * $names.Count )
 	{
 		Start-Sleep -Milliseconds 500
 		$done = @( Read-Log ) -contains '[SS-DONE]'

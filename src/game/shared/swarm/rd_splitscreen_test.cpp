@@ -45,6 +45,9 @@
 #include <vgui/IScheme.h>
 #include <vgui_controls/Button.h>
 #include <vgui_controls/Label.h>
+#include "rd_splitscreen_join.h"
+#include "gameui/swarm/basemodpanel.h"
+#include "matchmaking/imatchframework.h"
 #else
 #include "asw_inhabitable_npc.h"
 #include "asw_player.h"
@@ -354,6 +357,15 @@ public:
 		m_bStayInBriefing = bStayInBriefing;
 	}
 
+	// waits for the main menu
+	void StartSession( const char *szCampaign, const char *szMission, bool bLocalCoop )
+	{
+		m_strCampaign = szCampaign;
+		m_strMission = szMission;
+		m_bLocalCoop = bLocalCoop;
+		m_flStartSessionTime = Plat_FloatTime() + 2;
+	}
+
 	void ServerDone() { m_bServerDone = true; }
 
 	virtual void Update( float frametime )
@@ -392,6 +404,11 @@ public:
 
 		s_Runner.Think();
 
+		if ( !BaseModUI::CBaseModPanel::GetSingletonPtr() || BaseModUI::CBaseModPanel::GetSingleton().GetActiveWindowType() == BaseModUI::WT_NONE || engine->IsConnected() )
+			m_flStartSessionTime = MAX( m_flStartSessionTime, flNow + 2 );
+		else if ( !m_strMission.IsEmpty() && flNow >= m_flStartSessionTime )
+			CreateSession();
+
 		if ( m_iPhase == PHASE_NONE || flNow < m_flNextThink )
 			return;
 
@@ -425,6 +442,40 @@ private:
 		m_flNextThink = Plat_FloatTime() + flDelay;
 	}
 
+	void CreateSession()
+	{
+		KeyValues *pSettings = KeyValues::FromString( "settings", " system { network offline } game { mode campaign difficulty normal } members { numSlots #int#4 } " );
+		KeyValues::AutoDelete autodelete( pSettings );
+		pSettings->SetString( "game/campaign", m_strCampaign );
+		pSettings->SetString( "game/mission", m_strMission );
+		if ( m_bLocalCoop )
+			pSettings->SetInt( "game/localcoop", 1 );
+		m_strMission = "";
+
+		g_pMatchFramework->CreateSession( pSettings );
+		if ( IMatchSession *pSession = g_pMatchFramework->GetMatchSession() )
+			RD_StartSession( pSession );
+		// starting a session turns cheats off
+		ConVarRef( "sv_cheats" ).SetValue( 1 );
+	}
+
+	// Without cheats and -rd_ss_nosave, the mission could write to the Steam account. The engine doesn't allow cheats
+	// in sessions that it starts itself, so checks in those have to stay in the briefing.
+	bool IsAccountSafe()
+	{
+		if ( !CommandLine()->CheckParm( "-rd_ss_nosave" ) )
+			return false;
+		if ( ConVarRef( "sv_cheats" ).GetBool() )
+			return true;
+		FOR_EACH_VEC( m_Checks, i )
+		{
+			RD_SplitScreenCheck_t *pCheck = RD_SplitScreenCheck_t::Find( m_Checks[i] );
+			if ( !pCheck || pCheck->m_iGameState != ASW_GS_BRIEFING )
+				return false;
+		}
+		return m_Checks.Count() > 0 && !m_bLocalCoop;
+	}
+
 	void Finish()
 	{
 		Msg( "[SS-DONE]\n" );
@@ -438,6 +489,16 @@ private:
 		{
 			if ( engine->IsInGame() && ASWGameRules() && ASWGameResource() && ASWGameRules()->GetGameState() == ASW_GS_BRIEFING && C_ASW_Player::GetLocalASWPlayer( 0 ) )
 			{
+				if ( !IsAccountSafe() )
+				{
+					FOR_EACH_VEC( m_Checks, i )
+						Msg( "[SS-FAIL] client %s: this game could write to the Steam account (maxclients %d, sv_cheats %d)\n", m_Checks[i].Get(), gpGlobals->maxClients, ConVarRef( "sv_cheats" ).GetInt() );
+					Finish();
+					return;
+				}
+				Msg( "[SS-INFO] maxclients %d, local co-op %d, sv_cheats %d, nosave %d\n", gpGlobals->maxClients, ASWGameResource()->IsLocalCoopGame() ? 1 : 0, ConVarRef( "sv_cheats" ).GetInt(), RD_SplitScreenTest_BlocksProgress() ? 1 : 0 );
+				if ( !ASWGameResource()->IsLocalCoopGame() )
+					engine->ClientCmd_Unrestricted( "rd_ss_allow_guests 1" );
 				// a value that nothing in the game sets on its own
 				extern ConVar fov_desired;
 				if ( m_nPlayers > 1 && m_Checks.Count() )
@@ -458,7 +519,8 @@ private:
 			int nPlayers = CountLocalPlayers();
 			if ( nPlayers == m_nPlayers )
 			{
-				engine->ClientCmd_Unrestricted( "ss_splitmode 1" );
+				if ( !ASWGameResource()->IsLocalCoopGame() )
+					engine->ClientCmd_Unrestricted( "ss_splitmode 1" );
 				SetPhase( m_Checks.Count() || m_bStayInBriefing ? PHASE_CHECK : PHASE_SELECT, 1 );
 				break;
 			}
@@ -552,6 +614,13 @@ private:
 				break;
 			}
 
+			if ( CountLocalPlayers() != m_nPlayers )
+			{
+				// the last check let somebody join or leave
+				SetPhase( PHASE_PLAYERS, 0 );
+				break;
+			}
+
 			const RD_SplitScreenCheck_t *pNext = RD_SplitScreenCheck_t::Find( m_Checks[m_iCheck] );
 			if ( pNext && pNext->m_iGameState == ASW_GS_INGAME && ASWGameRules()->GetGameState() == ASW_GS_BRIEFING )
 			{
@@ -560,8 +629,17 @@ private:
 			}
 
 			m_bServerDone = false;
+			m_flGiveUpTime = Plat_FloatTime() + 90;
 			s_Runner.Start( m_Checks[m_iCheck] );
-			engine->ClientCmd_Unrestricted( CFmtStr( "rd_ss_check_sv %s", m_Checks[m_iCheck].Get() ) );
+			if ( ConVarRef( "sv_cheats" ).GetBool() )
+			{
+				engine->ClientCmd_Unrestricted( CFmtStr( "rd_ss_check_sv %s", m_Checks[m_iCheck].Get() ) );
+			}
+			else
+			{
+				Msg( "[SS-NONE] server %s\n", m_Checks[m_iCheck].Get() );
+				m_bServerDone = true;
+			}
 			SetPhase( PHASE_CHECK_RUNNING, 0 );
 			break;
 		}
@@ -572,6 +650,8 @@ private:
 				RD_SplitScreenTest_ClearFakeAxes();
 				s_bFakeMouse = false;
 				RemoveFakePad();
+				if ( engine->IsPaused() )
+					engine->ClientCmd_Unrestricted( "gameui_hide;unpause" );
 				m_iCheck++;
 				SetPhase( PHASE_CHECK, 0.5 );
 			}
@@ -587,6 +667,9 @@ private:
 	Phase_t m_iPhase = PHASE_NONE;
 	double m_flNextThink = 0;
 	double m_flGiveUpTime = 0;
+	CUtlString m_strCampaign, m_strMission;
+	bool m_bLocalCoop = false;
+	double m_flStartSessionTime = 0;
 };
 static CRD_SplitScreenAutoTest s_AutoTest;
 
@@ -613,6 +696,23 @@ CON_COMMAND_F( rd_ss_play, "<players 1-4> [briefing]: start the mission, or only
 	}
 
 	s_AutoTest.Play( V_atoi( args[1] ), args.ArgC() > 2 && !V_stricmp( args[2], "briefing" ) );
+}
+
+CON_COMMAND_F( rd_ss_start_session, "<campaign> <mission> [offline]: wait for the main menu and start a local co-op session, or a session for one player", FCVAR_CHEAT )
+{
+	if ( args.ArgC() < 3 )
+	{
+		Msg( "Usage: rd_ss_start_session <campaign> <mission> [offline]\n" );
+		return;
+	}
+
+	s_AutoTest.StartSession( args[1], args[2], args.ArgC() < 4 || V_stricmp( args[3], "offline" ) );
+}
+
+CON_COMMAND_F( rd_ss_queue, "<seconds> <command>: run a console command later", FCVAR_CHEAT )
+{
+	if ( args.ArgC() == 3 )
+		RD_SplitScreenTest_QueueCommand( V_atof( args[1] ), args[2] );
 }
 
 CON_COMMAND_F( rd_ss_server_done, "Used by rd_ss_autotest", FCVAR_CHEAT | FCVAR_HIDDEN )
@@ -685,6 +785,14 @@ public:
 	}
 };
 static CRD_SplitScreenServerChecks s_ServerChecks;
+
+// checks started with +map
+static ConVar rd_ss_allow_guests( "rd_ss_allow_guests", "0", FCVAR_CHEAT, "Let split-screen players join games other than local co-op" );
+
+bool RD_SplitScreenTest_AllowsGuests()
+{
+	return rd_ss_allow_guests.GetBool();
+}
 
 CON_COMMAND_F( rd_ss_check_sv, "<check>: run a split-screen check in the current game (server part)", FCVAR_CHEAT )
 {
@@ -1695,4 +1803,114 @@ static bool VerifyResults( CFmtStr &strReason )
 	return ASWGameRules()->GetGameState() == ASW_GS_DEBRIEF;
 }
 RD_SPLITSCREEN_CHECK( results, ASW_GS_INGAME, &SetupResults, 10.0f, &VerifyResults );
+#endif
+
+#ifdef RD_SPLITSCREEN_ENABLED
+//-----------------------------------------------------------------------------
+// session: local co-op has 4 slots, multiplayer rules, and is closed to everybody else
+//-----------------------------------------------------------------------------
+static bool VerifySession( CFmtStr &strReason )
+{
+	bool bPass = gpGlobals->maxClients == 4 && ASWGameResource()->IsLocalCoopGame() && !ASWGameResource()->IsOfflineGame();
+#ifdef CLIENT_DLL
+	static ConVarRef ss_splitmode( "ss_splitmode" );
+	strReason.sprintf( "maxclients %d, local co-op %d, offline %d, ss_splitmode %d", gpGlobals->maxClients, ASWGameResource()->IsLocalCoopGame() ? 1 : 0, ASWGameResource()->IsOfflineGame() ? 1 : 0, ss_splitmode.GetInt() );
+	return bPass && ss_splitmode.GetInt() == 1 && CountLocalPlayers() == 4;
+#else
+	bool bFirstPlayer = RD_CanClientConnect( "loopback", false, true );
+	bool bGuest = RD_CanClientConnect( "0.0.0.0:0", true, true ) && RD_CanClientConnect( "loopback", true, true );
+	bool bStranger = RD_CanClientConnect( "192.168.0.50:27005", false, true );
+	bool bGuestElsewhere = RD_CanClientConnect( "loopback", true, false );
+	bool bOnlineGame = RD_CanClientConnect( "192.168.0.50:27005", false, false ) && RD_CanClientConnect( "loopback", false, false );
+	strReason.sprintf( "maxclients %d, local co-op %d, offline %d; can connect: first player %d, guest %d, stranger %d, guest elsewhere %d, players of other games %d", gpGlobals->maxClients, ASWGameResource()->IsLocalCoopGame() ? 1 : 0,
+		ASWGameResource()->IsOfflineGame() ? 1 : 0, bFirstPlayer ? 1 : 0, bGuest ? 1 : 0, bStranger ? 1 : 0, bGuestElsewhere ? 1 : 0, bOnlineGame ? 1 : 0 );
+	return bPass && bFirstPlayer && bGuest && !bStranger && !bGuestElsewhere && bOnlineGame;
+#endif
+}
+RD_SPLITSCREEN_CHECK( session, ASW_GS_BRIEFING, NULL, 1.0f, &VerifySession );
+
+//-----------------------------------------------------------------------------
+// solo: the game for one player stays the same
+//-----------------------------------------------------------------------------
+static bool VerifySolo( CFmtStr &strReason )
+{
+	strReason.sprintf( "maxclients %d, local co-op %d, offline %d", gpGlobals->maxClients, ASWGameResource()->IsLocalCoopGame() ? 1 : 0, ASWGameResource()->IsOfflineGame() ? 1 : 0 );
+	return gpGlobals->maxClients == 1 && !ASWGameResource()->IsLocalCoopGame() && ASWGameResource()->IsOfflineGame();
+}
+RD_SPLITSCREEN_CHECK( solo, ASW_GS_BRIEFING, NULL, 1.0f, &VerifySolo );
+
+//-----------------------------------------------------------------------------
+// makeroom: the first player has a full squad, and a guest gets the place of the last marine
+//-----------------------------------------------------------------------------
+#ifdef CLIENT_DLL
+static void SetupMakeRoom()
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+	for ( int i = 0; i < 4; i++ )
+		C_ASW_Player::GetLocalASWPlayer( 0 )->RosterSelectMarine( i );
+	RD_SplitScreenTest_QueueCommand( 1.0f, "ss_connect" );
+	RD_SplitScreenTest_QueueCommand( 4.0f, "cmd2 cl_selectm 5 -1" );
+}
+#endif
+
+static bool VerifyMakeRoom( CFmtStr &strReason )
+{
+#ifdef CLIENT_DLL
+	CASW_Player *pPlayer0 = CASW_Player::GetLocalASWPlayer( 0 );
+	CASW_Player *pPlayer1 = IsValidSplitScreenSlot( 1 ) ? CASW_Player::GetLocalASWPlayer( 1 ) : NULL;
+#else
+	CASW_Player *pPlayer0 = ToASW_Player( UTIL_PlayerByIndex( 1 ) );
+	CASW_Player *pPlayer1 = ToASW_Player( UTIL_PlayerByIndex( 2 ) );
+#endif
+	if ( !pPlayer1 )
+	{
+		strReason.sprintf( "the guest did not join" );
+		return false;
+	}
+
+	CASW_Marine_Resource *pFirst = ASWGameResource()->GetFirstMarineResourceForPlayer( pPlayer0 );
+	CASW_Marine_Resource *pGuest = ASWGameResource()->GetFirstMarineResourceForPlayer( pPlayer1 );
+	int nMarines = ASWGameResource()->GetNumMarines( pPlayer0 );
+	strReason.sprintf( "player 1 has %d marines and plays %d, the guest plays %d", nMarines, pFirst ? pFirst->GetProfileIndex() : -1, pGuest ? pGuest->GetProfileIndex() : -1 );
+	return nMarines == 3 && pFirst && pFirst->GetProfileIndex() == 0 && pGuest && pGuest->GetProfileIndex() == 5;
+}
+#ifdef CLIENT_DLL
+RD_SPLITSCREEN_CHECK( makeroom, ASW_GS_BRIEFING, &SetupMakeRoom, 6.0f, &VerifyMakeRoom );
+#else
+RD_SPLITSCREEN_CHECK( makeroom, ASW_GS_BRIEFING, NULL, 6.0f, &VerifyMakeRoom );
+#endif
+
+//-----------------------------------------------------------------------------
+// pause: the menu of the first player pauses local co-op
+//-----------------------------------------------------------------------------
+#ifdef CLIENT_DLL
+static void SetupPause()
+{
+	engine->ClientCmd_Unrestricted( "cmd1 gameui_activate" );
+}
+
+static bool VerifyPause( CFmtStr &strReason )
+{
+	strReason.sprintf( "the game is not paused" );
+	return engine->IsPaused();
+}
+RD_SPLITSCREEN_CHECK( pause, ASW_GS_INGAME, &SetupPause, 1.5f, &VerifyPause );
+#endif
+
+//-----------------------------------------------------------------------------
+// scores: nothing goes to the leaderboards, and the server doesn't wait for it
+//-----------------------------------------------------------------------------
+#ifdef CLIENT_DLL
+static bool VerifyScores( CFmtStr &strReason ) { return true; }	// the client only has to stay in the game
+RD_SPLITSCREEN_CHECK( scores, ASW_GS_INGAME, NULL, 8.0f, &VerifyScores );
+#else
+static bool VerifyScores( CFmtStr &strReason )
+{
+	CASW_Player *pPlayer0 = ToASW_Player( UTIL_PlayerByIndex( 1 ) );
+	CASW_Player *pPlayer1 = ToASW_Player( UTIL_PlayerByIndex( 2 ) );
+	strReason.sprintf( "ready: player 1 %d, player 2 %d", pPlayer0 && pPlayer0->m_bLeaderboardReady ? 1 : 0, pPlayer1 && pPlayer1->m_bLeaderboardReady ? 1 : 0 );
+	return pPlayer0 && pPlayer0->m_bLeaderboardReady && pPlayer1 && pPlayer1->m_bLeaderboardReady;
+}
+RD_SPLITSCREEN_CHECK( scores, ASW_GS_INGAME, &SetupResults, 8.0f, &VerifyScores );
+#endif
 #endif

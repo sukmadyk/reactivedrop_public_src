@@ -331,7 +331,7 @@ void CampaignPanel::OnThink()
 		return;
 
 	ISteamFriends *pSteamFriends = SteamFriends();
-	m_pFriendsButton->SetVisible( ( pSteamFriends && pSteamFriends->GetFriendCount( k_EFriendFlagImmediate ) > 0 ) && !( ASWGameResource() && ASWGameResource()->IsOfflineGame() ) );
+	m_pFriendsButton->SetVisible( ( pSteamFriends && pSteamFriends->GetFriendCount( k_EFriendFlagImmediate ) > 0 ) && !( ASWGameResource() && ( ASWGameResource()->IsOfflineGame() || ASWGameResource()->IsLocalCoopGame() ) ) );
 	m_pChangeMissionButton->SetVisible( Briefing()->IsLocalPlayerLeader() || gpGlobals->maxClients == 1 );
 
 	const char *pszLeaderName = Briefing()->GetLeaderName();
