@@ -2965,6 +2965,7 @@ static void SetupKeepSelection()
 	if ( BriefingFrame *pFrame = dynamic_cast<BriefingFrame *>( s_hOldBriefing.Get() ) )
 		pFrame->m_pMainPanel->ChangeMarine( 0 );
 	RD_SplitScreenTest_QueueCommand( 0.5f, "rd_ss_test_leave 2" );
+	RD_SplitScreenTest_QueueCommand( 3.0f, "jpeg ss_keepselection_window" );
 }
 
 static bool VerifyKeepSelection( CFmtStr &strReason )
