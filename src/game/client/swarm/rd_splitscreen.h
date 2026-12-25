@@ -19,6 +19,8 @@ bool RD_IsCursorOver( vgui::Panel *pPanel );
 vgui::HScheme RD_LoadSwarmScheme( vgui::Panel *pPanel = NULL );
 // The same scheme without loading it. Loading a scheme again resizes its fonts to the screen size of the moment.
 vgui::HScheme RD_GetSwarmScheme();
+// The font for numbers in the use icon. It changes with the size of the players' parts, so nobody should keep it.
+vgui::HFont RD_GetUseIconFont();
 
 // Things that are the same for the whole team (objectives, the talking commander, boss bars, waves) are on the screen once,
 // in the first player's part. Health, ammo, the minimap and windows belong to each player.

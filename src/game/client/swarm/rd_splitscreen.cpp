@@ -69,6 +69,13 @@ vgui::HScheme RD_GetSwarmScheme()
 	return engine->IsSplitScreenActive() && s_hSplitScheme ? s_hSplitScheme : vgui::scheme()->GetScheme( "SwarmSchemeNew" );
 }
 
+vgui::HFont RD_GetUseIconFont()
+{
+	vgui::HScheme hScheme = RD_GetSwarmScheme();
+	vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( hScheme ? hScheme : RD_LoadSwarmScheme() );
+	return pScheme ? pScheme->GetFont( "DefaultSmall", true ) : vgui::INVALID_FONT;
+}
+
 vgui::HScheme RD_LoadSwarmScheme( vgui::Panel *pPanel )
 {
 	if ( !engine->IsSplitScreenActive() )

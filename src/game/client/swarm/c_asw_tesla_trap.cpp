@@ -229,15 +229,9 @@ void C_ASW_TeslaTrap::CustomPaint(int ix, int iy, int alpha, vgui::Panel *pUseIc
 	if ( !m_bAssembled )
 		return;
 
-	if (C_ASW_Sentry_Base::s_hAmmoFont == vgui::INVALID_FONT)
-	{
-		vgui::HScheme scheme = RD_LoadSwarmScheme();
-		vgui::IScheme *pScheme = vgui::scheme()->GetIScheme(scheme);
-		if (pScheme)
-			C_ASW_Sentry_Base::s_hAmmoFont = vgui::scheme()->GetIScheme(scheme)->GetFont("DefaultSmall", true);
-	}
+	vgui::HFont hAmmoFont = RD_GetUseIconFont();
 
-	if (C_ASW_Sentry_Base::s_hAmmoFont == vgui::INVALID_FONT || alpha <= 0)
+	if (hAmmoFont == vgui::INVALID_FONT || alpha <= 0)
 		return;
 
 	int nAmmo = MAX( 0, GetAmmo() );
@@ -253,6 +247,6 @@ void C_ASW_TeslaTrap::CustomPaint(int ix, int iy, int alpha, vgui::Panel *pUseIc
 		float flProgress = (float) nAmmo / (float) GetMaxAmmo();
 		char szCountText[64];
 		Q_snprintf( szCountText, sizeof( szCountText ), "%d", MAX( nAmmo, 0 ) );
-		pUseIconPanel->CustomPaintProgressBar( ix, iy, alpha / 255.0f, flProgress, szCountText, C_ASW_Sentry_Base::s_hAmmoFont, textColor, "#asw_ammo_label" );
+		pUseIconPanel->CustomPaintProgressBar( ix, iy, alpha / 255.0f, flProgress, szCountText, hAmmoFont, textColor, "#asw_ammo_label" );
 	}
 }
