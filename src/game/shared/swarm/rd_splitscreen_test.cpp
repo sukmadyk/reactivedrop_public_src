@@ -625,11 +625,19 @@ private:
 			static const int s_iProfiles[] = { 3, 1, 0, 2 };
 			COMPILE_TIME_ASSERT( NELEMS( s_iProfiles ) == MAX_SPLITSCREEN_PLAYERS );
 
+			// Earlier checks can give the tech to another player, or leave the team without one.
+			bool bHasTech = false;
+			for ( int i = 0; i < ASWGameResource()->GetMaxMarineResources(); i++ )
+			{
+				C_ASW_Marine_Resource *pMR = ASWGameResource()->GetMarineResource( i );
+				bHasTech = bHasTech || ( pMR && pMR->GetProfileIndex() == s_iProfiles[0] );
+			}
+
 			bool bAllSelected = true;
 			for ( int i = 0; i < m_nPlayers; i++ )
 			{
 				C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( i );
-				if ( !pPlayer || ASWGameResource()->GetNumMarines( pPlayer ) > 0 )
+				if ( !pPlayer || ( ASWGameResource()->GetNumMarines( pPlayer ) > 0 && ( i > 0 || bHasTech ) ) )
 					continue;
 
 				bAllSelected = false;
