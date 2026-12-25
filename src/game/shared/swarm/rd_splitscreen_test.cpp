@@ -2508,6 +2508,22 @@ static bool VerifyPadList( CFmtStr &strReason )
 }
 RD_SPLITSCREEN_CHECK( padlist, ASW_GS_INGAME, &SetupPadList, 3.0f, &VerifyPadList );
 
+// lostpadtwice: both the list and an event of Steam report the same change
+static void SetupLostPadTwice()
+{
+	AddTestPad( 1002, 1 );
+	const InputHandle_t hPad = 1002;
+	g_RD_Steam_Input.SyncControllers( &hPad, 1 );
+	g_RD_Steam_Input.SyncControllers( NULL, 0 );
+	g_RD_Steam_Input.SyncControllers( NULL, 0 );
+	FOR_EACH_VEC( g_RD_Steam_Input.m_Controllers, i )
+		g_RD_Steam_Input.m_Controllers[i]->m_bSeenBySteam = false;	// the real list doesn't have simulated ones
+	RD_SplitScreenTest_QueueCommand( 0.2f, "rd_ss_test_pad_power 1002 0" );
+	RD_SplitScreenTest_QueueCommand( 1.5f, "rd_ss_test_pad_power 1002 1" );
+	RD_SplitScreenTest_QueueCommand( 1.7f, "rd_ss_test_pad_power 1002 1" );
+}
+RD_SPLITSCREEN_CHECK( lostpadtwice, ASW_GS_INGAME, &SetupLostPadTwice, 3.0f, &VerifySamePad );
+
 //-----------------------------------------------------------------------------
 // nextmission: everybody stays when the mission restarts
 //-----------------------------------------------------------------------------

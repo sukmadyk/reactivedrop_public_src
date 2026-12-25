@@ -947,7 +947,9 @@ CRD_Steam_Controller::~CRD_Steam_Controller()
 
 void CRD_Steam_Controller::OnConnected()
 {
-	Assert( !m_bConnected );
+	// both the list of controllers and an event can report the same change
+	if ( m_bConnected )
+		return;
 
 	m_bConnected = true;
 
@@ -972,7 +974,8 @@ void CRD_Steam_Controller::OnConnected()
 
 void CRD_Steam_Controller::OnDisconnected()
 {
-	Assert( m_bConnected );
+	if ( !m_bConnected )
+		return;
 
 	m_bConnected = false;
 
