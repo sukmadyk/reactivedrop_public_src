@@ -1795,6 +1795,54 @@ static bool VerifyHacking( CFmtStr &strReason )
 RD_SPLITSCREEN_CHECK( hacking, ASW_GS_INGAME, &SetupHacking, 2.5f, &VerifyHacking );
 
 //-----------------------------------------------------------------------------
+// hackboth: two players hack at the same time, and the first one goes on when the guest stops
+//-----------------------------------------------------------------------------
+static CUtlString s_strHackBoth;
+static bool s_bHackBoth;
+static int s_nFirstRotations;
+
+CON_COMMAND_F( rd_ss_test_hackboth, "<before or after>: remember the hacking windows of the first two players", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	CASW_VGUI_Hack_Wire_Tile *pWindows[2] = { GetHackWindow( 0 ), GetHackWindow( 1 ) };
+	bool bBoth = pWindows[0] && pWindows[1] && pWindows[0]->m_hHack && pWindows[1]->m_hHack;
+	if ( !V_strcmp( args[1], "before" ) )
+	{
+		s_nFirstRotations = bBoth ? GetTileRotations( pWindows[0]->m_hHack ) : -1;
+		return;
+	}
+
+	int nFirst = bBoth ? GetTileRotations( pWindows[0]->m_hHack ) : -1;
+	int nGuest = bBoth ? GetTileRotations( pWindows[1]->m_hHack ) : -1;
+	bool bOwn = bBoth && pWindows[0]->m_hHack != pWindows[1]->m_hHack;
+	s_bHackBoth = bOwn && nFirst == s_nFirstRotations && s_nTileRotations != -1 && nGuest != s_nTileRotations;
+	s_strHackBoth = CFmtStr( "windows %d %d, own hacks %d, tiles of player 1 %d -> %d, player 2 %d -> %d", pWindows[0] != NULL, pWindows[1] != NULL, bOwn ? 1 : 0, s_nFirstRotations, nFirst, s_nTileRotations, nGuest );
+}
+
+static void SetupHackBoth()
+{
+	s_nTileRotations = -1;
+	s_bHackBoth = false;
+	s_strHackBoth = "";
+	RD_SplitScreenTest_QueueCommand( 1.4f, "rd_ss_test_hackboth before" );
+	RD_SplitScreenTest_QueueCommand( 1.5f, "rd_ss_test_turn_tiles" );
+	RD_SplitScreenTest_QueueCommand( 2.3f, "rd_ss_test_hackboth after" );
+	RD_SplitScreenTest_QueueCommand( 2.4f, "jpeg ss_hackboth_windows" );
+}
+
+static bool VerifyHackBoth( CFmtStr &strReason )
+{
+	bool bFixed[2];
+	for ( int n = 0; n < 2; n++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( n );
+		bFixed[n] = ASWInput()->GetASWPerUser().m_bCameraFixed;
+	}
+	strReason.sprintf( "%s; after the guest stopped: windows %d %d, fixed cameras %d %d", s_strHackBoth.Get(), GetHackWindow( 0 ) != NULL, GetHackWindow( 1 ) != NULL, bFixed[0], bFixed[1] );
+	return s_bHackBoth && GetHackWindow( 0 ) && !GetHackWindow( 1 ) && bFixed[0] && !bFixed[1];
+}
+RD_SPLITSCREEN_CHECK( hackboth, ASW_GS_INGAME, &SetupHackBoth, 4.5f, &VerifyHackBoth );
+
+//-----------------------------------------------------------------------------
 // sounds: what everybody hears is played once for the whole computer
 //-----------------------------------------------------------------------------
 static void SetupSounds()
@@ -1939,13 +1987,13 @@ static CASW_Marine *GetTestMarine( int nSlot )
 
 static CASW_Button_Area *s_pHackedButton = NULL;
 
-static CASW_Button_Area *TeleportToButton( CASW_Marine *pMarine )
+static CASW_Button_Area *TeleportToButton( CASW_Marine *pMarine, CASW_Button_Area *pExcept = NULL )
 {
 	CBaseEntity *pEnt = NULL;
 	while ( pMarine && ( pEnt = gEntList.FindEntityByClassname( pEnt, "trigger_asw_button_area" ) ) != NULL )
 	{
 		CASW_Button_Area *pButton = assert_cast<CASW_Button_Area *>( pEnt );
-		if ( !pButton->m_bIsLocked )
+		if ( !pButton->m_bIsLocked || pButton == pExcept )
 			continue;
 
 		pButton->m_bNoPower = false;
@@ -2017,6 +2065,30 @@ static bool VerifyHacking( CFmtStr &strReason )
 	return s_pHackedButton && pMarine && pMarine->m_hUsingEntity.Get() == s_pHackedButton;
 }
 RD_SPLITSCREEN_CHECK( hacking, ASW_GS_INGAME, &SetupHacking, 2.5f, &VerifyHacking );
+
+static CASW_Button_Area *s_pButtonOfFirst = NULL;
+
+static void SetupHackBoth()
+{
+	s_pButtonOfFirst = TeleportToButton( GetTestMarine( 0 ) );
+	s_pHackedButton = TeleportToButton( GetTestMarine( 1 ), s_pButtonOfFirst );
+	if ( !s_pButtonOfFirst || !s_pHackedButton )
+		return;
+	s_pButtonOfFirst->ActivateUseIcon( GetTestMarine( 0 ), ASW_USE_RELEASE_QUICK );
+	s_pHackedButton->ActivateUseIcon( GetTestMarine( 1 ), ASW_USE_RELEASE_QUICK );
+}
+
+static bool VerifyHackBoth( CFmtStr &strReason )
+{
+	CASW_Marine *pMarines[2] = { GetTestMarine( 0 ), GetTestMarine( 1 ) };
+	bool bFirst = s_pButtonOfFirst && pMarines[0] && pMarines[0]->m_hUsingEntity.Get() == s_pButtonOfFirst;
+	bool bGuest = s_pHackedButton && pMarines[1] && pMarines[1]->m_hUsingEntity.Get() == s_pHackedButton;
+	strReason.sprintf( "buttons %d %d, player 1 hacks %d, player 2 hacks %d", s_pButtonOfFirst != NULL, s_pHackedButton != NULL, bFirst ? 1 : 0, bGuest ? 1 : 0 );
+	if ( bGuest )
+		pMarines[1]->StopUsing();
+	return bFirst && bGuest;
+}
+RD_SPLITSCREEN_CHECK( hackboth, ASW_GS_INGAME, &SetupHackBoth, 3.0f, &VerifyHackBoth );
 
 static void SetupSounds()
 {

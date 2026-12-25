@@ -46,6 +46,7 @@ $Checks = @(
 	@{ Name = 'hints'; Server = $true; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'pad_layout'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'guestpda'; Server = $true; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'hackboth'; Server = $true; Players = 2; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'hacking'; Server = $true; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	# ends the mission, so it has to stay behind the other checks with the same number of players
 	@{ Name = 'results'; Server = $true; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
