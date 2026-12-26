@@ -1288,7 +1288,7 @@ int CASW_Marine::OnTakeDamage( const CTakeDamageInfo &info )
 						}
 					}
 
-					if ( IsInhabited() && GetCommander()->ShouldSaveProgress() )
+					if ( IsInhabited() && GetCommander() && GetCommander()->ShouldSaveProgress() )
 					{
 						CSingleUserRecipientFilter filter( GetCommander() );
 						filter.MakeReliable();
@@ -4047,7 +4047,7 @@ CRagdollProp* CASW_Marine::GetRagdollProp()
 
 void CASW_Marine::Event_Killed( const CTakeDamageInfo &info )
 {
-	if ( IsInhabited() && GetCommander()->ShouldSaveProgress() )
+	if ( IsInhabited() && GetCommander() && GetCommander()->ShouldSaveProgress() )
 	{
 		CSingleUserRecipientFilter filter( GetCommander() );
 		filter.MakeReliable();
