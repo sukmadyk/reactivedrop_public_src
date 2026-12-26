@@ -114,6 +114,8 @@ CBaseCombatWeapon *CBaseCombatCharacter::GetActiveWeapon() const
 CBaseCombatWeapon *CBaseCombatCharacter::GetWeapon( int i ) const
 {
 	Assert( (i >= 0) && (i < MAX_WEAPONS) );
+	if ( i < 0 || i >= MAX_WEAPONS )
+		return NULL;
 	return m_hMyWeapons[i].Get();
 }
 

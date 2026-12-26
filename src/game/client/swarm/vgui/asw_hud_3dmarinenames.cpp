@@ -1696,6 +1696,11 @@ void CASWHud3DMarineNames::MsgFunc_RDStrangeDeviceTier( bf_read &msg )
 	int64_t iCounter;
 	msg.ReadBits( &iCounter, 64 );
 
+	// the property index selects an entry in NotificationName, which holds only
+	// RD_ITEM_MAX_COMPRESSED_DYNAMIC_PROPS_PER_ACCESSORY entries
+	if ( iPropertyIndex < 0 || iPropertyIndex >= RD_ITEM_MAX_COMPRESSED_DYNAMIC_PROPS_PER_ACCESSORY )
+		return;
+
 	C_ASW_Player *pOwner = ToASW_Player( UTIL_PlayerByIndex( iOwner + 1 ) );
 	C_BaseEntity *pEnt = ClientEntityList().GetBaseEntity( iEntIndex );
 	Assert( pEnt && pEnt->IsInhabitableNPC() );
