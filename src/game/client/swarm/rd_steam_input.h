@@ -23,6 +23,14 @@ public:
 	CRD_Steam_Controller *FindController( InputHandle_t hController ) const;
 	CRD_Steam_Controller *FindOrAddController( InputHandle_t hController );
 	int GetJoystickCount();
+	bool HasController( int nSlot ) const;
+	// Connects and disconnects controllers if Steam didn't report it.
+	void SyncControllers( const InputHandle_t *pConnected, int nConnected );
+	void AssignController( InputHandle_t hController, int nSlot );	// -1 is a free controller, see CRD_SplitScreen_Join
+	void AssignAllToFirstPlayer();
+	// In split-screen, controllers belong to players by their Steam Input assignment. The engine reads the same
+	// controllers through XInput (even after EnableJoystickInput( false )) and would give them to the first player.
+	bool ShouldIgnoreEngineJoysticks() const;
 	const char *Key_LookupBindingEx( const char *pBinding, int iUserId = -1, int iStartCount = 0, int iAllowJoystick = -1 );
 	bool IsSteamInputBind( const char *szBinding );
 	static const char *OriginPlaceholderString( EInputActionOrigin eOrigin );
@@ -62,9 +70,12 @@ public:
 		InputAnalogActionHandle_t Look;
 		InputAnalogActionHandle_t MenuNavigate;
 	} m_AnalogActions;
+	double m_flNextSyncTime{};
 	InputHandle_t m_hLastControllerWithEvent{};
 	float m_flLastInputTime{};
 };
+
+class CRD_Steam_Input_Bind;
 
 // CRD_Steam_Controller: a gamepad/controller accessed via the Steam Input API. not necessarily a Steam controller.
 class CRD_Steam_Controller final
@@ -80,11 +91,24 @@ public:
 	void OnDigitalAction( InputDigitalActionHandle_t hAction, bool bState );
 	void OnAnalogAction( InputAnalogActionHandle_t hAction, EInputSourceMode mode, float x, float y );
 
+	bool HasButton( const char *szBind ) const;
+	// What a button that has pBind in the layout does. In split-screen, some buttons do something else if the layout leaves it out.
+	const char *GetBindOfButton( const CRD_Steam_Input_Bind *pBind ) const;
+	// Lets go of everything this controller holds down for its player.
+	void ReleaseButtons();
+
 	const InputHandle_t m_hController;
 	bool m_bConnected;
 	bool m_bJustChangedActionSet;
+	bool m_bSeenBySteam;	// false for simulated controllers
+	int m_nMissingFromSteam;
+	int m_nLostSlot;	// the player who had this controller when it was disconnected, or -1
+	bool m_bForceActionSet;
 	int m_SplitScreenPlayerIndex;
 	Color m_LastPlayerColor;
+
+private:
+	CUtlVector<const char *> m_HeldBinds;
 };
 
 class CRD_Steam_Input_Bind final
@@ -106,6 +130,9 @@ private:
 
 	friend class CRD_Steam_Input;
 	friend class CRD_Steam_Controller;
+#ifdef RD_SPLITSCREEN_ENABLED
+	friend void RD_SplitScreenTest_PressPad( InputHandle_t hController, const char *szBind, bool bPressed );
+#endif
 };
 
 #define RD_STEAM_INPUT_BIND( ActionName, ... ) CRD_Steam_Input_Bind SteamInputBind_##ActionName( #ActionName, __VA_ARGS__ )

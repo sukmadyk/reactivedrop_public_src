@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "ObjectivePanel.h"
 
 #include "vgui_controls/ImagePanel.h"
@@ -32,6 +33,7 @@ ObjectivePanel::~ObjectivePanel()
 // a single panel showing objectives, should take up the width of the screen, and some portion of the height
 void ObjectivePanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int width = ScreenWidth();
 	int height = ScreenHeight();
 

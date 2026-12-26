@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_vote_panel.h"
 #include <vgui/ISurface.h>
 #include <vgui_controls/Label.h>
@@ -58,6 +59,7 @@ CNB_Vote_Panel::~CNB_Vote_Panel()
 
 void CNB_Vote_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "resource/ui/nb_vote_panel.res" );
@@ -67,6 +69,7 @@ void CNB_Vote_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Vote_Panel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int x, y, w, t;
@@ -85,6 +88,7 @@ void CNB_Vote_Panel::PerformLayout()
 
 void CNB_Vote_Panel::OnTick()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	UpdateVote();
 }
 
@@ -401,6 +405,7 @@ void CNB_Vote_Panel::UpdateTechFailLabels()
 
 void CNB_Vote_Panel::OnCommand( char const *cmd )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_stricmp( cmd, "VoteYes" ) )
 	{
 		//GetParent()->SetVisible(false);

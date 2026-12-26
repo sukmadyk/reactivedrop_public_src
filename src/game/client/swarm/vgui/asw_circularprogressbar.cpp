@@ -6,6 +6,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_input.h"
 
 #include <assert.h>
@@ -100,6 +101,7 @@ void ASWCircularProgressBar::ApplySettings(KeyValues *inResourceData)
 //-----------------------------------------------------------------------------
 void ASWCircularProgressBar::ApplySchemeSettings(IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	SetFgColor(GetSchemeColor("CircularProgressBar.FgColor", pScheme));
@@ -160,7 +162,7 @@ void ASWCircularProgressBar::PaintBackground()
 	{
 		if ( ASWInput()->CAM_IsThirdPerson() || !IsGameplayCrosshair() )
 		{
-			ASWInput()->GetSimulatedFullscreenMousePos( &x, &y );
+			ASWInput()->GetSimulatedMousePosInView( &x, &y );
 		}
 		else
 		{
@@ -241,7 +243,7 @@ void ASWCircularProgressBar::Paint()
 	{
 		if ( ASWInput()->CAM_IsThirdPerson() || !IsGameplayCrosshair() )
 		{
-			ASWInput()->GetSimulatedFullscreenMousePos( &x, &y );
+			ASWInput()->GetSimulatedMousePosInView( &x, &y );
 		}
 		else
 		{
@@ -621,7 +623,7 @@ float ASWCircularProgressBar::GetMarineFacingYaw( int x, int y )
 
 	int current_posx = 0;
 	int current_posy = 0;
-	ASWInput()->GetSimulatedFullscreenMousePos( &current_posx, &current_posy );
+	ASWInput()->GetSimulatedMousePosInView( &current_posx, &current_posy );
 	vecFacing.x = screenPos.x - current_posx;
 	vecFacing.y = screenPos.y - current_posy;
 

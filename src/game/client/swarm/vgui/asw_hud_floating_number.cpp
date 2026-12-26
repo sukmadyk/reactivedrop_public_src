@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================//
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "hudelement.h"
 #include "hud_macros.h"
 #include <game_controls/baseviewport.h>
@@ -58,7 +59,7 @@ CFloatingNumber::~CFloatingNumber()
 
 void CFloatingNumber::Initialize( const char *pchText )
 {
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);	
 
 	m_fStartTime = gpGlobals->curtime + m_params.flStartDelay;
@@ -68,6 +69,7 @@ void CFloatingNumber::Initialize( const char *pchText )
 
 void CFloatingNumber::ApplySchemeSettings( vgui::IScheme *scheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( scheme );
 
 	LoadControlSettings( "resource/UI/HudFloatingNumber.res" );
@@ -151,6 +153,7 @@ void CFloatingNumber::PositionWorldSpaceNumber()
 //-----------------------------------------------------------------------------
 void CFloatingNumber::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( m_params.bWorldSpace )
 	{
 		PositionWorldSpaceNumber();

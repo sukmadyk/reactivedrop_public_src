@@ -38,6 +38,7 @@
 
 #include "rd_challenges_shared.h"
 #include "rd_challenge_selection.h"
+#include "rd_splitscreen_join.h"
 
 #include "asw_util_shared.h"
 
@@ -215,7 +216,7 @@ void GameSettings::Activate()
 
 	bool showServerType = false; //!Q_stricmp( "LIVE", szNetwork );
 	bool showGameAccess = !Q_stricmp( "LIVE", szNetwork );
-	bool showNumSlots = showGameAccess || ( !Q_stricmp( "offline", szNetwork ) );
+	bool showNumSlots = showGameAccess || ( !Q_stricmp( "offline", szNetwork ) && !m_pSettings->GetInt( "game/localcoop" ) );
 	
 	// On X360 we cannot allow selecting server type until the
 	// session is actually created
@@ -1074,7 +1075,7 @@ void GameSettings::Navigate()
 			if ( pIMatchSession )
 			{
 				m_bCloseSessionOnClose = false;
-				pIMatchSession->Command( KeyValues::AutoDeleteInline( new KeyValues( "Start" ) ) );
+				RD_StartSession( pIMatchSession );
 				return;
 			}
 		}

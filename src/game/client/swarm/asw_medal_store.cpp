@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen_test.h"
 #include <KeyValues.h>
 #include <filesystem.h>
 #include "asw_medal_store.h"
@@ -234,6 +235,8 @@ void C_ASW_Medal_Store::LoadMedalStore()
 
 bool C_ASW_Medal_Store::SaveMedalStore()
 {
+	if ( RD_SplitScreenTest_BlocksProgress() ) return false;
+
 	if ( !m_bLoaded )
 		return false;
 

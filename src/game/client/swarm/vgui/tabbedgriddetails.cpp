@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "tabbedgriddetails.h"
 #include <vgui_controls/Label.h>
 #include <vgui_controls/ScrollBar.h>
@@ -18,7 +19,7 @@
 
 ConVar rd_mission_chooser_scroll_speed( "rd_mission_chooser_scroll_speed", "30", FCVAR_NONE, "Scroll speed in the mission chooser window in pixels." );
 
-int g_asw_iTabbedGridDetailsOpen = 0;
+int g_asw_iTabbedGridDetailsOpen[MAX_SPLITSCREEN_PLAYERS] = {};
 
 TabbedGridDetails::TabbedGridDetails() : BaseClass( BaseModUI::CBaseModPanel::GetSingletonPtr(), "TabbedGridDetails" )
 {
@@ -29,9 +30,10 @@ TabbedGridDetails::TabbedGridDetails() : BaseClass( BaseModUI::CBaseModPanel::Ge
 	SetMenuButtonVisible( false );
 	SetDeleteSelfOnClose( true );
 
-	g_asw_iTabbedGridDetailsOpen++;
+	m_nOpenSlot = GET_ACTIVE_SPLITSCREEN_SLOT();
+	g_asw_iTabbedGridDetailsOpen[m_nOpenSlot]++;
 
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme( scheme );
 
 	m_pHeaderFooter = new CNB_Header_Footer( this, "HeaderFooter" );
@@ -56,11 +58,12 @@ TabbedGridDetails::TabbedGridDetails() : BaseClass( BaseModUI::CBaseModPanel::Ge
 
 TabbedGridDetails::~TabbedGridDetails()
 {
-	g_asw_iTabbedGridDetailsOpen--;
+	g_asw_iTabbedGridDetailsOpen[m_nOpenSlot]--;
 }
 
 void TabbedGridDetails::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	LoadControlSettings( m_pCombinedScrollBar ? "Resource/UI/CombinedGridDetails.res" : "Resource/UI/TabbedGridDetails.res" );
 
 	BaseClass::ApplySchemeSettings( pScheme );
@@ -71,6 +74,7 @@ void TabbedGridDetails::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void TabbedGridDetails::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	if ( m_hCurrentTab && m_hCurrentTab->m_pGrid )
@@ -150,6 +154,7 @@ void TabbedGridDetails::PerformLayout()
 
 void TabbedGridDetails::OnMouseWheeled( int delta )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnMouseWheeled( delta );
 
 	if ( !m_pCombinedScrollBar )
@@ -171,6 +176,7 @@ void TabbedGridDetails::OnSliderMoved( int position )
 
 void TabbedGridDetails::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !V_strcmp( command, "BackButton" ) )
 	{
 		BaseModUI::CBaseModPanel::GetSingleton().PlayUISound( BaseModUI::UISOUND_BACK );
@@ -251,6 +257,7 @@ void TabbedGridDetails::OnCommand( const char *command )
 
 void TabbedGridDetails::OnKeyCodeTyped( vgui::KeyCode keycode )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	switch ( keycode )
 	{
 	case KEY_ESCAPE:
@@ -273,6 +280,7 @@ void TabbedGridDetails::OnKeyCodeTyped( vgui::KeyCode keycode )
 
 void TabbedGridDetails::OnKeyCodePressed( vgui::KeyCode keycode )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int lastUser = GetJoystickForCode( keycode );
 	BaseModUI::CBaseModPanel::GetSingleton().SetLastActiveUserId( lastUser );
 
@@ -307,13 +315,12 @@ void TabbedGridDetails::SetTitle( const wchar_t *title, bool surfaceTitle )
 	m_pHeaderFooter->SetTitle( title );
 }
 
-extern vgui::DHANDLE<vgui::Frame> g_hBriefingFrame;
 
 void TabbedGridDetails::ShowFullScreen()
 {
-	if ( g_hBriefingFrame )
+	if ( GetClientModeASW()->m_hBriefingFrame )
 	{
-		SetParent( g_hBriefingFrame );
+		SetParent( GetClientModeASW()->m_hBriefingFrame );
 	}
 	else if ( GetClientModeASW()->m_hCampaignFrame )
 	{
@@ -531,6 +538,7 @@ TGD_Tab::~TGD_Tab()
 
 void TGD_Tab::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !m_pGrid )
 	{
 		m_pGrid = CreateGrid();
@@ -548,6 +556,7 @@ void TGD_Tab::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void TGD_Tab::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	m_pLabel->SizeToContents();
@@ -637,6 +646,7 @@ TGD_Tab_Panel::~TGD_Tab_Panel()
 
 void TGD_Tab_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !m_pPanel )
 	{
 		m_pPanel = CreatePanel();
@@ -695,6 +705,7 @@ TGD_Grid::~TGD_Grid()
 
 void TGD_Grid::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	bool bWasVisible = IsVisible();
 
 	LoadControlSettings( m_pScrollBar ? "Resource/UI/TGD_Grid.res" : "Resource/UI/CGD_Grid.res" );
@@ -709,6 +720,7 @@ void TGD_Grid::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void TGD_Grid::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int x, y;
@@ -836,6 +848,7 @@ void TGD_Grid::PerformLayout()
 
 void TGD_Grid::OnMouseWheeled( int delta )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnMouseWheeled( delta );
 
 	if ( !m_pScrollBar )
@@ -1090,6 +1103,7 @@ TGD_Entry::TGD_Entry( TGD_Grid *parent, const char *panelName )
 
 void TGD_Entry::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	LoadControlSettings( VarArgs( "Resource/UI/%s.res", GetName() ) );
 
 	BaseClass::ApplySchemeSettings( pScheme );
@@ -1102,6 +1116,7 @@ void TGD_Entry::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void TGD_Entry::OnKeyCodePressed( vgui::KeyCode keycode )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int lastUser = GetJoystickForCode( keycode );
 	BaseModUI::CBaseModPanel::GetSingleton().SetLastActiveUserId( lastUser );
 
@@ -1134,6 +1149,7 @@ TGD_Details::~TGD_Details()
 
 void TGD_Details::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	bool bVisibleBefore = IsVisible();
 	LoadControlSettings( "Resource/UI/TGD_Details.res" );
 	SetVisible( bVisibleBefore );
@@ -1143,6 +1159,7 @@ void TGD_Details::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void TGD_Details::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int x, y;

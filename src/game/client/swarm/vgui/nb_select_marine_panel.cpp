@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_select_marine_panel.h"
 #include "vgui_controls/Label.h"
 #include "vgui_controls/Panel.h"
@@ -96,6 +97,7 @@ void CNB_Select_Marine_Panel::InitMarineList()
 
 void CNB_Select_Marine_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	LoadControlSettings( "resource/ui/nb_select_marine_panel.res" );
@@ -106,6 +108,7 @@ void CNB_Select_Marine_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Select_Marine_Panel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int titlex, titley, titlew, titleh;
@@ -144,6 +147,7 @@ void CNB_Select_Marine_Panel::PerformLayout()
 
 void CNB_Select_Marine_Panel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( GetControllerFocus()->IsControllerMode() )
@@ -159,11 +163,11 @@ void CNB_Select_Marine_Panel::OnThink()
 	{
 		for ( int i = 0; i < m_Entries.Count(); i++ )
 		{
-			if ( m_Entries[i]->IsCursorOver() )
+			if ( RD_IsCursorOver( m_Entries[i] ) )
 			{
 				vgui::Panel *pPanel = m_Entries[i];
 				CNB_Select_Marine_Entry *pCursorOver = dynamic_cast< CNB_Select_Marine_Entry * >( pPanel );
-				if ( pCursorOver && pCursorOver->m_pPortraitImage->IsCursorOver() )
+				if ( pCursorOver && RD_IsCursorOver( pCursorOver->m_pPortraitImage ) )
 				{
 					SetHighlight( i );
 					break;
@@ -229,6 +233,7 @@ vgui::Panel* CNB_Select_Marine_Panel::GetHighlightedEntry()
 
 void CNB_Select_Marine_Panel::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_stricmp( command, "BackButton" ) )
 	{
 		Briefing()->SetChangingWeaponSlot( -1, 0 );

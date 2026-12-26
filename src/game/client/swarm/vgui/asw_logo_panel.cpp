@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_logo_panel.h"
 #include "vgui/ISurface.h"
 #include "vgui_controls/AnimationController.h"
@@ -20,6 +21,7 @@ CASW_Logo_Panel::~CASW_Logo_Panel()
 
 void CASW_Logo_Panel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	// Get the screen size
 	int wide, tall;
 	vgui::surface()->GetScreenSize(wide, tall);

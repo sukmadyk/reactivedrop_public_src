@@ -106,6 +106,11 @@ struct StringKeyValue_t
 	CUtlString m_Value;
 };
 
+#ifdef GAME_DLL
+// Local co-op is closed to players from the network, and split-screen players can't join other games.
+bool RD_CanClientConnect( const char *pszAddress, bool bSplitScreenPlayer, bool bLocalCoop );
+#endif
+
 class CAlienSwarm : public CSingleplayRules
 {
 public:
@@ -392,6 +397,7 @@ public:
 	void RevertSavedConvars();
 
 #ifdef GAME_DLL
+	void MakeRoomForGuest( CASW_Player *pGuest );	// removes a marine in the briefing when a split-screen player joins and the squad is full
 	void ReserveMarines();
 	void AutoSelectMarines( CASW_Player *pPlayer );
 	bool m_bDoingInstantRestart;

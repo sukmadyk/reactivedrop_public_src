@@ -778,6 +778,7 @@ void VGui_OnSplitScreenStateChanged()
 	CUtlVector< Panel * > list;
 	VGui_GetPanelList( list );
 
+	const int nOldNumSplits = g_nNumSplits;
 	g_SplitScreenPlayers.ClearAll();
 	g_nNumSplits = 0;
 	for ( int i = engine->FirstValidSplitScreenSlot();				
@@ -830,6 +831,11 @@ void VGui_OnSplitScreenStateChanged()
 
 	FOR_EACH_VALID_SPLITSCREEN_PLAYER( i )
 	{
+#ifdef INFESTED_DLL
+		// keep the player's field of view when local players join or leave
+		if ( g_nNumSplits > 1 || nOldNumSplits > 1 )
+			break;
+#endif
 		if ( fov_desired.IsValid() )
 		{
 			fov_desired.SetValue( i, flFOV );

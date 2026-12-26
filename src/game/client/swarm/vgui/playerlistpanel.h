@@ -36,6 +36,7 @@ public:
 	virtual ~PlayerListPanel();
 	
 	virtual void OnThink();
+	int m_nOpenSlot;
 	void UpdateKickLeaderTicks();
 	virtual void PerformLayout();
 	virtual void ApplySchemeSettings(vgui::IScheme *pScheme);

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "CampaignFrame.h"
 #include "vgui\CampaignPanel.h"
 #include "vgui\FadeInPanel.h"
@@ -12,7 +13,7 @@
 CampaignFrame::CampaignFrame(Panel *parent, const char *panelName, bool showTaskbarIcon) :
 	vgui::Frame(parent, panelName, showTaskbarIcon)
 {
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 	SetSize( ScreenWidth() + 1, ScreenHeight() + 1 );
 	SetTitle("Campaign", true );
@@ -51,6 +52,7 @@ CampaignFrame::~CampaignFrame()
 
 void CampaignFrame::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	SetSize( ScreenWidth() + 1, ScreenHeight() + 1 );
@@ -61,6 +63,7 @@ void CampaignFrame::PerformLayout()
 
 void CampaignFrame::ApplySchemeSettings(vgui::IScheme *scheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(scheme);
 
 	SetPaintBackgroundEnabled(false);

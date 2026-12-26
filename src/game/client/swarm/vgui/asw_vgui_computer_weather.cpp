@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_computer_weather.h"
 #include "asw_vgui_computer_menu.h"
 #include "vgui/ISurface.h"
@@ -79,6 +80,7 @@ CASW_VGUI_Computer_Weather::~CASW_VGUI_Computer_Weather()
 
 void CASW_VGUI_Computer_Weather::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	m_fScale = ScreenHeight() / 768.0f;
 
 	int w = GetParent()->GetWide();
@@ -161,6 +163,7 @@ void CASW_VGUI_Computer_Weather::ASWInit()
 
 void CASW_VGUI_Computer_Weather::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	SetPaintBackgroundType( 0 );
@@ -231,6 +234,7 @@ void CASW_VGUI_Computer_Weather::ApplySettingAndFadeLabelIn( vgui::Label *pLabel
 
 void CASW_VGUI_Computer_Weather::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	SetPos( 0, 0 );
 
 	int x, y;
@@ -252,7 +256,7 @@ void CASW_VGUI_Computer_Weather::OnThink()
 
 bool CASW_VGUI_Computer_Weather::MouseClick( int x, int y, bool bRightClick, bool bDown )
 {
-	if ( m_pBackButton->IsCursorOver() && !bDown )
+	if ( RD_IsCursorOver( m_pBackButton ) && !bDown )
 	{
 		// fade out and reshow menu
 		CASW_VGUI_Computer_Menu *pMenu = dynamic_cast< CASW_VGUI_Computer_Menu * >( GetParent() );
@@ -267,6 +271,7 @@ bool CASW_VGUI_Computer_Weather::MouseClick( int x, int y, bool bRightClick, boo
 
 void CASW_VGUI_Computer_Weather::OnCommand( char const *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_strcmp( command, "Back" ) )
 	{
 		// fade out and reshow menu

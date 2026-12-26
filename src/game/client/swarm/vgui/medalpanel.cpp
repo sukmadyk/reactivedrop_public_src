@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include <vgui_controls/ImagePanel.h>
 #include "vgui_controls/AnimationController.h"
 #include <vgui_controls/ImagePanel.h>
@@ -29,6 +30,7 @@ MedalPanel::MedalPanel(vgui::Panel *parent, const char *name, int iSlot, Briefin
 
 BriefingTooltip* MedalPanel::GetTooltip()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( m_hTooltip.Get() )
 		return m_hTooltip.Get();
 
@@ -37,6 +39,7 @@ BriefingTooltip* MedalPanel::GetTooltip()
 
 void MedalPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	m_pMedalIcon->SetShouldScaleImage(true);
@@ -44,6 +47,7 @@ void MedalPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void MedalPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 	
 	m_pMedalIcon->SetBounds(0,0, GetWide(), GetTall());
@@ -51,9 +55,10 @@ void MedalPanel::PerformLayout()
 
 void MedalPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
-	if (m_iMedalIndex!= -1 && m_bShowTooltip && IsCursorOver()
+	if (m_iMedalIndex!= -1 && m_bShowTooltip && RD_IsCursorOver( this )
 		&& GetTooltip() && GetTooltip()->GetTooltipPanel()!= this
 		&& IsFullyVisible())
 	{	

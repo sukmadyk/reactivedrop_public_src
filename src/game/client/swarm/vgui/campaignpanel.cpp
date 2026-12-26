@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "CampaignPanel.h"
 #include "MissionCompleteStatsLine.h"
 #include "vgui_controls/AnimationController.h"
@@ -196,6 +197,7 @@ CampaignPanel::~CampaignPanel()
 // sets the starting positions of the elements in this panel, based on the supplied screen res
 void CampaignPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int width = ScreenWidth();
 	int height = ScreenHeight();
 
@@ -324,11 +326,12 @@ void CampaignPanel::SetLabelPos( int iLabelIndex, int x, int y )
 // advance the campaign screen to the next stage in its animation when the time is hit
 void CampaignPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Briefing() )
 		return;
 
 	ISteamFriends *pSteamFriends = SteamFriends();
-	m_pFriendsButton->SetVisible( ( pSteamFriends && pSteamFriends->GetFriendCount( k_EFriendFlagImmediate ) > 0 ) && !( ASWGameResource() && ASWGameResource()->IsOfflineGame() ) );
+	m_pFriendsButton->SetVisible( ( pSteamFriends && pSteamFriends->GetFriendCount( k_EFriendFlagImmediate ) > 0 ) && !( ASWGameResource() && ( ASWGameResource()->IsOfflineGame() || ASWGameResource()->IsLocalCoopGame() ) ) );
 	m_pChangeMissionButton->SetVisible( Briefing()->IsLocalPlayerLeader() || gpGlobals->maxClients == 1 );
 
 	const char *pszLeaderName = Briefing()->GetLeaderName();
@@ -544,7 +547,7 @@ void CampaignPanel::OnThink()
 		bool bOver = false;
 		for ( int i = 0; i < ASW_MAX_MISSIONS_PER_CAMPAIGN; i++ )
 		{
-			if ( m_pLocationPanel[i] && m_pLocationPanel[i]->IsVisible() && m_pLocationPanel[i]->IsCursorOver() )
+			if ( m_pLocationPanel[i] && m_pLocationPanel[i]->IsVisible() && RD_IsCursorOver( m_pLocationPanel[i] ) )
 			{
 				const RD_Campaign_t *pCampaign = ASWGameRules()->GetCampaignInfo();
 				if ( !pCampaign )
@@ -633,6 +636,7 @@ void CampaignPanel::OnThink()
 
 void CampaignPanel::ApplySchemeSettings( vgui::IScheme *scheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( scheme );
 
 	LoadControlSettings( "resource/ui/campaign_panel.res" );
@@ -1076,6 +1080,7 @@ void CampaignPanel::Paint()
 
 void CampaignPanel::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_stricmp( command, "LaunchButton" ) )
 	{
 		engine->ClientCmd( "cl_forcelaunch" );
@@ -1294,6 +1299,7 @@ void CampaignPanel::UpdateMapGenerationStatus()
 
 void CampaignPanel::OnTick()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnTick();
 
 	if ( ASWGameRules() && ASWGameRules()->GetCurrentVoteType() != ASW_VOTE_NONE )

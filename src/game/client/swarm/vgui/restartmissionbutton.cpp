@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include <KeyValues.h>
 #include "RestartMissionButton.h"
 #include "C_ASW_Player.h"
@@ -59,12 +60,14 @@ RestartMissionButton::~RestartMissionButton()
 
 void RestartMissionButton::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	SetPos(ScreenWidth()*0.70, 0.01f*ScreenHeight());
 	SetSize(ScreenWidth()*0.12, ScreenHeight()*0.04);
 }
 
 void RestartMissionButton::OnMouseReleased(MouseCode code)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnMouseReleased(code);
 
 	if ( code != MOUSE_LEFT )
@@ -88,6 +91,7 @@ void RestartMissionButton::OnMouseReleased(MouseCode code)
 
 void RestartMissionButton::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	C_ASW_Player* player = C_ASW_Player::GetLocalASWPlayer();
@@ -136,6 +140,7 @@ void RestartMissionButton::OnThink()
 
 void RestartMissionButton::ApplySchemeSettings(IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	//SetDefaultColor(Color(68,140,203,255), Color(0,0,0,255));
 	// Set armed button colors

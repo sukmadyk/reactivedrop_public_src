@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_hud_chat.h"
 #include "hud_macros.h"
 #include "text_message.h"
@@ -91,6 +92,7 @@ void CHudChat::Reset( void )
 
 void CHudChat::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	SetBgColor( Color( 0, 0, 0, 0 ) );
@@ -428,7 +430,8 @@ void CHudChat::MsgFunc_RDItemPickupMsg( bf_read &msg )
 	if ( iMessage == 2 )
 	{
 		C_ASW_Player *pLocalPlayer = C_ASW_Player::GetLocalASWPlayer();
-		if ( pLocalPlayer && pPlayer != pLocalPlayer && pLocalPlayer->GetNPC() && pLocalPlayer->GetNPC()->GetHealth() > 0 )
+		// every local player gets this message, but only the first one has an inventory
+		if ( pLocalPlayer && pLocalPlayer->GetSplitScreenPlayerSlot() == 0 && pPlayer != pLocalPlayer && pLocalPlayer->GetNPC() && pLocalPlayer->GetNPC()->GetHealth() > 0 )
 		{
 			for ( int i = 0; i < NUM_RD_CRAFTING_MATERIAL_TYPES; i++ )
 			{
@@ -632,6 +635,7 @@ void CHudChat::SetBriefingPosition( bool bUseBriefingPosition )
 
 void CHudChat::PerformLayout( void )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	//if ( m_bBriefingPosition )

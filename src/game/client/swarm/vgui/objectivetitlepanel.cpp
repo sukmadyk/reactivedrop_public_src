@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 
 #include "vgui_controls/ImagePanel.h"
 #include "vgui_controls/TextImage.h"
@@ -50,6 +51,7 @@ ObjectiveTitlePanel::~ObjectiveTitlePanel()
 // a single panel showing a marine
 void ObjectiveTitlePanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int height = ScreenHeight();
 	int iLineTall = vgui::surface()->GetFontTall( m_hFont );
 	int iPadding = 7.0f * ( ScreenHeight() / 768.0f );	// 10 pixels of padding
@@ -94,9 +96,10 @@ void ObjectiveTitlePanel::SetObjective( C_ASW_Objective *pObjective )
 
 void ObjectiveTitlePanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
-	if ( IsCursorOver() || m_bObjectiveSelected )
+	if ( RD_IsCursorOver( this ) || m_bObjectiveSelected )
 		m_ObjectiveLabel->SetFgColor( Color( 255, 255, 255, 255 ) );
 	else
 		m_ObjectiveLabel->SetFgColor( m_BlueColor );
@@ -181,6 +184,7 @@ void ObjectiveTitlePanel::UpdateElements()
 
 void ObjectiveTitlePanel::OnMouseReleased( vgui::MouseCode code )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	//Msg("Clicked on %s\n", m_Profile->m_ShortName);
 	BaseClass::OnMouseReleased( code );
 
@@ -200,6 +204,7 @@ void ObjectiveTitlePanel::OnCursorEntered()
 
 void ObjectiveTitlePanel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	m_BlueColor = pScheme->GetColor( "LightBlue", Color( 66, 142, 192, 255 ) );
 	m_ObjectiveLabel->SetFgColor( m_BlueColor );

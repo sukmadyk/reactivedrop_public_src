@@ -28,6 +28,9 @@
 #include "cdll_util.h"
 #include "tier1/convar_serverbounded.h"
 #include "inputsystem/iinputstacksystem.h"
+#ifdef INFESTED_DLL
+#include "rd_splitscreen_test.h"
+#endif
 
 #if defined( _X360 )
 #include "xbox/xbox_win32stubs.h"
@@ -583,6 +586,10 @@ void CInput::AccumulateMouse( int nSlot )
 //-----------------------------------------------------------------------------
 void CInput::GetMousePos(int &ox, int &oy)
 {
+#ifdef INFESTED_DLL
+	if ( RD_SplitScreenTest_GetFakeMouse( ox, oy ) )
+		return;
+#endif
 	g_pInputSystem->GetCursorPosition( &ox, &oy );
 }
 
@@ -593,6 +600,10 @@ void CInput::GetMousePos(int &ox, int &oy)
 //-----------------------------------------------------------------------------
 void CInput::SetMousePos( int x, int y )
 {
+#ifdef INFESTED_DLL
+	if ( RD_SplitScreenTest_MoveFakeMouse( x, y ) )
+		return;
+#endif
 	g_pInputStackSystem->SetCursorPosition( m_hInputContext, x, y );
 }
 

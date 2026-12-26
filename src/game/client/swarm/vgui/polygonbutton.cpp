@@ -2,6 +2,7 @@
 // Copyright (c) 2006 Turtle Rock Studios, Inc.
 
 #include "cbase.h"
+#include "rd_splitscreen.h"
 
 #include "vgui/polygonbutton.h"
 #include "keyvalues.h"
@@ -135,6 +136,7 @@ vgui::VPANEL CPolygonButton::IsWithinTraverse( int x, int y, bool traversePopups
  */
 void CPolygonButton::PerformLayout( void )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int wide, tall;
 	GetSize( wide, tall );
 
@@ -235,6 +237,7 @@ void CPolygonButton::PaintBorder( void )
 //--------------------------------------------------------------------------------------------------------
 void CPolygonButton::ApplySchemeSettings( vgui::IScheme *scheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( scheme );
 
 	InvalidateLayout(); // so we can reposition the text

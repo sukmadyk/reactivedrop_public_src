@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include <vgui/isurface.h>
 #include "MedalsTooltip.h"
 
@@ -13,7 +14,7 @@ using namespace vgui;
 MedalsTooltip::MedalsTooltip(Panel *parent, const char *panelName) :
 	Panel(parent, panelName)
 {
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFileEx(0, "resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 
 	m_pTooltipPanel = NULL;
@@ -36,10 +37,11 @@ MedalsTooltip::~MedalsTooltip()
 
 void MedalsTooltip::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 	if (m_pTooltipPanel)
 	{
-		if (!m_pTooltipPanel->IsCursorOver())
+		if (!RD_IsCursorOver( m_pTooltipPanel ))
 		{
 			SetVisible(false);
 			m_pTooltipPanel = NULL;
@@ -54,6 +56,7 @@ void MedalsTooltip::OnThink()
 
 void MedalsTooltip::ApplySchemeSettings(IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	
 	SetZPos(200);
@@ -111,6 +114,7 @@ void MedalsTooltip::SetTooltip(vgui::Panel* pPanel, const char* szMainText, cons
 
 void MedalsTooltip::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 	m_pMainLabel->SetContentAlignment(vgui::Label::a_center);
 	m_pSubLabel->SetContentAlignment(vgui::Label::a_center);

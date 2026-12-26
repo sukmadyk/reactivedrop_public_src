@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_marine_ammo_report.h"
 #include "vgui/ISurface.h"
 #include "vgui_controls/TextImage.h"
@@ -87,6 +88,7 @@ CASW_VGUI_Marine_Ammo_Report::~CASW_VGUI_Marine_Ammo_Report()
 
 void CASW_VGUI_Marine_Ammo_Report::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int width = ScreenWidth();
 	int height = ScreenHeight();
 
@@ -164,6 +166,7 @@ void CASW_VGUI_Marine_Ammo_Report::PerformLayout()
 
 void CASW_VGUI_Marine_Ammo_Report::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	SetPaintBackgroundType(0);
@@ -344,6 +347,7 @@ void CASW_VGUI_Marine_Ammo_Report::SetAmmoTypesVisible()
 
 void CASW_VGUI_Marine_Ammo_Report::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	// make sure the colours are ok, they go grey sometimes, weirdly
 	m_pTitle->SetFgColor( Color( 255, 255, 255, 255 ) );
 	for ( int i = 0; i < ASW_AMMO_REPORT_SLOTS; i++ )

@@ -5,6 +5,7 @@
 //=============================================================================
 
 #include "cbase.h"
+#include "rd_splitscreen_test.h"
 #include "achievementmgr.h"
 #include "icommandline.h"
 #ifdef CLIENT_DLL
@@ -199,6 +200,10 @@ void CBaseAchievement::Event_EntityKilled( CBaseEntity *pVictim, CBaseEntity *pA
 //-----------------------------------------------------------------------------
 void CBaseAchievement::IncrementCount()
 {
+	// other slots have no progress of their own, and would overwrite the one in the Steam account
+	if ( m_nUserSlot != STEAM_PLAYER_SLOT )
+		return;
+
 #ifdef INFESTED_DLL
 #ifndef _DEBUG
 	// No incrementing if they cheated!
@@ -241,7 +246,7 @@ void CBaseAchievement::IncrementCount()
 
 #if !defined( NO_STEAM )
 		// if this achievement's progress should be stored in Steam, set the steam stat for it
-		if ( StoreProgressInSteam() && SteamUserStats() )
+		if ( StoreProgressInSteam() && SteamUserStats() && !RD_SplitScreenTest_BlocksProgress() )
 		{
 			// Set the Steam stat with the same name as the achievement.  Only cached locally until we upload it.
 			char pszProgressName[1024];
@@ -389,6 +394,10 @@ void CBaseAchievement::OnMapEvent( const char *pEventName )
 //-----------------------------------------------------------------------------
 void CBaseAchievement::AwardAchievement()
 {
+	// other slots have no progress of their own, and would overwrite the one in the Steam account
+	if ( m_nUserSlot != STEAM_PLAYER_SLOT )
+		return;
+
 #ifdef INFESTED_DLL
 #ifndef _DEBUG
 	// No awarding if they cheated!
@@ -432,6 +441,10 @@ void CBaseAchievement::OnComponentEvent( const char *pchComponentName )
 //-----------------------------------------------------------------------------
 void CBaseAchievement::EnsureComponentBitSetAndEvaluate( int iBitNumber )
 {
+	// other slots have no progress of their own, and would overwrite the one in the Steam account
+	if ( m_nUserSlot != STEAM_PLAYER_SLOT )
+		return;
+
 #ifdef INFESTED_DLL
 #ifndef _DEBUG
 	// No incrementing if they cheated!
@@ -468,7 +481,7 @@ void CBaseAchievement::EnsureComponentBitSetAndEvaluate( int iBitNumber )
 
 #if !defined( NO_STEAM )
 		// if this achievement's progress should be stored in Steam, set the steam stat for it
-		if ( StoreProgressInSteam() && SteamUserStats() )
+		if ( StoreProgressInSteam() && SteamUserStats() && !RD_SplitScreenTest_BlocksProgress() )
 		{
 			// Set the Steam stat with the same name as the achievement.  Only cached locally until we upload it.
 			char pszProgressName[1024];

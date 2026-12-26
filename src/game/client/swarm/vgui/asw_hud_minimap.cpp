@@ -1,5 +1,6 @@
 
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "hud.h"
 #include "hud_macros.h"
 #include "view.h"
@@ -633,7 +634,7 @@ MapMarkCandidate::MapMarkCandidate( C_ASW_Marker *pMarker )
 CASWHudMinimap::CASWHudMinimap( const char *pElementName ) : CASW_HudElement( pElementName ), CHudNumericDisplay( NULL, "ASWHudMinimap" ), CASW_VGUI_Ingame_Panel()
 {
 	SetHiddenBits( HIDEHUD_PLAYERDEAD | HIDEHUD_REMOTE_TURRET );
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme( scheme );
 
 	m_pLinePanel = new CASWHudMinimapLinePanel( this, "CASWHudMinimapLinePanel", this );
@@ -676,6 +677,7 @@ CASWHudMinimap::~CASWHudMinimap()
 
 void CASWHudMinimap::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int wide, tall, x, y;
@@ -745,6 +747,7 @@ void CASWHudMinimap::VidInit()
 
 void CASWHudMinimap::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	VPROF_BUDGET( "CASWHudMinimap::OnThink", VPROF_BUDGETGROUP_ASW_CLIENT );
 
 	if ( m_pScanLinePanel )
@@ -798,6 +801,7 @@ void CASWHudMinimap::OnThink()
 
 void CASWHudMinimap::ApplySchemeSettings( IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	SetBgColor( Color( 255, 255, 255, 0 ) );
 

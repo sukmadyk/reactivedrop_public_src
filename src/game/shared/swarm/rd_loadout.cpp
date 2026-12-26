@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen_test.h"
 #include "rd_loadout.h"
 #include "fmtstr.h"
 #ifdef CLIENT_DLL
@@ -47,6 +48,67 @@ ConVar asw_default_extra[ASW_NUM_MARINES_PER_LOADOUT]
 	{ "asw_default_extra_6", "-1", FCVAR_ARCHIVE, "Default extra equip for Bastille" },
 	{ "asw_default_extra_7", "-1", FCVAR_ARCHIVE, "Default extra equip for Vegas" },
 };
+static ConVar &GetDefaultEquipConVar( int iProfile, int iInventorySlot )
+{
+	Assert( iProfile >= 0 && iProfile < ASW_NUM_MARINES_PER_LOADOUT );
+	if ( iInventorySlot == ASW_INVENTORY_SLOT_PRIMARY )
+		return asw_default_primary[iProfile];
+	if ( iInventorySlot == ASW_INVENTORY_SLOT_SECONDARY )
+		return asw_default_secondary[iProfile];
+	Assert( iInventorySlot == ASW_INVENTORY_SLOT_EXTRA );
+	return asw_default_extra[iProfile];
+}
+
+#ifdef RD_SPLITSCREEN_ENABLED
+static int s_iGuestEquip[MAX_SPLITSCREEN_PLAYERS][ASW_NUM_MARINES_PER_LOADOUT][ASW_INVENTORY_SLOT_EXTRA + 1];
+static bool s_bGuestHasEquip[MAX_SPLITSCREEN_PLAYERS];
+
+static int &GetGuestEquip( int nSlot, int iProfile, int iInventorySlot )
+{
+	if ( !s_bGuestHasEquip[nSlot] )
+	{
+		s_bGuestHasEquip[nSlot] = true;
+		for ( int i = 0; i < ASW_NUM_MARINES_PER_LOADOUT; i++ )
+		{
+			for ( int j = 0; j <= ASW_INVENTORY_SLOT_EXTRA; j++ )
+			{
+				s_iGuestEquip[nSlot][i][j] = GetDefaultEquipConVar( i, j ).GetInt();
+			}
+		}
+	}
+
+	return s_iGuestEquip[nSlot][iProfile][iInventorySlot];
+}
+#endif
+
+int RD_GetDefaultEquip( int nSlot, int iProfile, int iInventorySlot )
+{
+#ifdef RD_SPLITSCREEN_ENABLED
+	if ( nSlot > 0 )
+		return GetGuestEquip( nSlot, iProfile, iInventorySlot );
+#endif
+	return GetDefaultEquipConVar( iProfile, iInventorySlot ).GetInt();
+}
+
+void RD_SetDefaultEquip( int nSlot, int iProfile, int iInventorySlot, int iEquip )
+{
+#ifdef RD_SPLITSCREEN_ENABLED
+	if ( nSlot > 0 )
+	{
+		GetGuestEquip( nSlot, iProfile, iInventorySlot ) = iEquip;
+		return;
+	}
+#endif
+	GetDefaultEquipConVar( iProfile, iInventorySlot ).SetValue( iEquip );
+}
+
+#ifdef RD_SPLITSCREEN_ENABLED
+void RD_ResetGuestEquip( int nSlot )
+{
+	s_bGuestHasEquip[nSlot] = false;
+}
+#endif
+
 extern ConVar rd_equipped_medal[RD_STEAM_INVENTORY_NUM_MEDAL_SLOTS];
 
 // preferences
@@ -351,7 +413,7 @@ namespace ReactiveDropLoadout
 
 		ConVarRef cl_cloud_settings{ "cl_cloud_settings" };
 		ISteamRemoteStorage *pSteamRemoteStorage = SteamRemoteStorage();
-		if ( ( cl_cloud_settings.GetInt() & STEAMREMOTESTORAGE_CLOUD_SAVED_LOADOUTS ) && pSteamRemoteStorage )
+		if ( ( cl_cloud_settings.GetInt() & STEAMREMOTESTORAGE_CLOUD_SAVED_LOADOUTS ) && pSteamRemoteStorage && !RD_SplitScreenTest_BlocksProgress() )
 		{
 			CUtlBuffer buf;
 			pKV->RecursiveSaveToFile( buf, 0 );
@@ -385,9 +447,10 @@ namespace ReactiveDropLoadout
 
 	void LoadoutMarineData_t::CopyToLive( ASW_Marine_Profile id ) const
 	{
-		asw_default_primary[id].SetValue( Primary );
-		asw_default_secondary[id].SetValue( Secondary );
-		asw_default_extra[id].SetValue( Extra );
+		int nSlot = GET_ACTIVE_SPLITSCREEN_SLOT();
+		RD_SetDefaultEquip( nSlot, id, ASW_INVENTORY_SLOT_PRIMARY, Primary );
+		RD_SetDefaultEquip( nSlot, id, ASW_INVENTORY_SLOT_SECONDARY, Secondary );
+		RD_SetDefaultEquip( nSlot, id, ASW_INVENTORY_SLOT_EXTRA, Extra );
 
 		// TODO: Inventory
 
@@ -407,9 +470,10 @@ namespace ReactiveDropLoadout
 	}
 	void LoadoutMarineData_t::CopyFromLive( ASW_Marine_Profile id )
 	{
-		Primary = ASW_Equip_Regular( asw_default_primary[id].GetInt() );
-		Secondary = ASW_Equip_Regular( asw_default_secondary[id].GetInt() );
-		Extra = ASW_Equip_Extra( asw_default_extra[id].GetInt() );
+		int nSlot = GET_ACTIVE_SPLITSCREEN_SLOT();
+		Primary = ASW_Equip_Regular( RD_GetDefaultEquip( nSlot, id, ASW_INVENTORY_SLOT_PRIMARY ) );
+		Secondary = ASW_Equip_Regular( RD_GetDefaultEquip( nSlot, id, ASW_INVENTORY_SLOT_SECONDARY ) );
+		Extra = ASW_Equip_Extra( RD_GetDefaultEquip( nSlot, id, ASW_INVENTORY_SLOT_EXTRA ) );
 		if ( Primary < 0 || Primary >= ASW_NUM_EQUIP_REGULAR )
 			Primary = DefaultLoadout.Marines[id].Primary;
 		if ( Secondary < 0 || Secondary >= ASW_NUM_EQUIP_REGULAR )

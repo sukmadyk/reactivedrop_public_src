@@ -43,6 +43,29 @@
 		"ActivationType"		"1"
 	}
 
+	"BtnLocalCoop"
+	{
+		"ControlName"			"BaseModHybridButton"
+		"fieldName"				"BtnLocalCoop"
+		"xpos"					"100"
+		"ypos"					"197"
+		"wide"					"180"
+		"tall"					"13"
+		"autoResize"			"1"
+		"pinCorner"				"0"
+		"visible"				"0"
+		"enabled"				"1"
+		"tabPosition"			"0"
+		"allcaps"				"1"
+		"navUp"					"BtnMultiplayer"
+		"navDown"				"BtnTraining"
+		"labelText"				"#rd_ss_menu"
+		"tooltiptext"			"#rd_ss_menu_tip"
+		"style"					"AlienSwarmMenuButtonSmall"
+		"command"				"LocalCoop"
+		"ActivationType"		"1"
+	}
+
 	"BtnTraining"
 	{
 		"ControlName"			"BaseModHybridButton"

@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_hudelement.h"
 #include <vgui_controls/Panel.h>
 #include <vgui/isurface.h>
@@ -60,6 +61,7 @@ m_clrIcon = Color(66,142,192,255);
 
 void CASWHudVoiceSelfStatus::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 BaseClass::ApplySchemeSettings( pScheme );
 
 SetBgColor( Color( 0, 0, 0, 0 ) );
@@ -137,7 +139,7 @@ vgui::Panel( NULL, "ASWHudVoiceStatus" ), CASW_HudElement( pName )
 {
 	SetParent( GetClientMode()->GetViewport() );
 
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 
 	m_pVoiceIcon = NULL;
@@ -149,6 +151,7 @@ vgui::Panel( NULL, "ASWHudVoiceStatus" ), CASW_HudElement( pName )
 
 void CASWHudVoiceStatus::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	SetBgColor( Color( 0, 0, 0, 0 ) );
@@ -166,6 +169,7 @@ void CASWHudVoiceStatus::VidInit( void )
 
 void CASWHudVoiceStatus::OnThink( void )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !asw_voice_side_icon.GetBool() )
 		return;
 

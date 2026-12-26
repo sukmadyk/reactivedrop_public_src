@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_promotion_panel.h"
 #include "nb_button.h"
 #include <vgui/ISurface.h>
@@ -22,26 +23,29 @@ CNB_Promotion_Panel::CNB_Promotion_Panel( vgui::Panel *parent, const char *name 
 	m_pBackButton = new CNB_Button( this, "BackButton", "", this, "BackButton" );
 	m_pAcceptButton = new CNB_Button( this, "AcceptButton", "", this, "AcceptButton" );
 
-	if ( GetControllerFocus() )
+	m_nFocusSlot = RD_GetPanelSplitScreenSlot( GetVPanel() );
+	if ( CControllerFocus *pFocus = GetControllerFocus( m_nFocusSlot ) )
 	{
-		GetControllerFocus()->PushModal();
-		GetControllerFocus()->AddToFocusList( m_pBackButton, false, true );
-		GetControllerFocus()->AddToFocusList( m_pAcceptButton, false, true );
+		pFocus->PushModal();
+		pFocus->AddToFocusList( m_pBackButton, false, true );
+		pFocus->AddToFocusList( m_pAcceptButton, false, true );
 	}
 }
 
 CNB_Promotion_Panel::~CNB_Promotion_Panel()
 {
-	if ( GetControllerFocus() )
+	// panels are deleted later, when another player can be the active one
+	if ( CControllerFocus *pFocus = GetControllerFocus( m_nFocusSlot ) )
 	{
-		GetControllerFocus()->RemoveFromFocusList( m_pBackButton );
-		GetControllerFocus()->RemoveFromFocusList( m_pAcceptButton );
-		GetControllerFocus()->PopModal();
+		pFocus->RemoveFromFocusList( m_pBackButton );
+		pFocus->RemoveFromFocusList( m_pAcceptButton );
+		pFocus->PopModal();
 	}
 }
 
 void CNB_Promotion_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	LoadControlSettings( "resource/ui/nb_promotion_panel.res" );
@@ -52,6 +56,7 @@ void CNB_Promotion_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Promotion_Panel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	if ( GetControllerFocus() )
@@ -62,6 +67,7 @@ void CNB_Promotion_Panel::PerformLayout()
 
 void CNB_Promotion_Panel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 
@@ -76,6 +82,7 @@ void CNB_Promotion_Panel::OnThink()
 
 void CNB_Promotion_Panel::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_stricmp( command, "BackButton" ) )
 	{
 		MarkForDeletion();

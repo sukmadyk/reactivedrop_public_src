@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_computer_frame.h"
 #include "asw_vgui_computer_menu.h"
 #include "asw_vgui_computer_splash.h"
@@ -173,6 +174,10 @@ void CASW_VGUI_Computer_Frame::RecordComputerContents()
 	if ( !pMR || !pMR->IsInhabited() || !pPlayer || !pPlayer->IsLocalPlayer() )
 		return;
 
+	// the list belongs to the first player
+	if ( !pPlayer->ShouldSaveProgress() )
+		return;
+
 	// remember any content we can visit from this computer's menu so it can be read out-of-game.
 	if ( pArea->m_MailFile.Get() && pArea->m_MailFile.Get()[0] != '\0' && !( pArea->m_iLockedScreens & ( 1 << COMPUTER_LOCKED_MAIL ) ) )
 	{
@@ -196,6 +201,7 @@ void CASW_VGUI_Computer_Frame::RecordComputerContents()
 
 void CASW_VGUI_Computer_Frame::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	m_fScale = ScreenHeight() / 768.0f;
 	int w = m_fScale * ( 0.65f * 1024 );
 	int h = m_fScale * ( 0.65f * 768 );
@@ -232,6 +238,7 @@ void CASW_VGUI_Computer_Frame::PerformLayout()
 
 void CASW_VGUI_Computer_Frame::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	SetPaintBackgroundType( 0 );
@@ -276,6 +283,7 @@ void CASW_VGUI_Computer_Frame::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CASW_VGUI_Computer_Frame::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int x, y, w, t;
 	GetSize( w, t );
 
@@ -322,6 +330,7 @@ void CASW_VGUI_Computer_Frame::OnThink()
 
 void CASW_VGUI_Computer_Frame::OnCommand( const char *pCommand )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
 
 	if ( FStrEq( pCommand, "Cancel" ) )
@@ -351,7 +360,7 @@ void CASW_VGUI_Computer_Frame::OnCommand( const char *pCommand )
 
 bool CASW_VGUI_Computer_Frame::MouseClick( int x, int y, bool bRightClick, bool bDown )
 {
-	if ( m_pLogoffLabel->IsCursorOver() && m_pLogoffLabel->IsVisible() )
+	if ( RD_IsCursorOver( m_pLogoffLabel ) && m_pLogoffLabel->IsVisible() )
 	{
 		C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
 		if ( pPlayer )
@@ -391,6 +400,7 @@ CASW_VGUI_Computer_Container::~CASW_VGUI_Computer_Container()
 
 void CASW_VGUI_Computer_Container::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	float fScale = ScreenHeight() / 768.0f;
@@ -415,11 +425,13 @@ void CASW_VGUI_Computer_Container::PerformLayout()
 
 void CASW_VGUI_Computer_Container::ApplySchemeSettings( vgui::IScheme *scheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( scheme );
 }
 
 void CASW_VGUI_Computer_Container::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	float fDeathCamInterp = ASWGameRules()->GetMarineDeathCamInterp();

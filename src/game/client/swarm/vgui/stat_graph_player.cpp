@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "stat_graph_player.h"
 #include "vgui_controls/Label.h"
 #include "vgui_controls/Button.h"
@@ -53,6 +54,7 @@ StatGraphPlayer::~StatGraphPlayer()
 
 void StatGraphPlayer::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	LoadControlSettings( "resource/UI/StatGraphPlayer.res" );
 
 	BaseClass::ApplySchemeSettings(pScheme);
@@ -60,6 +62,7 @@ void StatGraphPlayer::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void StatGraphPlayer::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int padding = YRES( 4 );
@@ -119,10 +122,11 @@ void StatGraphPlayer::PerformLayout()
 
 void StatGraphPlayer::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int nTimeLineX, nTimeLineY;
 	m_pTimeLine->GetPos( nTimeLineX, nTimeLineY );
 
-	if ( m_pTimeLine->IsCursorOver() || m_pStatGraphs[ 0 ]->IsCursorOver() )
+	if ( RD_IsCursorOver( m_pTimeLine ) || RD_IsCursorOver( m_pStatGraphs[ 0 ] ) )
 	{
 		int nMouseX, nMouseY;
 		GetVGUICursorPos( nMouseX, nMouseY );

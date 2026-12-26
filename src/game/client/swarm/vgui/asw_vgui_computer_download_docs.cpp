@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_computer_download_docs.h"
 #include "asw_vgui_computer_frame.h"
 #include "asw_vgui_computer_menu.h"
@@ -77,6 +78,7 @@ CASW_VGUI_Computer_Download_Docs::~CASW_VGUI_Computer_Download_Docs()
 
 void CASW_VGUI_Computer_Download_Docs::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	m_fScale = ScreenHeight() / 768.0f;
 
 	int w = GetParent()->GetWide();
@@ -150,6 +152,7 @@ void CASW_VGUI_Computer_Download_Docs::ASWInit()
 
 void CASW_VGUI_Computer_Download_Docs::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	SetPaintBackgroundType( 0 );
@@ -220,6 +223,7 @@ void CASW_VGUI_Computer_Download_Docs::ApplySettingAndFadeLabelIn( vgui::Label *
 
 void CASW_VGUI_Computer_Download_Docs::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int w, t;
 	GetSize( w, t );
 
@@ -318,6 +322,7 @@ bool CASW_VGUI_Computer_Download_Docs::MouseClick( int x, int y, bool bRightClic
 
 void CASW_VGUI_Computer_Download_Docs::OnCommand( char const *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( FStrEq( command, "Back" ) )
 	{
 		// fade out and reshow menu

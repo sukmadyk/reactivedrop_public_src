@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "FadeInPanel.h"
 #include <vgui_controls/ImagePanel.h>
 #include "vgui_controls/AnimationController.h"
@@ -31,6 +32,7 @@ FadeInPanel::~FadeInPanel()
 
 void FadeInPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	SetBounds(0, 0, ScreenWidth() + 1, ScreenHeight() + 1);
 	m_pBlackImage->SetBounds(0, 0, ScreenWidth() + 1, ScreenHeight() + 1);
 }
@@ -47,6 +49,7 @@ void FadeInPanel::AllowFastRemove()
 
 void FadeInPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	CAlienSwarm *pGameRules = ASWGameRules();
 	if ( !rd_draw_briefing_ui.GetBool() || ( pGameRules && pGameRules->GetGameState() < ASW_GS_INGAME && pGameRules->m_hBriefingCamera && !rd_reduce_motion.GetBool() && !rd_disable_briefing_camera.GetBool() ) )
 	{

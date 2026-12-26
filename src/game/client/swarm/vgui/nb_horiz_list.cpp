@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_horiz_list.h"
 #include "vgui_controls/ImagePanel.h"
 #include "vgui_controls/ScrollBar.h"
@@ -49,6 +50,7 @@ CNB_Horiz_List::~CNB_Horiz_List()
 
 void CNB_Horiz_List::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	LoadControlSettings( "resource/ui/nb_horiz_list.res" );
@@ -93,6 +95,7 @@ void CNB_Horiz_List::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Horiz_List::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	// stack up children side by side
@@ -169,6 +172,7 @@ void CNB_Horiz_List::PerformLayout()
 
 void CNB_Horiz_List::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( !GetControllerFocus()->IsControllerMode() && MouseOverScrollbar() )
@@ -282,7 +286,7 @@ void CNB_Horiz_List::OnThink()
 	{
 		for ( int i = 0; i < m_Entries.Count(); i++ )
 		{
-			if ( m_Entries[i]->IsCursorOver() )
+			if ( RD_IsCursorOver( m_Entries[i] ) )
 			{
 				SetHighlight( i );
 				break;
@@ -326,6 +330,7 @@ void CNB_Horiz_List::OnThink()
 
 void CNB_Horiz_List::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_stricmp( command, "LeftArrow" ) )
 	{
 		if ( m_nHighlightedEntry > 0 )

@@ -55,6 +55,15 @@ void CServerGameDLL::LevelInit_ParseAllEntities( const char *pMapEntities )
 }
 
 bool g_bOfflineGame = false;
+bool g_bLocalCoopGame = false;
+
+bool RD_CanClientConnect( const char *pszAddress, bool bSplitScreenPlayer, bool bLocalCoop )
+{
+	if ( bSplitScreenPlayer )
+		return bLocalCoop;
+
+	return !bLocalCoop || !V_strcmp( pszAddress, "loopback" );
+}
 
 extern const char *COM_GetModDirectory( void );
 
@@ -88,6 +97,11 @@ void CServerGameDLL::ApplyGameSettings( KeyValues *pKV )
 			FindLaunchOptionByValue( pLaunchOptions, "changelevel2" ) )
 			return;
 
+#ifdef RD_SPLITSCREEN_ENABLED
+		// maps that are started in any other way aren't local co-op
+		g_bLocalCoopGame = FindLaunchOptionByValue( pLaunchOptions, "localcoop" ) != NULL;
+#endif
+
 		if ( FindLaunchOptionByValue( pLaunchOptions, "map_background" ) )
 		{
 
@@ -112,6 +126,11 @@ void CServerGameDLL::ApplyGameSettings( KeyValues *pKV )
 
 	//g_bOfflineGame = pKV->GetString( "map/offline", NULL ) != NULL;
 	g_bOfflineGame = !Q_stricmp( pKV->GetString( "system/network", "LIVE" ), "offline" );
+#ifdef RD_SPLITSCREEN_ENABLED
+	g_bLocalCoopGame = g_bOfflineGame && pKV->GetInt( "game/localcoop" ) && !engine->IsDedicatedServer();
+	if ( g_bLocalCoopGame )
+		g_bOfflineGame = false;
+#endif
 
 	//Msg( "GameInterface reservation payload:\n" );
 	//KeyValuesDumpAsDevMsg( pKV );
@@ -186,7 +205,7 @@ void CServerGameDLL::ApplyGameSettings( KeyValues *pKV )
 	}
 
 	KeyValues *pKeyValuesForChallenge = NULL;
-	if (g_bOfflineGame && g_pMatchFramework && g_pMatchFramework->GetMatchSession() && g_pMatchFramework->GetMatchSession()->GetSessionSettings())
+	if (( g_bOfflineGame || g_bLocalCoopGame ) && g_pMatchFramework && g_pMatchFramework->GetMatchSession() && g_pMatchFramework->GetMatchSession()->GetSessionSettings())
 	{
 		pKeyValuesForChallenge = g_pMatchFramework->GetMatchSession()->GetSessionSettings();
 	}
@@ -296,6 +315,14 @@ void CServerGameDLL::ApplyGameSettings( KeyValues *pKV )
 		if ( engine->IsDedicatedServer() )
 		{
 			mm_max_players.SetValue( gpGlobals->maxClients );
+		}
+
+		if ( g_bLocalCoopGame )
+		{
+			// This map isn't started by the engine's session, which would leave only one player slot.
+			engine->ServerCommand( CFmtStr( "maxplayers %d\n", MAX_SPLITSCREEN_PLAYERS ) );
+			engine->ServerCommand( CFmtStr( "map %s %s %s localcoop\n", szStartingMission ? szStartingMission : "lobby", szMode, szSaveFilename ) );
+			return;
 		}
 
 		engine->ServerCommand( CFmtStr( "%s %s %s %s reserved\n",

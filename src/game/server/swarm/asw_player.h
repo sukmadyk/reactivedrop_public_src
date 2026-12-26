@@ -267,6 +267,7 @@ public:
 
 	void AwardExperience();					// calculates earned XP.  Steam stat setting actually happens on the client.
 	void RequestExperience();				// asks Steam for your current XP
+	bool ShouldSaveProgress();				// false for local guests: they must not write to the Steam account
 
 	int32 m_iExperience;
 	int32 m_iExperienceBeforeDebrief;

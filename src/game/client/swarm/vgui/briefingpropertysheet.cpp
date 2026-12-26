@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "BriefingPropertySheet.h"
 #include "BriefingTooltip.h"
 #include "vgui_controls/Button.h"
@@ -18,7 +19,7 @@ BriefingPropertySheet::BriefingPropertySheet(vgui::Panel *parent, const char *na
 
 BriefingPropertySheet::~BriefingPropertySheet()
 {
-	BriefingTooltip::Free();
+	BriefingTooltip::Free( this );
 	if ( GetControllerFocus() )
 	{
 		for ( int i = 0; i < GetNumPages(); i++ )
@@ -35,6 +36,7 @@ BriefingPropertySheet::~BriefingPropertySheet()
 // this is our tabbed display, we let it take up the entire screen
 void BriefingPropertySheet::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int w = ScreenWidth();

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "rd_hud_now_playing.h"
 #include "clientmode_asw.h"
 #include "c_asw_jukebox.h"
@@ -15,7 +16,7 @@ CRD_HUD_Now_Playing::CRD_HUD_Now_Playing( const char *pElementName) :
 	SetParent( GetFullscreenClientMode()->GetViewport() );
 	SetHiddenBits( HIDEHUD_MISCSTATUS );
 
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme( scheme );
 
 	m_pLblTrackName = new vgui::Label( this, "LblTrackName", L"" );

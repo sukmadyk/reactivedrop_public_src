@@ -87,6 +87,7 @@ class InGameMissionPanelFrame : public vgui::Frame
 	virtual void PerformLayout();
 
 private:
+	int m_nOpenSlot;
 	int m_iAnimated;
 };
 

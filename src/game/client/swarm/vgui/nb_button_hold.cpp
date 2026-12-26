@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_button_hold.h"
 #include "vgui/ISurface.h"
 #include "inputsystem/iinputsystem.h"
@@ -119,6 +120,7 @@ void CNB_Button_Hold::DoClick()
 
 void CNB_Button_Hold::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( m_iControllerButton != KEY_NONE )

@@ -75,6 +75,12 @@ jobs:
       - name: Build client.dll
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.client }}
         working-directory: src/game/client
+        # Temporary: vpx_mt.lib in the repository was built with /GL by MSVC 14.51. Whole program optimization needs the same
+        # compiler version for everything, and the runner has 14.52 now, so linking the Release client fails with C1047.
+        # /GL- turns it off for our code, which makes the client.dll from this build a bit less optimized.
+        # Remove this when vpx_mt.lib is rebuilt without /GL.
+        env:
+          _CL_: /GL-
         run: MSBuild.exe swarm_sdk_client.vcxproj -property:Configuration=${{ matrix.configuration }} -property:Platform=Win32
 
       - name: Build missionchooser.dll

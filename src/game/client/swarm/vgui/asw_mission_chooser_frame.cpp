@@ -55,6 +55,9 @@ const char *const g_ASW_HostTypeName[] =
 	"singleplayer",
 	"createserver",
 	"callvote",
+#ifdef RD_SPLITSCREEN_ENABLED
+	"localcoop",
+#endif
 };
 
 static const char *const s_WorkshopChooserTypeName[] =
@@ -218,6 +221,9 @@ void CASW_Mission_Chooser_Frame::Init( ASW_HOST_TYPE iHostType )
 
 	switch ( iHostType )
 	{
+#ifdef RD_SPLITSCREEN_ENABLED
+	case ASW_HOST_TYPE::LOCALCOOP:
+#endif
 	case ASW_HOST_TYPE::SINGLEPLAYER:
 		SetTitle( "#nb_select_mission", true );
 		break;
@@ -244,6 +250,14 @@ void CASW_Mission_Chooser_Frame::Init( ASW_HOST_TYPE iHostType )
 			{
 				continue;
 			}
+
+#ifdef RD_SPLITSCREEN_ENABLED
+			// local co-op is for playing together
+			if ( iHostType == ASW_HOST_TYPE::LOCALCOOP && ASW_CHOOSER_TYPE( j ) == ASW_CHOOSER_TYPE::DEATHMATCH )
+			{
+				break;
+			}
+#endif
 
 			CASW_Mission_Chooser_Tab *pChooserList = new CASW_Mission_Chooser_Tab( this, ASW_CHOOSER_TYPE( j ) );
 			m_MainTabs.AddToTail( pChooserList );
@@ -952,7 +966,16 @@ void CASW_Mission_Chooser_Entry::ApplyEntry()
 
 		KeyValues::AutoDelete pSettings( "Settings" );
 
-		if ( pFrame->m_HostType == ASW_HOST_TYPE::SINGLEPLAYER )
+		bool bOffline = pFrame->m_HostType == ASW_HOST_TYPE::SINGLEPLAYER;
+#ifdef RD_SPLITSCREEN_ENABLED
+		if ( pFrame->m_HostType == ASW_HOST_TYPE::LOCALCOOP )
+		{
+			bOffline = true;
+			pSettings->SetInt( "game/localcoop", 1 );
+		}
+#endif
+
+		if ( bOffline )
 		{
 			pSettings->SetString( "system/network", "offline" );
 		}
@@ -988,7 +1011,7 @@ void CASW_Mission_Chooser_Entry::ApplyEntry()
 		BaseModUI::CBaseModPanel::GetSingleton().PlayUISound( BaseModUI::UISOUND_ACCEPT );
 		BaseModUI::CBaseModPanel::GetSingleton().CloseAllWindows();
 
-		if ( pFrame->m_HostType == ASW_HOST_TYPE::SINGLEPLAYER )
+		if ( bOffline )
 		{
 			g_pMatchFramework->CreateSession( pSettings );
 		}

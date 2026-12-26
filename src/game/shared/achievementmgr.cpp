@@ -5,6 +5,7 @@
 //=============================================================================
 
 #include "cbase.h"
+#include "rd_splitscreen_test.h"
 #ifdef _WIN32
 #include "winerror.h"
 #endif
@@ -630,7 +631,7 @@ void CAchievementMgr::UploadUserData( int nUserSlot )
 #ifdef CLIENT_DLL
 	if ( IsPC() && ( nUserSlot == STEAM_PLAYER_SLOT ) )
 	{
-		if ( SteamUserStats() )
+		if ( SteamUserStats() && !RD_SplitScreenTest_BlocksProgress() )
 		{
 			if ( m_flWaitingForStoreStatsCallback > 0.0f )
 			{
@@ -765,7 +766,7 @@ void CAchievementMgr::AwardAchievement( int iAchievementID, int nUserSlot )
 
 	if ( IsPC() )
 	{		
-		if ( SteamUserStats() )
+		if ( SteamUserStats() && !RD_SplitScreenTest_BlocksProgress() )
 		{
 			VPROF_BUDGET( "AwardAchievement", VPROF_BUDGETGROUP_STEAM );
 			// set this achieved in the Steam client

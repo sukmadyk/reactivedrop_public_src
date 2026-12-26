@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "CainMailPanel.h"
 #include <vgui_controls/AnimationController.h>
 #include <vgui_controls/ImagePanel.h>
@@ -24,6 +25,7 @@ CainMailPanel::CainMailPanel(vgui::Panel *parent, const char *name) : vgui::Pane
 
 void CainMailPanel::PerformLayout()
 {	
+	RD_SPLITSCREEN_PANEL_GUARD();
 	SetBounds(0, 0, ScreenWidth(), ScreenHeight());
 	
 	int inset = ScreenWidth() * 0.1f;
@@ -49,6 +51,7 @@ void CainMailPanel::StartFadeIn(vgui::IScheme *pScheme)
 
 void CainMailPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	vgui::HFont font = pScheme->GetFont( "Default", IsProportional() );
 	for (int i=0;i<ASW_CAIN_MAIL_LINES;i++)
@@ -76,6 +79,7 @@ void CainMailPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void CainMailPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	//PerformLayout();
 	for (int i=0;i<ASW_CAIN_MAIL_LINES;i++)
 	{

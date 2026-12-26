@@ -186,6 +186,10 @@ void CBaseMultiplayerPlayer::AwardAchievement( int iAchievement )
 {
 	Assert( iAchievement >= 0 && iAchievement < 0xFFFF );		// must fit in short
 
+	// the client gives every achievement to the owner of the Steam account
+	if ( IsSplitScreenPlayer() )
+		return;
+
 	CSingleUserRecipientFilter filter( this );
 	filter.MakeReliable();
 

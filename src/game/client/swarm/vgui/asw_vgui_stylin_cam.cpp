@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_stylin_cam.h"
 #include "vgui/ISurface.h"
 #include "vgui_controls/TextImage.h"
@@ -43,7 +44,7 @@ CASW_VGUI_Stylin_Cam::CASW_VGUI_Stylin_Cam( const char *pElementName )
 	vgui::Panel *pParent = GetClientMode()->GetViewport();
 	SetParent( pParent );
 
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 	
 	m_pCameraImage = new vgui::ImagePanel(this, "StylinCameraImage");
@@ -72,6 +73,7 @@ CASW_VGUI_Stylin_Cam::~CASW_VGUI_Stylin_Cam()
 // camera view takes up our full space
 void CASW_VGUI_Stylin_Cam::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int x = ScreenWidth() * 0.01f;
@@ -103,6 +105,7 @@ void CASW_VGUI_Stylin_Cam::PerformLayout()
 
 void CASW_VGUI_Stylin_Cam::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	SetPaintBackgroundType(0);
@@ -165,6 +168,7 @@ bool CASW_VGUI_Stylin_Cam::ShouldShowCommanderFace()
 
 void CASW_VGUI_Stylin_Cam::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !ASWGameRules() )
 		return;
 

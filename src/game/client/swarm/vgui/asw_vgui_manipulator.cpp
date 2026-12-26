@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_manipulator.h"
 #include "vgui_controls/Button.h"
 #include "vgui_controls/Label.h"
@@ -117,6 +118,7 @@ void CASW_VGUI_Manipulator::PositionButtons()
 
 void CASW_VGUI_Manipulator::OnCommand(const char *command)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int iShiftAmount = 1;
 	int x, y, w, t;
 	m_pTarget->GetBounds(x,y,w,t);
@@ -178,6 +180,7 @@ void CASW_VGUI_Manipulator::EditPanel(vgui::Panel *pParent, vgui::Panel *pTarget
 
 void CASW_VGUI_Manipulator::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	
 	for (int i=0;i<8;i++)
@@ -196,6 +199,7 @@ void CASW_VGUI_Manipulator::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void CASW_VGUI_Manipulator::OnMouseReleased(vgui::MouseCode code)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( code == MOUSE_LEFT )
 	{
 		// iterate through all of our parent's children, seeing if any are under the mouse and sets one as the target if so
@@ -239,7 +243,7 @@ void CASW_VGUI_Manipulator::FindAllPanelsUnderCursorRecurse(vgui::Panel *pPanel)
 	{
 		Panel *pChild = pPanel->GetChild(i);
 		// add child to the list?
-		if (pChild->IsCursorOver() && !ShouldSkipPanel(pChild))
+		if (RD_IsCursorOver( pChild ) && !ShouldSkipPanel(pChild))
 			m_UnderCursorList.AddToTail(pChild);
 		// get all the child's children too
 		FindAllPanelsUnderCursorRecurse(pChild);

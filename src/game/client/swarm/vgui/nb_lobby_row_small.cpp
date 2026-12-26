@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_lobby_row_small.h"
 #include "asw_briefing.h"
 #include "vgui_controls/ImagePanel.h"
@@ -26,6 +27,7 @@ CNB_Lobby_Row_Small::~CNB_Lobby_Row_Small()
 
 void CNB_Lobby_Row_Small::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::BaseClass::ApplySchemeSettings( pScheme );
 	
 	if ( rd_legacy_ui.GetString()[0] != '\0' )
@@ -45,6 +47,7 @@ void CNB_Lobby_Row_Small::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Lobby_Row_Small::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 

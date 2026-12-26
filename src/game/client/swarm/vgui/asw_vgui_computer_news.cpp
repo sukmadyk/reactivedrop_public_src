@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_computer_news.h"
 #include "asw_vgui_computer_menu.h"
 #include "vgui/ISurface.h"
@@ -150,6 +151,7 @@ void CASW_VGUI_Computer_News::SetLabelsFromFile()
 
 void CASW_VGUI_Computer_News::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	m_fScale = ScreenHeight() / 768.0f;
 
 	int w, t;
@@ -234,6 +236,7 @@ void CASW_VGUI_Computer_News::ASWInit()
 
 void CASW_VGUI_Computer_News::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	SetPaintBackgroundType( 0 );
@@ -329,6 +332,7 @@ void CASW_VGUI_Computer_News::ApplySettingAndFadeLabelIn( vgui::Panel *pLabel )
 
 void CASW_VGUI_Computer_News::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int w, t;
 	GetSize( w, t );
 
@@ -402,7 +406,7 @@ bool CASW_VGUI_Computer_News::MouseClick( int x, int y, bool bRightClick, bool b
 		}
 		return true;
 	}
-	if ( m_pMoreButton->IsCursorOver() && !bDown )
+	if ( RD_IsCursorOver( m_pMoreButton ) && !bDown )
 	{
 		ScrollNews();
 		return true;
@@ -412,6 +416,7 @@ bool CASW_VGUI_Computer_News::MouseClick( int x, int y, bool bRightClick, bool b
 
 void CASW_VGUI_Computer_News::OnCommand( char const *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( FStrEq( command, "Back" ) )
 	{
 		// fade out and reshow menu

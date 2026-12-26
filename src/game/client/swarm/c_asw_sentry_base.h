@@ -69,7 +69,6 @@ public:
 
 	CInterpolatedVar<float> m_iv_fAssembleProgress;
 
-	static vgui::HFont s_hAmmoFont;
 	int m_nUseIconTextureID;
 	
 private:

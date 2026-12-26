@@ -54,6 +54,115 @@ const wchar_t *GetStringForIndex( int index );
 #endif
 static bool g_bPermitDirectSoundPrecache = false;
 
+// Players who share a computer in split-screen also share its speakers, so what more of them hear has to be played once.
+#ifdef CLIENT_DLL
+#ifdef RD_SPLITSCREEN_ENABLED
+// Effects and windows that every player has their own copy of make the same sound in the same frame.
+static bool AnotherLocalPlayerMadeSound( const char *pszSound, int entindex, const EmitSound_t &ep )
+{
+	struct FrameSound_t
+	{
+		CUtlString m_strSound;
+		int m_iEntity;
+		int m_nSlot;
+		Vector m_vecOrigin;
+	};
+	static CUtlVector<FrameSound_t> s_FrameSounds;
+	static int s_nFrame = -1;
+
+	if ( ep.m_nFlags & ( SND_STOP | SND_CHANGE_VOL | SND_CHANGE_PITCH ) )
+		return false;
+
+	if ( s_nFrame != gpGlobals->framecount )
+	{
+		s_nFrame = gpGlobals->framecount;
+		s_FrameSounds.RemoveAll();
+	}
+
+	int nSlot = GET_ACTIVE_SPLITSCREEN_SLOT();
+	Vector vecOrigin = ep.m_pOrigin ? *ep.m_pOrigin : vec3_origin;
+	FOR_EACH_VEC( s_FrameSounds, i )
+	{
+		const FrameSound_t &sound = s_FrameSounds[i];
+		if ( sound.m_nSlot != nSlot && sound.m_iEntity == entindex && sound.m_vecOrigin == vecOrigin && !V_stricmp( sound.m_strSound, pszSound ) )
+			return true;
+	}
+
+	FrameSound_t &sound = s_FrameSounds[s_FrameSounds.AddToTail()];
+	sound.m_strSound = pszSound;
+	sound.m_iEntity = entindex;
+	sound.m_nSlot = nSlot;
+	sound.m_vecOrigin = vecOrigin;
+	return false;
+}
+#else
+static bool AnotherLocalPlayerMadeSound( const char *, int, const EmitSound_t & ) { return false; }
+#endif
+#else
+// The engine sends an unreliable sound to each computer once, but a reliable one to each of its players.
+class COneSoundPerComputerFilter : public CRecipientFilter
+{
+public:
+	explicit COneSoundPerComputerFilter( IRecipientFilter &filter ) : m_pFilter( &filter )
+	{
+#ifdef RD_SPLITSCREEN_ENABLED
+		if ( !filter.IsReliable() )
+			return;
+
+		CUtlVector<CBasePlayer *> guests;
+		for ( int i = 0; i < filter.GetRecipientCount(); i++ )
+		{
+			CBasePlayer *pPlayer = UTIL_PlayerByIndex( filter.GetRecipientIndex( i ) );
+			if ( pPlayer && pPlayer->IsSplitScreenPlayer() )
+				guests.AddToTail( pPlayer );
+			else if ( pPlayer )
+				AddRecipient( pPlayer );
+		}
+		if ( !guests.Count() )
+			return;
+
+		// a guest only gets the sound if nobody else at their computer does
+		CUtlVector<CBasePlayer *> hosts;
+		for ( int i = 0; i < GetRecipientCount(); i++ )
+			hosts.AddToTail( UTIL_PlayerByIndex( GetRecipientIndex( i ) ) );
+		FOR_EACH_VEC( guests, i )
+		{
+			CBasePlayer *pHost = guests[i]->GetSplitScreenPlayerOwner();
+			if ( hosts.HasElement( pHost ) )
+				continue;
+			hosts.AddToTail( pHost );
+			AddRecipient( guests[i] );
+		}
+
+		MakeReliable();
+		if ( filter.IsInitMessage() )
+			MakeInitMessage();
+		m_pFilter = this;
+#endif
+	}
+
+	IRecipientFilter &Get() { return *m_pFilter; }
+
+private:
+	IRecipientFilter *m_pFilter;
+};
+
+// ambient sounds are reliable and go to everybody
+static void EmitAmbientSoundToEverybody( int entindex, const Vector &origin, const char *pSample, float volume, soundlevel_t soundlevel, int flags, int pitch, float soundtime )
+{
+#ifdef RD_SPLITSCREEN_ENABLED
+	CReliableBroadcastRecipientFilter filter;
+	COneSoundPerComputerFilter shared( filter );
+	if ( &shared.Get() != &filter )
+	{
+		enginesound->EmitSound( shared.Get(), entindex, CHAN_STATIC, pSample, volume, soundlevel, flags, pitch, &origin, NULL, NULL, false, soundtime );
+		return;
+	}
+#endif
+	engine->EmitAmbientSound( entindex, origin, pSample, volume, soundlevel, flags, pitch, soundtime );
+}
+#endif
+
 #if !defined( CLIENT_DLL )
 
 static ConVar cc_norepeat( "cc_norepeat", "5", 0, "In multiplayer games, don't repeat captions more often than this many seconds." );
@@ -617,8 +726,15 @@ public:
 
 		// TERROR:
 		float startTime = Plat_FloatTime();
+#ifdef CLIENT_DLL
+		if ( !AnotherLocalPlayerMadeSound( ep.m_pSoundName, entindex, ep ) )
+#endif
 		enginesound->EmitSound( 
+#ifdef CLIENT_DLL
 			filter, 
+#else
+			COneSoundPerComputerFilter( filter ).Get(),
+#endif
 			entindex, 
 			params.channel, 
 			params.soundname,
@@ -710,8 +826,15 @@ public:
 				Msg( "Sound %s was not precached\n", ep.m_pSoundName );
 			}
 #endif
+#ifdef CLIENT_DLL
+			if ( !AnotherLocalPlayerMadeSound( ep.m_pSoundName, entindex, ep ) )
+#endif
 			enginesound->EmitSound( 
+#ifdef CLIENT_DLL
 				filter, 
+#else
+				COneSoundPerComputerFilter( filter ).Get(),
+#endif
 				entindex, 
 				ep.m_nChannel, 
 				ep.m_pSoundName, 
@@ -997,7 +1120,7 @@ public:
 #if defined( CLIENT_DLL )
 		enginesound->EmitAmbientSound( params.soundname, params.volume, params.pitch, iFlags, soundtime );
 #else
-		engine->EmitAmbientSound(entindex, origin, params.soundname, params.volume, params.soundlevel, iFlags, params.pitch, soundtime );
+		EmitAmbientSoundToEverybody( entindex, origin, params.soundname, params.volume, params.soundlevel, iFlags, params.pitch, soundtime );
 #endif
 
 		bool needsCC = !( iFlags & ( SND_STOP | SND_CHANGE_VOL | SND_CHANGE_PITCH ) );
@@ -1132,7 +1255,7 @@ public:
 #if defined( CLIENT_DLL )
 			enginesound->EmitAmbientSound( pSample, volume, pitch, flags, soundtime );
 #else
-			engine->EmitAmbientSound( entindex, origin, pSample, volume, soundlevel, flags, pitch, soundtime );
+			EmitAmbientSoundToEverybody( entindex, origin, pSample, volume, soundlevel, flags, pitch, soundtime );
 #endif
 
 			if ( duration )

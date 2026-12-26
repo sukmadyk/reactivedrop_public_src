@@ -5,6 +5,7 @@
 #endif
 
 #include "asw_hudelement.h"
+#include "rd_splitscreen.h"
 #include <vgui_controls/Panel.h>
 #include "asw_shareddefs.h"
 
@@ -28,7 +29,7 @@ public:
 	virtual void Init();
 	virtual void PerformLayout();		
 	virtual void LevelShutdown();
-	virtual bool ShouldDraw( void ) { return asw_draw_hud.GetBool() && CASW_HudElement::ShouldDraw(); }
+	virtual bool ShouldDraw( void ) { return RD_ShowsSharedHud() && asw_draw_hud.GetBool() && CASW_HudElement::ShouldDraw(); }
 	void ShowObjectives( float fDuration );
 
 	void LayoutObjectives();

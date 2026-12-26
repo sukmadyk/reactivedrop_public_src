@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_computer_stocks.h"
 #include "asw_vgui_computer_menu.h"
 #include "vgui/ISurface.h"
@@ -82,6 +83,7 @@ CASW_VGUI_Computer_Stocks::~CASW_VGUI_Computer_Stocks()
 
 void CASW_VGUI_Computer_Stocks::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	m_fScale = ScreenHeight() / 768.0f;
 
 	int w = GetParent()->GetWide();
@@ -165,6 +167,7 @@ void CASW_VGUI_Computer_Stocks::ASWInit()
 
 void CASW_VGUI_Computer_Stocks::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	SetPaintBackgroundType( 0 );
@@ -236,6 +239,7 @@ void CASW_VGUI_Computer_Stocks::ApplySettingAndFadeLabelIn( vgui::Label *pLabel 
 
 void CASW_VGUI_Computer_Stocks::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	SetPos( 0, 0 );
 	m_bMouseOverBackButton = false;
 
@@ -274,6 +278,7 @@ bool CASW_VGUI_Computer_Stocks::MouseClick( int x, int y, bool bRightClick, bool
 
 void CASW_VGUI_Computer_Stocks::OnCommand( char const *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_strcmp( command, "Back" ) )
 	{
 		// fade out and reshow menu

@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "hud.h"
 #include "text_message.h"
 #include "hud_macros.h"
@@ -174,6 +175,7 @@ void CHudDamageIndicator::VidInit( void )
 //-----------------------------------------------------------------------------
 void CHudDamageIndicator::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 }
 
 //-----------------------------------------------------------------------------
@@ -567,6 +569,7 @@ void CHudDamageIndicator::MsgFunc_Damage( bf_read &msg )
 //-----------------------------------------------------------------------------
 void CHudDamageIndicator::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	SetPaintBackgroundEnabled(false);
 

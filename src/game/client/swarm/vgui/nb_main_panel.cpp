@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 
 #include "nb_main_panel.h"
 #include "vgui_controls/Label.h"
@@ -158,11 +159,14 @@ void CNB_Main_Panel::ProcessSkillSpendQueue()
 void CNB_Main_Panel::OnFinishedSpendingSkillPoints()
 {
 	m_hSubScreen = NULL;
+	m_nSelectionLobbySlot = -1;
+	m_nSelectionInventorySlot = -1;
 	ProcessSkillSpendQueue();
 }
 
 void CNB_Main_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	if ( rd_legacy_ui.GetString()[0] != '\0' )
@@ -210,11 +214,13 @@ void CNB_Main_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Main_Panel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
 void CNB_Main_Panel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( !Briefing() )
@@ -229,7 +235,7 @@ void CNB_Main_Panel::OnThink()
 		}
 	}
 
-	m_pFriendsButton->SetVisible( ! ( ASWGameResource() && ASWGameResource()->IsOfflineGame() ) );
+	m_pFriendsButton->SetVisible( ! ( ASWGameResource() && ( ASWGameResource()->IsOfflineGame() || ASWGameResource()->IsLocalCoopGame() ) ) );
 	m_pChatButton->SetVisible( gpGlobals->maxClients > 1 );
 	m_pVoteButton->SetVisible( gpGlobals->maxClients > 1 );
 	m_pLeaderboardButton->SetVisible( gpGlobals->maxClients > 1 && !ASWDeathmatchMode() && UTIL_RD_GetCurrentLobbyID().IsValid() );
@@ -241,7 +247,8 @@ void CNB_Main_Panel::OnThink()
 	m_pDeselectMarinesButton->SetVisible( hasMarineSelected );
 
 	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
-	m_pPromotionButton->SetVisible( pPlayer && pPlayer->GetExperience() >= ( ASW_XP_CAP * g_flPromotionXPScale[ pPlayer->GetPromotion() ] ) && pPlayer->GetPromotion() < ASW_PROMOTION_CAP );
+	// guests have the experience of the first player, but they can't accept the promotion
+	m_pPromotionButton->SetVisible( pPlayer && pPlayer->ShouldSaveProgress() && pPlayer->GetExperience() >= ( ASW_XP_CAP * g_flPromotionXPScale[ pPlayer->GetPromotion() ] ) && pPlayer->GetPromotion() < ASW_PROMOTION_CAP );
 
 	m_pTeamChangeButtonButton->SetVisible( ASWDeathmatchMode() && ASWDeathmatchMode()->IsTeamDeathmatchEnabled() );
 	
@@ -330,6 +337,7 @@ void CNB_Main_Panel::OnThink()
 
 void CNB_Main_Panel::OnTick()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnTick();
 
 	if ( !rd_draw_briefing_ui.GetBool() )
@@ -399,6 +407,9 @@ void CNB_Main_Panel::ChangeMarine( int nLobbySlot )
 	Briefing()->SetChangingWeaponSlot( nLobbySlot, 1 );
 
 	m_hSubScreen = pMarinePanel;
+	m_hSelection = pMarinePanel;
+	m_nSelectionLobbySlot = nLobbySlot;
+	m_nSelectionInventorySlot = -1;
 
 	CLocalPlayerFilter filter;
 	C_BaseEntity::EmitSound( filter, -1, "ASWComputer.MenuButton" );
@@ -431,6 +442,9 @@ void CNB_Main_Panel::AddBot()
 	pMarinePanel->MoveToFront();
 
 	m_hSubScreen = pMarinePanel;
+	m_hSelection = pMarinePanel;
+	m_nSelectionLobbySlot = -1;
+	m_nSelectionInventorySlot = -1;
 
 	CLocalPlayerFilter filter;
 	C_BaseEntity::EmitSound(filter, -1, "ASWComputer.MenuButton");
@@ -470,6 +484,22 @@ void CNB_Main_Panel::ChangeWeapon( int nLobbySlot, int nInventorySlot )
 	pWeaponPanel->SetParent( this );
 
 	m_hSubScreen = pWeaponPanel;
+	m_hSelection = pWeaponPanel;
+	m_nSelectionLobbySlot = nLobbySlot;
+	m_nSelectionInventorySlot = nInventorySlot;
+}
+
+void CNB_Main_Panel::ReopenSelection( CNB_Main_Panel *pOld )
+{
+	if ( !pOld->m_hSubScreen.Get() || pOld->m_hSubScreen.Get() != pOld->m_hSelection.Get() )
+		return;
+
+	if ( pOld->m_nSelectionLobbySlot == -1 )
+		AddBot();
+	else if ( pOld->m_nSelectionInventorySlot == -1 )
+		ChangeMarine( pOld->m_nSelectionLobbySlot );
+	else
+		ChangeWeapon( pOld->m_nSelectionLobbySlot, pOld->m_nSelectionInventorySlot );
 }
 
 void CNB_Main_Panel::SpendSkillPointsOnMarine( int nProfileIndex )
@@ -495,10 +525,10 @@ void CNB_Main_Panel::SpendSkillPointsOnMarine( int nProfileIndex )
 	m_hSubScreen = pPanel;
 }
 
-extern vgui::DHANDLE<vgui::Frame> g_hBriefingFrame;
 
 void CNB_Main_Panel::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_stricmp( command, "ReadyButton" ) )
 	{
 		// Firstly check if we are in the deathmatch 
@@ -506,12 +536,12 @@ void CNB_Main_Panel::OnCommand( const char *command )
 		{
 			// because briefing frame fades out slowly a user can click the
 			// Ready button one more time and get a crash here, so we do this check
-			if ( g_hBriefingFrame.Get() )
+			if ( GetClientModeASW()->m_hBriefingFrame.Get() )
 			{
 				// for DM we only close the briefing panel
-				g_hBriefingFrame->SetDeleteSelfOnClose( true );
-				g_hBriefingFrame->Close();
-				g_hBriefingFrame = NULL;
+				GetClientModeASW()->m_hBriefingFrame->SetDeleteSelfOnClose( true );
+				GetClientModeASW()->m_hBriefingFrame->Close();
+				GetClientModeASW()->m_hBriefingFrame = NULL;
 			}
 		}
 		else if ( m_bLocalLeader )

@@ -55,6 +55,7 @@
 #ifdef INFESTED_DLL
 #include "c_asw_player.h"
 #include "c_asw_marine.h"
+#include "iasw_fade_list.h"
 #endif
 
 #if defined( HL2_CLIENT_DLL ) || defined( INFESTED_DLL )
@@ -936,10 +937,29 @@ void CViewRender::Render( vrect_t *rect )
 	// The tool framework wants to adjust the entire 3d viewport, not the per-split screen one from below
 	ToolFramework_AdjustEngineViewport( engineRect.x, engineRect.y, engineRect.width, engineRect.height );
 
+#if defined( INFESTED_DLL ) && defined( RD_SPLITSCREEN_ENABLED )
+	int nViews = 0;
+	FOR_EACH_VALID_SPLITSCREEN_PLAYER( i )
+	{
+		nViews++;
+	}
+	if ( nViews == 3 )
+	{
+		// nobody draws to the left and right of the upper player, so an old picture would stay there
+		CMatRenderContextPtr pRenderContext( materials );
+		pRenderContext->Viewport( rect->x, rect->y, rect->width, rect->height );
+		pRenderContext->ClearColor3ub( 0, 0, 0 );
+		pRenderContext->ClearBuffers( true, false, false );
+	}
+#endif
+
 	IterateRemoteSplitScreenViewSlots_Push( true );
 	FOR_EACH_VALID_SPLITSCREEN_PLAYER( hh )
 	{
 		ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( hh );
+#if defined( INFESTED_DLL ) && defined( RD_SPLITSCREEN_ENABLED )
+		IASW_Fade_List::ApplyForSlot( hh );
+#endif
 
 		CViewSetup &view = GetView( hh );
 

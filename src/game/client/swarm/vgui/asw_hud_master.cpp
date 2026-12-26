@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_hud_master.h"
 #include "clientmode_asw.h"
 #include "vgui/ISurface.h"
@@ -92,7 +93,7 @@ CASW_Hud_Master::CASW_Hud_Master( const char *pElementName ) :
   CASW_HudElement( pElementName ), BaseClass( NULL, "ASW_Hud_Master" )
 {
 	SetParent( GetClientMode()->GetViewport() );
-	SetScheme( vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" ) );
+	SetScheme( RD_LoadSwarmScheme() );
 
 	for ( int i = 0; i < NELEMS( m_nMostFrags ); i++ )
 	{
@@ -145,6 +146,7 @@ void CASW_Hud_Master::VidInit()
 
 void CASW_Hud_Master::ApplySchemeSettings( IScheme *scheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( scheme );
 
 	m_pLblTimer->SetFont( scheme->GetFont( "DefaultExtraLarge", true ) );
@@ -152,6 +154,7 @@ void CASW_Hud_Master::ApplySchemeSettings( IScheme *scheme )
 
 void CASW_Hud_Master::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
@@ -1487,7 +1490,9 @@ void CASW_Hud_Master::PaintText()
 						surface()->GetTextSize( m_hDefaultFont, pwchKeyName, w, t );
 						surface()->DrawSetTextPos( m_nExtraItem_hotkey_x + m_nMarinePortrait_x - w,
 							m_nExtraItem_hotkey_y + m_nMarinePortrait_y );
-						surface()->DrawUnicodeString( pwchKeyName );
+						// guests have names of controller buttons here, they would cover the name of the weapon
+						if ( !engine->IsSplitScreenActive() || w <= m_nExtraItem_w )
+							surface()->DrawUnicodeString( pwchKeyName );
 					}
 				}
 			}
@@ -1944,12 +1949,12 @@ void CASW_Hud_Master::MsgFunc_ASWInvalidDesination( bf_read &msg )
 	}
 }
 
-extern int g_asw_iPlayerListOpen;
-extern int g_asw_iTabbedGridDetailsOpen;
+extern int g_asw_iPlayerListOpen[MAX_SPLITSCREEN_PLAYERS];
+extern int g_asw_iTabbedGridDetailsOpen[MAX_SPLITSCREEN_PLAYERS];
 
 bool CASW_Hud_Master::ShouldDraw()
 {
-	if ( g_asw_iPlayerListOpen > 0 || g_asw_iTabbedGridDetailsOpen > 0 )
+	if ( g_asw_iPlayerListOpen[GET_ACTIVE_SPLITSCREEN_SLOT()] > 0 || g_asw_iTabbedGridDetailsOpen[GET_ACTIVE_SPLITSCREEN_SLOT()] > 0 )
 		return false;
 
 	return CASW_HudElement::ShouldDraw();

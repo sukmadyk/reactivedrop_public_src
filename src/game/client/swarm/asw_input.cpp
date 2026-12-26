@@ -25,6 +25,8 @@
 #include "asw_trace_filter.h"
 #include "rd_steam_input.h"
 #include "radialmenu.h"
+#include "rd_splitscreen_test.h"
+#include "vgui_int.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -59,8 +61,8 @@ ConVar rd_aim_ignore_above_camera_z( "rd_aim_ignore_above_camera_z", "-60", FCVA
 
 extern kbutton_t in_attack;
 extern kbutton_t in_walk;
-extern int g_asw_iPlayerListOpen;
-extern int g_asw_iTabbedGridDetailsOpen;
+extern int g_asw_iPlayerListOpen[MAX_SPLITSCREEN_PLAYERS];
+extern int g_asw_iTabbedGridDetailsOpen[MAX_SPLITSCREEN_PLAYERS];
 extern ConVar asw_DebugAutoAim;
 extern ConVar in_forceuser;
 extern ConVar asw_item_hotbar_hud;
@@ -242,7 +244,7 @@ bool HUDTraceToWorld(float screenx, float screeny, Vector &HitLocation, bool bUs
 	int omx, omy;
 	ASWInput()->ASW_GetCameraLocation(pPlayer, vCameraLocation, CameraAngle, omx, omy, false);
 
-	float fRatio = float( ScreenHeight() ) / float( ScreenWidth() );
+	float fRatio = ASWInput()->GetViewHeightToWidthRatio();
 	AngleVectors(CameraAngle, &X, &Y, &Z);
 	float FOVAngle = pPlayer->GetFOV();
 	projected = X 
@@ -388,7 +390,7 @@ C_BaseEntity* HUDToWorld(float screenx, float screeny,
 
 	if ( pPlayer->GetASWControls() == ASWC_TOPDOWN )
 	{
-		float fRatio = float( ScreenHeight() ) / float( ScreenWidth() );
+		float fRatio = ASWInput()->GetViewHeightToWidthRatio();
 		AngleVectors( cameraAngle, &X, &Y, &Z );
 		float FOVAngle = pPlayer->GetFOV();
 		vWorldSpaceCameraToCursor = X
@@ -444,7 +446,7 @@ C_BaseEntity* HUDToWorld(float screenx, float screeny,
 			if (pPossibleAimEnt && pPossibleAimEnt->IsAimTarget())
 			{
 				pBestAlien = pPossibleAimEnt;
-				debugoverlay->ScreenPosition( pBestAlien->GetAimTargetPos(vecWeaponPos, bPreferFlatAiming), bestAlienScreenPos );	// tr.m_pEnt->WorldSpaceCenter()			
+				ASWInput()->WorldToScreen( pBestAlien->GetAimTargetPos(vecWeaponPos, bPreferFlatAiming), bestAlienScreenPos );	// tr.m_pEnt->WorldSpaceCenter()			
 				if (asw_DebugAutoAim.GetBool())
 					debugoverlay->AddLineOverlay(pBestAlien->GetAimTargetPos(vecWeaponPos, bPreferFlatAiming), pBestAlien->GetAimTargetPos(vecWeaponPos) + Vector(0,0,10),
 					0, 255, 0, true, 0.01f);
@@ -454,7 +456,7 @@ C_BaseEntity* HUDToWorld(float screenx, float screeny,
 
 	// go through possible aim targets and see if we're pointing the cursor in the direction of any	
 	float best_d = -1;
-	debugoverlay->ScreenPosition( vecWeaponPos, marineScreenPos );	// asw should be hacked gun pos?
+	ASWInput()->WorldToScreen( vecWeaponPos, marineScreenPos );	// asw should be hacked gun pos?
 	Vector mins, maxs, corner;
 	if (asw_DebugAutoAim.GetBool())
 		ASW_StoreClearAll();
@@ -537,7 +539,7 @@ C_BaseEntity* HUDToWorld(float screenx, float screeny,
 				}
 			}
 
-			debugoverlay->ScreenPosition( vecAlienPos, alienScreenPos );
+			ASWInput()->WorldToScreen( vecAlienPos, alienScreenPos );
 
 			Vector AlienEdgeScreenPos;
 			float flRadiusScale = ASWInput()->ControllerModeActiveMouse() ? 2.0f : 1.0f;
@@ -551,7 +553,7 @@ C_BaseEntity* HUDToWorld(float screenx, float screeny,
 					bFlareAutoaim = true;
 				}
 			}
-			debugoverlay->ScreenPosition( vecAlienPos + Vector( pAimTarget->GetRadius() * flRadiusScale, 0, 0 ), AlienEdgeScreenPos);
+			ASWInput()->WorldToScreen( vecAlienPos + Vector( pAimTarget->GetRadius() * flRadiusScale, 0, 0 ), AlienEdgeScreenPos);
 			float alien_radius = (alienScreenPos - AlienEdgeScreenPos).Length2D();
 			if (alien_radius <= 0)
 				continue;
@@ -731,7 +733,7 @@ void RoundToPixel(Vector &vecPos)
 	CameraAngle[ YAW ] = CamResult[ YAW ];
 	CameraAngle[ ROLL ] = 0;
 
-	float fRatio = float( ScreenHeight() ) / float( ScreenWidth() );
+	float fRatio = ASWInput()->GetViewHeightToWidthRatio();
 	Vector vCameraLocation = pPlayer->m_vecLastCameraPosition;
 	Vector X, Y, Z;
 	AngleVectors(CameraAngle, &X, &Y, &Z);
@@ -750,11 +752,12 @@ void RoundToPixel(Vector &vecPos)
 	}
 }
 
-static float s_flLastTurnTime = 0.0f;
 
 // smoothly rotates the current marine's turning yaw to the desired
 void SmoothTurningYaw( CASW_Player *pPlayer, float &yaw )
 {
+	ASWPerUserInput_t &user = ASWInput()->GetASWPerUser();
+
 	if ( !pPlayer || !pPlayer->GetNPC() )
 		return;
 
@@ -766,8 +769,8 @@ void SmoothTurningYaw( CASW_Player *pPlayer, float &yaw )
 		return;
 	}
 
-	float dt = clamp( gpGlobals->curtime - s_flLastTurnTime, 0.0f, 0.2f );
-	s_flLastTurnTime = gpGlobals->curtime;
+	float dt = clamp( gpGlobals->curtime - user.m_flLastTurnTime, 0.0f, 0.2f );
+	user.m_flLastTurnTime = gpGlobals->curtime;
 
 	// fraction turning method	
 
@@ -817,29 +820,26 @@ void SmoothTurningYaw( CASW_Player *pPlayer, float &yaw )
 	pPlayer->m_hLastTurningNPC = pNPC;
 }
 
-CASWInput::CASWInput() : 
-CInput(),
-m_bCursorPlacement( false ),
-m_nRelativeCursorX( 0 ),
-m_nRelativeCursorY( 0 ),
-m_flDesiredCursorRadius( 0.0f ),
-m_flTimeSinceLastTurn( 0.0f ),
-//m_MouseOverGlowObject( NULL, Vector( 1.0f, 0.5f, 0.0f ), 0.5f, true, true ),
-m_HighLightGlowObject( NULL, Vector( 0.4f, 0.7f, 0.9f ), 0.8f, true, true ),
-m_UseGlowObject( NULL, Vector( 0.4f, 0.7f, 0.9f ), 0.8f, true, true ),
-m_fCamYawRotStartTime(0.0f)
+ASWPerUserInput_t::ASWPerUserInput_t( int nSlot ) :
+	m_HighLightGlowObject( NULL, Vector( 0.4f, 0.7f, 0.9f ), 0.8f, true, true, nSlot ),
+	m_UseGlowObject( NULL, Vector( 0.4f, 0.7f, 0.9f ), 0.8f, true, true, nSlot )
 {
-	m_fJoypadPitch = 0;
-	m_fJoypadYaw = 0;
-	m_fJoypadFacingYaw = 0;
-	m_LastMouseX = -1;
-	m_LastMouseY = -1;
-	m_bDontTurnNPC = true;
-	m_hLastNPC = NULL;
-	m_vecCrosshairAimingPos = vec3_origin;
-	m_vecCrosshairTracePos = vec3_origin;
-	m_bAutoAttacking = false;
-	m_bAutoWalking = false;
+	m_vecCameraVelocity.Init();
+	m_vecCrosshairAimingPos.Init();
+	m_vecCrosshairTracePos.Init();
+	m_vecMarineOrderPos.Init();
+
+	// only the first player starts with the mouse and keyboard
+	m_bControllerModeMouse = nSlot != 0;
+	m_bControllerModeKeyboard = nSlot != 0;
+}
+
+CASWInput::CASWInput() : CInput()
+{
+	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		m_pASWPerUser[i] = new ASWPerUserInput_t( i );
+	}
 
 	cl_entitylist->AddListenerEntity( this );
 
@@ -851,8 +851,83 @@ m_fCamYawRotStartTime(0.0f)
 #endif
 }
 
+CASWInput::~CASWInput()
+{
+	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		delete m_pASWPerUser[i];
+	}
+}
+
+ASWPerUserInput_t &CASWInput::GetASWPerUser( int nSlot /*=-1*/ ) const
+{
+	if ( nSlot == -1 )
+	{
+		ASSERT_LOCAL_PLAYER_RESOLVABLE();
+		nSlot = GET_ACTIVE_SPLITSCREEN_SLOT();
+	}
+	return *m_pASWPerUser[nSlot];
+}
+
+void CASWInput::GetViewBounds( int &x, int &y, int &w, int &h )
+{
+	VGui_GetHudBounds( GET_ACTIVE_SPLITSCREEN_SLOT(), x, y, w, h );
+}
+
+float CASWInput::GetViewHeightToWidthRatio()
+{
+	int x, y, w, h;
+	GetViewBounds( x, y, w, h );
+	return float( h ) / float( w );
+}
+
+int CASWInput::WorldToScreen( const Vector &vecPos, Vector &vecScreen )
+{
+	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
+	if ( !VGui_IsSplitScreen() || !pPlayer )
+		return debugoverlay->ScreenPosition( vecPos, vecScreen );
+
+	Vector vecCamera, vecForward, vecRight, vecUp;
+	QAngle angCamera;
+	int nMouseX, nMouseY;
+	// this also turns the crosshair of a controller and moves the camera shift one step, which should happen once per frame
+	ASWPerUserInput_t &user = GetASWPerUser();
+	float flLastJoypadYaw = user.m_flLastJoypadYaw;
+	float flShiftFraction = user.m_fShiftFraction;
+	ASW_GetCameraLocation( pPlayer, vecCamera, angCamera, nMouseX, nMouseY, false );
+	user.m_flLastJoypadYaw = flLastJoypadYaw;
+	user.m_fShiftFraction = flShiftFraction;
+	AngleVectors( angCamera, &vecForward, &vecRight, &vecUp );
+
+	Vector vecOffset = vecPos - vecCamera;
+	float flDepth = DotProduct( vecOffset, vecForward );
+	bool bBehind = flDepth < 0.001f;
+	flDepth = MAX( flDepth, 0.001f );
+
+	// the opposite of what HUDToWorld does; the field of view is for a 4:3 screen
+	int x, y, w, h;
+	GetViewBounds( x, y, w, h );
+	float flHalfHeight = tanf( DEG2RAD( pPlayer->GetFOV() ) * 0.5f ) * 0.75f;
+	float flRatioX = DotProduct( vecOffset, vecRight ) / flDepth / flHalfHeight * float( h ) / float( w );
+	float flRatioY = DotProduct( vecOffset, vecUp ) / flDepth / flHalfHeight;
+	vecScreen.x = x + w * 0.5f * ( 1.0f + flRatioX );
+	vecScreen.y = y + h * 0.5f * ( 1.0f - flRatioY );
+	vecScreen.z = 0.0f;
+	return bBehind || fabsf( flRatioX ) > 1.0f || fabsf( flRatioY ) > 1.0f ? 1 : 0;
+}
+
+void CASWInput::GetWindowCenter( int &x, int &y )
+{
+	int w, h;
+	GetViewBounds( x, y, w, h );
+	x += w >> 1;
+	y += h >> 1;
+}
+
 void CASWInput::ComputeNewMarineFacing( C_ASW_Player *pPlayer, const Vector &HitLocation, C_BaseEntity *pHitEnt, IASW_Client_Aim_Target *pAutoAimEnt, bool bPreferFlatAiming, float *pPitch, Vector *pNewMarineFacing )
 {
+	ASWPerUserInput_t &user = GetASWPerUser();
+
 	*pPitch = 0;
 	if ( pPlayer && pPlayer->GetNPC() )
 	{
@@ -860,7 +935,7 @@ void CASWInput::ComputeNewMarineFacing( C_ASW_Player *pPlayer, const Vector &Hit
 
 		Vector vecMarinePos = ( pNPC->GetRenderOrigin() + Vector( 0, 0, asw_marine_gun_offset_z.GetFloat() ) );
 
-		m_vecCrosshairAimingPos = HitLocation;
+		user.m_vecCrosshairAimingPos = HitLocation;
 		if ( !pHitEnt && pAutoAimEnt )
 			SetMouseOverEntity( pAutoAimEnt->GetEntity() );
 		else
@@ -965,9 +1040,12 @@ void CASWInput::ComputeNewMarineFacing( C_ASW_Player *pPlayer, const Vector &Hit
 // asw
 void CASWInput::TurnTowardMouse(QAngle& viewangles, CUserCmd *cmd)
 {
+	ASWPerUserInput_t &user = GetASWPerUser();
+
 	VPROF_BUDGET( "CASWInput::TurnTowardMouse", VPROF_BUDGETGROUP_ASW_CLIENT );
 
-	if ( !engine->IsActiveApp() )
+	int nFakeMouseX, nFakeMouseY;
+	if ( !engine->IsActiveApp() && !RD_SplitScreenTest_GetFakeMouse( nFakeMouseX, nFakeMouseY ) )
 	{
 		return;
 	}
@@ -989,6 +1067,8 @@ void CASWInput::TurnTowardMouse(QAngle& viewangles, CUserCmd *cmd)
 
 	int x, y;
 	GetWindowCenter( x,  y );
+	int nViewX, nViewY, nViewWidth, nViewHeight;
+	GetViewBounds( nViewX, nViewY, nViewWidth, nViewHeight );
 
 	int current_posx, current_posy;
 	GetMousePos(current_posx, current_posy);
@@ -999,16 +1079,16 @@ void CASWInput::TurnTowardMouse(QAngle& viewangles, CUserCmd *cmd)
 	//  (this allows the player to switch between his marines without messing up their facing)
 	if ( pNPC )
 	{
-		if ( pNPC != m_hLastNPC )
+		if ( pNPC != user.m_hLastNPC )
 		{
-			m_bDontTurnNPC = true;
+			user.m_bDontTurnNPC = true;
 		}
-		m_hLastNPC = pPlayer->GetNPC();
-		if ( current_posx != m_LastMouseX || current_posy != m_LastMouseY || pNPC->GetAbsVelocity().LengthSqr() > 10 )
+		user.m_hLastNPC = pPlayer->GetNPC();
+		if ( current_posx != user.m_LastMouseX || current_posy != user.m_LastMouseY || pNPC->GetAbsVelocity().LengthSqr() > 10 )
 		{
-			m_bDontTurnNPC = false;
-			m_LastMouseX = current_posx;
-			m_LastMouseY = current_posy;
+			user.m_bDontTurnNPC = false;
+			user.m_LastMouseX = current_posx;
+			user.m_LastMouseY = current_posy;
 		}
 		else
 		{
@@ -1031,11 +1111,11 @@ void CASWInput::TurnTowardMouse(QAngle& viewangles, CUserCmd *cmd)
 	vNewMarineFacing.z = 0;
 
 	Vector HitLocation;
-	float mx_ratio =((float) mx) / ((float) x);
-	float my_ratio =((float) my) / ((float) y);
+	float mx_ratio =((float) mx) / ((float) ( nViewWidth >> 1 ));
+	float my_ratio =((float) my) / ((float) ( nViewHeight >> 1 ));
 
 	// grab the location of the world directly underneath the crosshair
-	HUDTraceToWorld( -mx_ratio * 0.5f, -my_ratio * 0.5f, m_vecCrosshairTracePos );
+	HUDTraceToWorld( -mx_ratio * 0.5f, -my_ratio * 0.5f, user.m_vecCrosshairTracePos );
 	
 	IASW_Client_Aim_Target* pAutoAimEnt = NULL;
 	C_BaseEntity *pHitEnt = HUDToWorld(-mx_ratio * 0.5f, -my_ratio * 0.5f, HitLocation, pAutoAimEnt, bPreferFlatAiming, false, cmd->forwardmove, cmd->sidemove);
@@ -1074,7 +1154,7 @@ void CASWInput::TurnTowardMouse(QAngle& viewangles, CUserCmd *cmd)
 		}
 
 		// if we're not meant to be turning the marine, then just use his current yaw
-		if ( m_bDontTurnNPC )
+		if ( user.m_bDontTurnNPC )
 		{
 			yaw = pNPC->GetAbsAngles()[YAW];
 			pNPC->m_fLastTurningYaw = yaw;
@@ -1082,7 +1162,7 @@ void CASWInput::TurnTowardMouse(QAngle& viewangles, CUserCmd *cmd)
 	}	
 	
 	// blend our current marine's yaw to the desired, taking into account weapon turn rates, etc	
-	if ( !m_bDontTurnNPC )
+	if ( !user.m_bDontTurnNPC )
 		SmoothTurningYaw( pPlayer, yaw );
 			
 	viewangles[YAW] = yaw;
@@ -1090,8 +1170,8 @@ void CASWInput::TurnTowardMouse(QAngle& viewangles, CUserCmd *cmd)
 
 	// set the roll so the marine is looking at the cursor's location at foot level	
 	float dist = sqrt((mx * mx) + (my * my));
-	float sx = ScreenWidth() * 0.5f;
-	float sy = ScreenHeight() * 0.5f;
+	float sx = nViewWidth * 0.5f;
+	float sy = nViewHeight * 0.5f;
 	float max_dist = sqrt((sx * sx) + (sy * sy));
 	float ground_x = (dist / max_dist) * 500.0f;
 	float marine_h = 50.0f;
@@ -1104,11 +1184,15 @@ void CASWInput::TurnTowardMouse(QAngle& viewangles, CUserCmd *cmd)
 
 void CASWInput::TurnTowardController( QAngle &viewangles )
 {
+	ASWPerUserInput_t &user = GetASWPerUser();
+
 	VPROF_BUDGET( "CASWInput::TurnTowardController", VPROF_BUDGETGROUP_ASW_CLIENT );
 	float mx, my;
 
 	int x, y;
 	GetWindowCenter( x, y );
+	int nViewX, nViewY, nViewWidth, nViewHeight;
+	GetViewBounds( nViewX, nViewY, nViewWidth, nViewHeight );
 
 	int current_posx = 0;
 	int current_posy = 0;
@@ -1123,14 +1207,14 @@ void CASWInput::TurnTowardController( QAngle &viewangles )
 	vNewMarineFacing.z = 0;
 
 	Vector HitLocation;
-	float mx_ratio = ( ( float )mx ) / ( ( float )x );
-	float my_ratio = ( ( float )my ) / ( ( float )y );
+	float mx_ratio = ( ( float )mx ) / ( ( float )( nViewWidth >> 1 ) );
+	float my_ratio = ( ( float )my ) / ( ( float )( nViewHeight >> 1 ) );
 	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
 	C_ASW_Inhabitable_NPC *pNPC = pPlayer ? pPlayer->GetNPC() : NULL;
 	bool bPreferFlatAiming = false;
 
 	// grab the location of the world directly underneath the crosshair
-	HUDTraceToWorld( -mx_ratio * 0.5f, -my_ratio * 0.5f, m_vecCrosshairTracePos );
+	HUDTraceToWorld( -mx_ratio * 0.5f, -my_ratio * 0.5f, user.m_vecCrosshairTracePos );
 
 	if ( pNPC )
 	{
@@ -1149,7 +1233,7 @@ void CASWInput::TurnTowardController( QAngle &viewangles )
 	float yaw = UTIL_VecToYaw( vNewMarineFacing );
 	if ( !IsFinite( yaw ) )
 		yaw = 0;
-	m_fJoypadFacingYaw = yaw;
+	user.m_fJoypadFacingYaw = yaw;
 
 	// make our yaw look towards a particular item if we're using it
 	if ( pNPC )
@@ -1177,8 +1261,8 @@ void CASWInput::TurnTowardController( QAngle &viewangles )
 
 	// set the roll so the marine is looking at the cursor's location at foot level	
 	float dist = sqrt( ( mx * mx ) + ( my * my ) );
-	float sx = ScreenWidth() * 0.5f;
-	float sy = ScreenHeight() * 0.5f;
+	float sx = nViewWidth * 0.5f;
+	float sy = nViewHeight * 0.5f;
 	float max_dist = sqrt( ( sx * sx ) + ( sy * sy ) );
 	float ground_x = ( dist / max_dist ) * 500.0f;
 	float marine_h = 50.f;
@@ -1190,6 +1274,8 @@ void CASWInput::TurnTowardController( QAngle &viewangles )
 
 void SmoothControllerYaw( CASW_Player *pPlayer, float &yaw )
 {
+	ASWPerUserInput_t &user = ASWInput()->GetASWPerUser();
+
 	if ( !pPlayer || !pPlayer->GetNPC() )
 		return;
 	// no change if we have no marine or just starting out or just changed marine
@@ -1202,8 +1288,8 @@ void SmoothControllerYaw( CASW_Player *pPlayer, float &yaw )
 		return;
 	}
 
-	float dt = clamp( gpGlobals->curtime - s_flLastTurnTime, 0.0f, 0.2f );
-	s_flLastTurnTime = gpGlobals->curtime;
+	float dt = clamp( gpGlobals->curtime - user.m_flLastTurnTime, 0.0f, 0.2f );
+	user.m_flLastTurnTime = gpGlobals->curtime;
 
 	// fraction turning method
 	float fFraction = 0.9f;
@@ -1246,11 +1332,13 @@ void SmoothControllerYaw( CASW_Player *pPlayer, float &yaw )
 // Returns the mouse cursor location.  If in controller mode we simulate a cursor position based on the analogue stick.
 void CASWInput::GetSimulatedFullscreenMousePos( int *mx, int *my, int *unclampedx /*=NULL*/, int *unclampedy /*=NULL*/ )
 {
-	if ( m_iLastMouseFrame == gpGlobals->framecount )
+	ASWPerUserInput_t &user = GetASWPerUser();
+
+	if ( user.m_nForcedMouseFrame == gpGlobals->framecount )
 	{
 		// The mouse position was forced during this frame or the previous; remember it rather than recalculating.
-		*mx = m_iLastMouseX;
-		*my = m_iLastMouseY;
+		*mx = user.m_nForcedMouseX;
+		*my = user.m_nForcedMouseY;
 		return;
 	}
 
@@ -1260,17 +1348,29 @@ void CASWInput::GetSimulatedFullscreenMousePos( int *mx, int *my, int *unclamped
 	if ( pViewPlayer && ( pViewPlayer != pPlayer || engine->IsPlayingDemo() ) && pViewPlayer->m_iScreenWidth > 0 && pViewPlayer->m_iScreenHeight > 0 )
 	{
 		// BenLubar: use the spectated player's mouse position
-		*mx = (int) pViewPlayer->m_iMouseX * ScreenWidth() / (int) pViewPlayer->m_iScreenWidth;
-		*my = (int) pViewPlayer->m_iMouseY * ScreenHeight() / (int) pViewPlayer->m_iScreenHeight;
+		int x, y, w, h;
+		GetViewBounds( x, y, w, h );
+		*mx = x + (int) pViewPlayer->m_iMouseX * w / (int) pViewPlayer->m_iScreenWidth;
+		*my = y + (int) pViewPlayer->m_iMouseY * h / (int) pViewPlayer->m_iScreenHeight;
 	}
 	else if ( ASWInput()->ControllerModeActiveMouse() )
 	{
-		GetSimulatedFullscreenMousePosFromController( mx, my, m_fJoypadPitch, m_fJoypadYaw );
+		GetSimulatedFullscreenMousePosFromController( mx, my, user.m_fJoypadPitch, user.m_fJoypadYaw );
 	}
 	else
 	{
 		GetFullscreenMousePos( mx, my, unclampedx, unclampedy );
 	}
+}
+
+void CASWInput::GetSimulatedMousePosInView( int *mx, int *my )
+{
+	GetSimulatedFullscreenMousePos( mx, my );
+
+	int x, y, w, h;
+	GetViewBounds( x, y, w, h );
+	*mx -= x;
+	*my -= y;
 }
 
 float MoveToward( float cur, float goal, float lag );
@@ -1282,37 +1382,38 @@ ConVar rd_controller_analog_radius_min( "rd_controller_analog_radius_min", "0.5"
 
 void CASWInput::GetSimulatedFullscreenMousePosFromController( int *mx, int *my, float fControllerPitch, float fControllerYaw, float flForwardFraction )
 {
+	ASWPerUserInput_t &user = GetASWPerUser();
+
 	int x, y;
 	GetWindowCenter( x,  y );
 
-	if ( m_bCursorPlacement )
+	if ( user.m_bCursorPlacement )
 	{
-		*mx = x + m_nRelativeCursorX;
-		*my = y + m_nRelativeCursorY;
+		*mx = x + user.m_nRelativeCursorX;
+		*my = y + user.m_nRelativeCursorY;
 	}
 	else
 	{
 		// simulate a mouse position based on the direction the analogue stick was pushed last
-		static float last_joy_yaw = 0;
 		Vector vecJoyLook( fControllerPitch, fControllerYaw, 0 );
 		float length = vecJoyLook.Length();
 		float joy_yaw = UTIL_VecToYaw( vecJoyLook );
 		if ( !IsFinite( joy_yaw ) || length < 0.3f )	// if the player isn't really pushing the right stick in any direction, look the same way we looked last
-			joy_yaw = last_joy_yaw;
+			joy_yaw = user.m_flLastJoypadYaw;
 
 		float lag = MAX( 1, 1 + asw_controller_lag.GetFloat() );
 		if ( !IsRadialMenuOpen( NULL, false ) )
 		{
-			joy_yaw = MoveToward( last_joy_yaw, joy_yaw, lag );
+			joy_yaw = MoveToward( user.m_flLastJoypadYaw, joy_yaw, lag );
 		}
-		last_joy_yaw = joy_yaw;
+		user.m_flLastJoypadYaw = joy_yaw;
 		joy_yaw = ( 360.0f - joy_yaw ) + 90.0f;
 		if ( joy_yaw > 360 )
 			joy_yaw -= 360.0f;
 		//SmoothControllerYaw( C_ASW_Player::GetLocalASWPlayer(), joy_yaw );
 		if ( asw_DebugAutoAim.GetBool() )
 		{
-			DevMsg( "joy yaw %f len %f p %f y %f last %f ", joy_yaw, length, m_fJoypadPitch, m_fJoypadYaw, last_joy_yaw );	
+			DevMsg( "joy yaw %f len %f p %f y %f last %f ", joy_yaw, length, user.m_fJoypadPitch, user.m_fJoypadYaw, user.m_flLastJoypadYaw );	
 			DevMsg( "cos %f sin %f\n", cos(DEG2RAD(joy_yaw)), sin(DEG2RAD(joy_yaw)) );
 		}
 
@@ -1326,7 +1427,9 @@ void CASWInput::GetSimulatedFullscreenMousePosFromController( int *mx, int *my, 
 		}
 
 		int radAdjust = rd_controller_radius_adjust.GetInt();
-		int nScreenMin = MIN( ScreenWidth(), ScreenHeight() );
+		int nViewX, nViewY, nViewWidth, nViewHeight;
+		GetViewBounds( nViewX, nViewY, nViewWidth, nViewHeight );
+		int nScreenMin = MIN( nViewWidth, nViewHeight );
 		int radAdjustLimit = nScreenMin / 4;
 		if ( radAdjust < 0 )
 		{
@@ -1354,7 +1457,7 @@ bool MarineBusy()
 	if ( pPlayer && pPlayer->GetNPC() )
 	{
 		//|| pPlayer->GetMarine()->IsUsingComputerOrButtonPanel()
-		if ( g_asw_iPlayerListOpen > 0 || g_asw_iTabbedGridDetailsOpen > 0 || CASW_VGUI_Info_Message::HasInfoMessageOpen() )
+		if ( g_asw_iPlayerListOpen[GET_ACTIVE_SPLITSCREEN_SLOT()] > 0 || g_asw_iTabbedGridDetailsOpen[GET_ACTIVE_SPLITSCREEN_SLOT()] > 0 || CASW_VGUI_Info_Message::HasInfoMessageOpen() )
 			return true;
 	}
 
@@ -1405,7 +1508,8 @@ void ASW_UpdateControllerCodes()
 		//	K_AXISX_POS + (iSide*2) + 1, K_AXISX_POS + (iSide*2),		// left/right
 		//	K_JOY1, K_JOY2);	// confirm/cancel (assume is always joy1/2)
 
-		GetControllerFocus()->SetControllerCodes(
+		for ( int nSlot = 0; nSlot < MAX_SPLITSCREEN_PLAYERS; nSlot++ )
+			GetControllerFocus( nSlot )->SetControllerCodes(
 			(ButtonCode_t) (JOYSTICK_FIRST_AXIS_BUTTON + (iForward*2) + 1),
 			(ButtonCode_t) (JOYSTICK_FIRST_AXIS_BUTTON + (iForward*2) ),	// up/down
 			(ButtonCode_t) (JOYSTICK_FIRST_AXIS_BUTTON + (iSide*2) + 1 ),
@@ -1484,16 +1588,16 @@ void ASW_AdjustViewAngleForGroundShooting( QAngle &viewangles )
 		GetVGUICursorPos( mousex, mousey );
 	}
 
-	int x, y;
-	engine->GetScreenSize( x, y );
-	x = x >> 1;
-	y = y >> 1;
+	int x, y, w, h;
+	ASWInput()->GetViewBounds( x, y, w, h );
+	w = w >> 1;
+	h = h >> 1;
 
 	float mx, my;
-	mx = mousex - x;
-	my = mousey - y;
-	float mx_ratio = ( ( float )mx ) / ( ( float )x );
-	float my_ratio = ( ( float )my ) / ( ( float )y );
+	mx = mousex - ( x + w );
+	my = mousey - ( y + h );
+	float mx_ratio = ( ( float )mx ) / ( ( float )w );
+	float my_ratio = ( ( float )my ) / ( ( float )h );
 	Vector vecGrenadePos = vec3_origin;
 	HUDTraceToWorld( -mx_ratio * 0.5f, -my_ratio * 0.5f, vecGrenadePos );	// store the spot we'll send a marine to
 
@@ -1577,6 +1681,8 @@ ControllerMove
 */
 void CASWInput::ControllerMove( int nSlot, float frametime, CUserCmd *cmd )
 {
+	ASWPerUserInput_t &user = GetASWPerUser( nSlot );
+
 	Assert( engine->IsLocalPlayerResolvable() );
 	if ( engine->GetActiveSplitScreenPlayerSlot() == in_forceuser.GetInt() )
 	{
@@ -1588,12 +1694,16 @@ void CASWInput::ControllerMove( int nSlot, float frametime, CUserCmd *cmd )
 			if ( ASWGameRules()->GetGameState() == ASW_GS_CAMPAIGNMAP )
 			{
 				// Convert to centered dimensions relative to the Y (0,0 is center 1,1 is half height to the right and bottom)
-				m_vecCrosshairTracePos.x = ( static_cast<float>( current_posx - ( ScreenWidth() / 2 ) ) / ScreenHeight() );
-				m_vecCrosshairTracePos.y = ( static_cast<float>( current_posy - ( ScreenHeight() / 2 ) ) / ScreenHeight() );
+				int x, y, w, h;
+				GetViewBounds( x, y, w, h );
+				user.m_vecCrosshairTracePos.x = ( static_cast<float>( current_posx - ( x + w / 2 ) ) / h );
+				user.m_vecCrosshairTracePos.y = ( static_cast<float>( current_posy - ( y + h / 2 ) ) / h );
 			}
 			else
 			{
-				if ( !GetPerUser().m_fCameraInterceptingMouse && m_fMouseActive )
+				// a simulated mouse works even when the window of the game is in the background
+				int nFakeMouseX, nFakeMouseY;
+				if ( !GetPerUser().m_fCameraInterceptingMouse && ( m_fMouseActive || RD_SplitScreenTest_GetFakeMouse( nFakeMouseX, nFakeMouseY ) ) )
 				{
 					MouseMove( nSlot, cmd );
 				}
@@ -1602,8 +1712,8 @@ void CASWInput::ControllerMove( int nSlot, float frametime, CUserCmd *cmd )
 			if (ASWInput()->ControllerModeActiveMouse())
 			{				
 				// accumulate mouse movements and if we go over a certain threshold, switch out of controller mode
-				float mouse_x_diff = current_posx - m_flJoypadStartMouseX;
-				float mouse_y_diff = current_posy - m_flJoypadStartMouseY;
+				float mouse_x_diff = current_posx - user.m_flJoypadStartMouseX;
+				float mouse_y_diff = current_posy - user.m_flJoypadStartMouseY;
 				float total_mouse_move = mouse_x_diff * mouse_x_diff + mouse_y_diff * mouse_y_diff;
 				//Msg("total_mouse_move = %f\n", total_mouse_move);
 				if (total_mouse_move > 1000)
@@ -1615,11 +1725,16 @@ void CASWInput::ControllerMove( int nSlot, float frametime, CUserCmd *cmd )
 			}
 			else
 			{
-				m_flJoypadStartMouseX = current_posx;
-				m_flJoypadStartMouseY = current_posy;
+				user.m_flJoypadStartMouseX = current_posx;
+				user.m_flJoypadStartMouseY = current_posy;
 			}
 		}
 	}
+
+	// without a controller, nothing sets the sample time
+	float flUnused;
+	if ( RD_SplitScreenTest_GetFakeAxes( nSlot, &flUnused, &flUnused, &flUnused, &flUnused ) )
+		GetPerUser( nSlot ).m_flRemainingJoystickSampleTime = frametime;
 
 	JoyStickMove( frametime, cmd);
 
@@ -1635,13 +1750,15 @@ void CASWInput::ControllerMove( int nSlot, float frametime, CUserCmd *cmd )
 
 void CASWInput::SetControllerModeMouse( bool bControllerMode )
 {
+	ASWPerUserInput_t &user = GetASWPerUser();
+
 	if ( rd_input_controller_mode_mouse.GetInt() != -1 )
 		bControllerMode = rd_input_controller_mode_mouse.GetBool();
 
-	if ( m_bControllerModeMouse == bControllerMode )
+	if ( user.m_bControllerModeMouse == bControllerMode )
 		return;
 
-	m_bControllerModeMouse = bControllerMode;
+	user.m_bControllerModeMouse = bControllerMode;
 	if ( bControllerMode )
 	{
 		Msg( "[Controller] Starting controller mode (mouse)\n" );
@@ -1654,13 +1771,15 @@ void CASWInput::SetControllerModeMouse( bool bControllerMode )
 
 void CASWInput::SetControllerModeKeyboard( bool bControllerMode )
 {
+	ASWPerUserInput_t &user = GetASWPerUser();
+
 	if ( rd_input_controller_mode_keyboard.GetInt() != -1 )
 		bControllerMode = rd_input_controller_mode_keyboard.GetBool();
 
-	if ( m_bControllerModeKeyboard == bControllerMode )
+	if ( user.m_bControllerModeKeyboard == bControllerMode )
 		return;
 
-	m_bControllerModeKeyboard = bControllerMode;
+	user.m_bControllerModeKeyboard = bControllerMode;
 	if ( bControllerMode )
 	{
 		Msg( "[Controller] Starting controller mode (keyboard)\n" );
@@ -1688,6 +1807,8 @@ void CASWInput::EngageControllerMode()
 
 void CASWInput::JoyStickForwardSideControl( float forward, float side, float &joyForwardMove, float &joySideMove )
 {
+	ASWPerUserInput_t &user = GetASWPerUser();
+
 	float flAdjustedForward;
 	float flAdjustedSide;
 
@@ -1718,17 +1839,17 @@ void CASWInput::JoyStickForwardSideControl( float forward, float side, float &jo
 	}
 
 	// store the aiming axes, so in_mouse can use them to simulate a cursor position
-	if ( joy_aim_to_movement.GetBool() && m_flTimeSinceLastTurn > joy_aim_to_movement_time.GetFloat() && !m_bCursorPlacement )
+	if ( joy_aim_to_movement.GetBool() && user.m_flTimeSinceLastTurn > joy_aim_to_movement_time.GetFloat() && !user.m_bCursorPlacement )
 	{
 		if ( !joy_autoattack.GetBool() && IsAttacking() && joy_lock_firing_angle.GetBool() )	// lock firing angle
 		{
-			m_fJoypadPitch = 0;
-			m_fJoypadYaw = 0;
+			user.m_fJoypadPitch = 0;
+			user.m_fJoypadYaw = 0;
 		}
 		else
 		{
-			m_fJoypadPitch = forward;
-			m_fJoypadYaw = side;
+			user.m_fJoypadPitch = forward;
+			user.m_fJoypadYaw = side;
 
 
 			if ( fabs( joyForwardMove ) > 150 || fabs( joySideMove ) > 150 )
@@ -1741,6 +1862,8 @@ void CASWInput::JoyStickForwardSideControl( float forward, float side, float &jo
 
 void CASWInput::JoyStickTurn( CUserCmd *cmd, float &yaw, float &pitch, float frametime, bool bAbsoluteYaw, bool bAbsolutePitch )
 {
+	ASWPerUserInput_t &user = GetASWPerUser();
+
 	if ( fabsf( yaw ) > 0.1f || fabsf( pitch ) > 0.1f )
 		SetControllerModeMouse( true );
 
@@ -1770,54 +1893,56 @@ void CASWInput::JoyStickTurn( CUserCmd *cmd, float &yaw, float &pitch, float fra
 	// Use this to snap player movement back to the movement direction after some time has passed.
 	if ( yaw == 0.0f && pitch == 0.0f )
 	{
-		m_flTimeSinceLastTurn += dt;
+		user.m_flTimeSinceLastTurn += dt;
 	}
 	else
 	{
-		m_flTimeSinceLastTurn = 0.0f;
+		user.m_flTimeSinceLastTurn = 0.0f;
 	}
 
 	float flCursorSpeed = joy_cursor_speed.GetFloat();
 	float flCursorScale = joy_cursor_scale.GetFloat();
 	float flRadiusSnapFactor = joy_radius_snap_factor.GetFloat();
-	int nHalfScreenX = ScreenWidth() / 2;
-	int nHalfScreenY = ScreenHeight() / 2;
+	int nViewX, nViewY, nViewWidth, nViewHeight;
+	GetViewBounds( nViewX, nViewY, nViewWidth, nViewHeight );
+	int nHalfScreenX = nViewWidth / 2;
+	int nHalfScreenY = nViewHeight / 2;
 
-	if ( m_bCursorPlacement )
+	if ( user.m_bCursorPlacement )
 	{
 		int nHomeX, nHomeY; // Position the cursor wants to return to
-		m_bCursorPlacement = false;
-		GetSimulatedFullscreenMousePosFromController( &nHomeX, &nHomeY, m_fJoypadPitch, m_fJoypadYaw, m_flDesiredCursorRadius );
-		m_bCursorPlacement = true;
-		nHomeX -= nHalfScreenX;
-		nHomeY -= nHalfScreenY;
+		user.m_bCursorPlacement = false;
+		GetSimulatedFullscreenMousePosFromController( &nHomeX, &nHomeY, user.m_fJoypadPitch, user.m_fJoypadYaw, user.m_flDesiredCursorRadius );
+		user.m_bCursorPlacement = true;
+		nHomeX -= nViewX + nHalfScreenX;
+		nHomeY -= nViewY + nHalfScreenY;
 
-		int nScreenMin = MIN( ScreenWidth(), ScreenHeight() );
+		int nScreenMin = MIN( nViewWidth, nViewHeight );
 
 		// Map the joystick thumbstick directly to a screen position relative to the "home" position (a set radius in front of the player)
 		int nDesiredX = nScreenMin / 2 * yaw * flCursorScale + nHomeX;
 		int nDesiredY = nScreenMin / 2 * pitch * flCursorScale + nHomeY;
 
 		// Move the cursor with a spring-like force to its desired location
-		m_nRelativeCursorX += ( nDesiredX - m_nRelativeCursorX ) * dt * flCursorSpeed;
-		m_nRelativeCursorY += ( nDesiredY - m_nRelativeCursorY ) * dt * flCursorSpeed;
-		m_nRelativeCursorX = clamp( m_nRelativeCursorX, -nHalfScreenX, nHalfScreenX );
-		m_nRelativeCursorY = clamp( m_nRelativeCursorY, -nHalfScreenY, nHalfScreenY );
+		user.m_nRelativeCursorX += ( nDesiredX - user.m_nRelativeCursorX ) * dt * flCursorSpeed;
+		user.m_nRelativeCursorY += ( nDesiredY - user.m_nRelativeCursorY ) * dt * flCursorSpeed;
+		user.m_nRelativeCursorX = clamp( user.m_nRelativeCursorX, -nHalfScreenX, nHalfScreenX );
+		user.m_nRelativeCursorY = clamp( user.m_nRelativeCursorY, -nHalfScreenY, nHalfScreenY );
 
 		// Set the facing direction for the character based on the cursor position
-		m_fJoypadYaw = ( float )m_nRelativeCursorX / ( nScreenMin / 2 * flCursorScale );
-		m_fJoypadPitch = ( float )m_nRelativeCursorY / ( nScreenMin / 2 * flCursorScale );
+		user.m_fJoypadYaw = ( float )user.m_nRelativeCursorX / ( nScreenMin / 2 * flCursorScale );
+		user.m_fJoypadPitch = ( float )user.m_nRelativeCursorY / ( nScreenMin / 2 * flCursorScale );
 
 		// Over time, adjust the desired radial position of the cursor in or out based on its current location
-		float nRadius = sqrtf( ( float )( m_nRelativeCursorX * m_nRelativeCursorX + m_nRelativeCursorY * m_nRelativeCursorY ) );
+		float nRadius = sqrtf( ( float )( user.m_nRelativeCursorX * user.m_nRelativeCursorX + user.m_nRelativeCursorY * user.m_nRelativeCursorY ) );
 		nRadius /= ( float )nScreenMin;
-		m_flDesiredCursorRadius += ( nRadius - m_flDesiredCursorRadius ) * dt * flRadiusSnapFactor;
+		user.m_flDesiredCursorRadius += ( nRadius - user.m_flDesiredCursorRadius ) * dt * flRadiusSnapFactor;
 	}
-	else if ( !joy_aim_to_movement.GetBool() || m_flTimeSinceLastTurn <= joy_aim_to_movement_time.GetFloat() )
+	else if ( !joy_aim_to_movement.GetBool() || user.m_flTimeSinceLastTurn <= joy_aim_to_movement_time.GetFloat() )
 	{
 		// face right analogue stick direction if it's pushed past the firing threshold, or we're not in 'aim to movement' mode
-		m_fJoypadPitch = pitch;
-		m_fJoypadYaw = yaw;
+		user.m_fJoypadPitch = pitch;
+		user.m_fJoypadYaw = yaw;
 	}
 
 	if ( IsRadialMenuOpen( NULL, false ) )
@@ -1856,7 +1981,7 @@ void CASWInput::JoyStickTurn( CUserCmd *cmd, float &yaw, float &pitch, float fra
 			if ( pNPC && !MarineBusy() )
 			{
 				// compare to see if we're facing the right way
-				float flAngle = AngleDiff( m_fJoypadFacingYaw, pPlayer->EyeAngles()[YAW] );
+				float flAngle = AngleDiff( user.m_fJoypadFacingYaw, pPlayer->EyeAngles()[YAW] );
 				if ( fabs( flAngle ) < joy_autoattack_angle.GetFloat() )
 				{
 					bAutoFire = true;
@@ -1868,36 +1993,47 @@ void CASWInput::JoyStickTurn( CUserCmd *cmd, float &yaw, float &pitch, float fra
 
 	if ( bWalkingThreshold )
 	{
-		if ( !m_bAutoWalking )
+		if ( !user.m_bAutoWalking )
 		{
 			KeyDown( &in_walk, NULL );
-			m_bAutoWalking = true;
+			user.m_bAutoWalking = true;
 		}
 	}
-	else if ( m_bAutoWalking )
+	else if ( user.m_bAutoWalking )
 	{
 		KeyUp( &in_walk, NULL );
-		m_bAutoWalking = false;
+		user.m_bAutoWalking = false;
 	}
 
-	if ( bAutoFire && !m_bCursorPlacement )
+	if ( bAutoFire && !user.m_bCursorPlacement )
 	{
-		if ( !m_bAutoAttacking )
+		if ( !user.m_bAutoAttacking )
 		{
 			KeyDown( &in_attack, NULL );
-			m_bAutoAttacking = true;
+			user.m_bAutoAttacking = true;
 		}
 	}
-	else if ( m_bAutoAttacking )
+	else if ( user.m_bAutoAttacking )
 	{
 		KeyUp( &in_attack, NULL );
-		m_bAutoAttacking = false;
+		user.m_bAutoAttacking = false;
 	}
 }
 
 // allow the joystick to be active even if VGUI cursor is up
 bool CASWInput::JoyStickActive()
 {
+	float flUnused;
+	if ( RD_SplitScreenTest_GetFakeAxes( GET_ACTIVE_SPLITSCREEN_SLOT(), &flUnused, &flUnused, &flUnused, &flUnused ) )
+		return true;
+
+#ifdef RD_SPLITSCREEN_ENABLED
+	// The option to disable controllers belongs to the first player. A guest can't play without one.
+	int nSlot = GET_ACTIVE_SPLITSCREEN_SLOT();
+	if ( nSlot > 0 && g_RD_Steam_Input.HasController( nSlot ) )
+		return true;
+#endif
+
 	// verify joystick is available and that the user wants to use it
 	if ( !in_joystick.GetInt() || 0 == g_RD_Steam_Input.GetJoystickCount() )
 		return false; 
@@ -1914,17 +2050,17 @@ void CASWInput::OnEntityDeleted( C_BaseEntity *pEntity )
 {
 	if ( pEntity )
 	{
-		if ( pEntity == m_hMouseOverEntity.Get() )
+		for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
 		{
-			//m_MouseOverGlowObject.SetEntity( NULL );
-		}
-		if ( pEntity == m_hHighlightEntity.Get() )
-		{
-			m_HighLightGlowObject.SetEntity( NULL );
-		}
-		if ( pEntity == m_hUseGlowEntity.Get() )
-		{
-			m_UseGlowObject.SetEntity( NULL );
+			ASWPerUserInput_t &user = GetASWPerUser( i );
+			if ( pEntity == user.m_hHighlightEntity.Get() )
+			{
+				user.m_HighLightGlowObject.SetEntity( NULL );
+			}
+			if ( pEntity == user.m_hUseGlowEntity.Get() )
+			{
+				user.m_UseGlowObject.SetEntity( NULL );
+			}
 		}
 	}
 }

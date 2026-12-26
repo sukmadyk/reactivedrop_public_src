@@ -32,6 +32,7 @@ public:
 	vgui::ImagePanel *m_pMedalIcon;
 	CNB_Button	*m_pBackButton;
 	CNB_Button	*m_pAcceptButton;
+	int m_nFocusSlot;	// player whose controller focus this panel changed
 };
 
 #endif // _INCLUDED_NB_PROMOTION_PANEL_H

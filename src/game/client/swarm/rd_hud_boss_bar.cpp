@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "rd_hud_boss_bar.h"
 #include "c_rd_boss_bar.h"
 #include "clientmode_asw.h"
@@ -20,7 +21,7 @@ DECLARE_HUDELEMENT( CRD_Hud_Boss_Bars );
 CRD_Hud_Boss_Bars::CRD_Hud_Boss_Bars( const char *pElementName ) : CASW_HudElement( pElementName ), BaseClass( NULL, "RD_Hud_Boss_Bars" )
 {
 	SetParent( GetClientMode()->GetViewport() );
-	SetScheme( vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" ) );
+	SetScheme( RD_LoadSwarmScheme() );
 }
 
 CRD_Hud_Boss_Bars::~CRD_Hud_Boss_Bars()
@@ -32,6 +33,7 @@ void CRD_Hud_Boss_Bars::LevelShutdown() { ClearAllBossBars(); }
 
 void CRD_Hud_Boss_Bars::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	SetPos( ( ScreenWidth() - scheme()->GetProportionalScaledValueEx( GetScheme(), BAR_CONTAINER_WIDTH ) ) / 2, scheme()->GetProportionalScaledValueEx( GetScheme(), 20 ) );
 	SetSize( scheme()->GetProportionalScaledValueEx( GetScheme(), BAR_CONTAINER_WIDTH ), scheme()->GetProportionalScaledValueEx( GetScheme(), 250 ) );
 
@@ -257,6 +259,7 @@ void CRD_Hud_Boss_Bar_Container::OnBarDataChanged()
 
 void CRD_Hud_Boss_Bar_Container::ApplySchemeSettings( IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	m_hFont = pScheme->GetFont( "DefaultLarge", true );
@@ -403,6 +406,7 @@ void CRD_Hud_Boss_Bar_Container::Paint()
 
 void CRD_Hud_Boss_Bar_Container::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	m_pLabel->SetWide( GetWide() );

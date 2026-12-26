@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "hud.h"
 #include "asw_hud_objective.h"
 #include "iclientmode.h"
@@ -72,7 +73,7 @@ CASWHudObjective::CASWHudObjective( const char *pElementName ) :
 	vgui::Panel *pParent = GetClientMode()->GetViewport();
 	SetParent( pParent );
 
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 	
 	SetHiddenBits( HIDEHUD_REMOTE_TURRET );
@@ -134,6 +135,7 @@ void CASWHudObjective::Init()
 
 void CASWHudObjective::ApplySchemeSettings( IScheme *scheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( scheme );
 	SetPaintBackgroundEnabled( false );
 	
@@ -419,6 +421,7 @@ void CASWHudObjective::UpdateObjectiveList()
 
 void CASWHudObjective::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 	LayoutObjectives();
 }
@@ -487,11 +490,13 @@ void CASWHudObjective::LayoutObjectives()
 
 void CASWHudObjective::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 
 }
 
 void CASWHudObjective::OnTick()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	VPROF_BUDGET( "CASWHudObjective::OnTick", VPROF_BUDGETGROUP_ASW_CLIENT );
 
 	C_ASW_Game_Resource* pGameResource = ASWGameResource();
@@ -660,7 +665,7 @@ vgui::DHANDLE<CASWHudObjective> g_hObjectivesHUD;
 
 vgui::HFont ASW_GetDefaultFont(bool bGlow)
 {
-	vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( vgui::scheme()->GetScheme( "SwarmSchemeNew" ) );
+	vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( RD_GetSwarmScheme() );
 	if ( !pScheme )
 		return vgui::INVALID_FONT;
 
@@ -687,7 +692,7 @@ vgui::HFont ASW_GetDefaultFont(bool bGlow)
 
 vgui::HFont ASW_GetSmallFont(bool bGlow)
 {
-	vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( vgui::scheme()->GetScheme( "SwarmSchemeNew" ) );
+	vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( RD_GetSwarmScheme() );
 	if ( !pScheme )
 		return vgui::INVALID_FONT;
 

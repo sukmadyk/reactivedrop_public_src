@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include <vgui_controls/ImagePanel.h>
 #include <vgui_controls/Label.h>
 #include "TechMarineFailPanel.h"
@@ -44,13 +45,14 @@ void TechMarineFailPanel::ShowTechFailPanel()
 	if (s_iTechPanels <= 0)
 	{
 		vgui::Panel *pPanel = new TechMarineFailPanel(GetClientMode()->GetViewport(), "TechFail");
-		vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+		vgui::HScheme scheme = RD_LoadSwarmScheme();
 		pPanel->SetScheme(scheme);
 	}
 }
 
 void TechMarineFailPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	m_hFont = pScheme->GetFont( "Default", IsProportional() );
@@ -65,6 +67,7 @@ void TechMarineFailPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void TechMarineFailPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 	
 	int w, t;
@@ -90,6 +93,7 @@ void TechMarineFailPanel::PerformLayout()
 
 void TechMarineFailPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
 	if (!pPlayer || !ASWGameResource())
