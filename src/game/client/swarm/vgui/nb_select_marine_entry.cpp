@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_select_marine_entry.h"
 #include "vgui_controls/ImagePanel.h"
 #include "vgui_controls/Label.h"
@@ -44,6 +45,7 @@ CNB_Select_Marine_Entry::~CNB_Select_Marine_Entry()
 
 void CNB_Select_Marine_Entry::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	m_szLastImageName[0] = 0;
 
 	BaseClass::ApplySchemeSettings( pScheme );
@@ -53,11 +55,13 @@ void CNB_Select_Marine_Entry::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Select_Marine_Entry::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();	
 }
 
 void CNB_Select_Marine_Entry::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	CASW_Marine_Profile *pProfile = Briefing()->GetMarineProfileByProfileIndex( m_nProfileIndex );
@@ -121,6 +125,7 @@ void CNB_Select_Marine_Entry::OnThink()
 
 void CNB_Select_Marine_Entry::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !m_bSpendingSkillPointsMode )
 	{
 		if ( !Q_stricmp( command, "ChangeMarine" ) )

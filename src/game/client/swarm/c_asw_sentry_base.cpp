@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "c_asw_sentry_base.h"
 #include <vgui/ISurface.h>
 #include <vgui/ILocalize.h>
@@ -58,8 +59,6 @@ static const char *const s_szSentryTopBuildModels[] =
 	"models/sentry_gun/railgun_top.mdl",
 #endif
 };
-
-vgui::HFont C_ASW_Sentry_Base::s_hAmmoFont = vgui::INVALID_FONT;
 
 C_ASW_Sentry_Base::C_ASW_Sentry_Base() :
 	m_iv_fAssembleProgress( "C_ASW_Sentry_Base::m_iv_fAssembleProgress" )
@@ -230,15 +229,9 @@ void C_ASW_Sentry_Base::CustomPaint( int ix, int iy, int alpha, vgui::Panel *pUs
 	if ( !m_bAssembled )
 		return;
 
-	if (s_hAmmoFont == vgui::INVALID_FONT)
-	{
-		vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
-		vgui::IScheme *pScheme = vgui::scheme()->GetIScheme(scheme);
-		if (pScheme)
-			s_hAmmoFont = vgui::scheme()->GetIScheme(scheme)->GetFont("DefaultSmall", true);
-	}
+	vgui::HFont hAmmoFont = RD_GetUseIconFont();
 
-	if (s_hAmmoFont == vgui::INVALID_FONT || alpha <= 0)
+	if (hAmmoFont == vgui::INVALID_FONT || alpha <= 0)
 		return;
 	
 	int nAmmo = MAX( 0, GetAmmo() );
@@ -254,7 +247,7 @@ void C_ASW_Sentry_Base::CustomPaint( int ix, int iy, int alpha, vgui::Panel *pUs
 		float flProgress = (float) nAmmo / (float) GetMaxAmmo();
 		char szCountText[64];
 		Q_snprintf( szCountText, sizeof( szCountText ), "%d", MAX( nAmmo, 0 ) );
-		pUseIconPanel->CustomPaintProgressBar( ix, iy, alpha / 255.0f, flProgress, szCountText, s_hAmmoFont, textColor, "#asw_ammo_label" );
+		pUseIconPanel->CustomPaintProgressBar( ix, iy, alpha / 255.0f, flProgress, szCountText, hAmmoFont, textColor, "#asw_ammo_label" );
 	}
 }
 

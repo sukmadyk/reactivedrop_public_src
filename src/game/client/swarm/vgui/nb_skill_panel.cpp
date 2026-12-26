@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_skill_panel.h"
 #include "vgui_controls/Label.h"
 #include "vgui_controls/ImagePanel.h"
@@ -34,11 +35,12 @@ CNB_Skill_Panel::CNB_Skill_Panel( vgui::Panel *parent, const char *name ) : Base
 
 CNB_Skill_Panel::~CNB_Skill_Panel()
 {
-	BriefingTooltip::Free();
+	BriefingTooltip::Free( this );
 }
 
 void CNB_Skill_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	m_szLastSkillImage[0] = 0;
 
 	BaseClass::ApplySchemeSettings( pScheme );
@@ -48,11 +50,13 @@ void CNB_Skill_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Skill_Panel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
 void CNB_Skill_Panel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( !MarineSkills() || !Briefing() || m_nSkillType == ASW_MARINE_SKILL_INVALID )
@@ -97,7 +101,7 @@ void CNB_Skill_Panel::OnThink()
 	m_pSkillBar->AddMinMax( 0, nMaxSkillPoints );
 	m_pSkillBar->Init( m_nSkillPoints, m_nSkillPoints, 0.1f, true, false );
 
-	if ( IsCursorOver() )
+	if ( RD_IsCursorOver( this ) )
 	{
 		BriefingTooltip::EnsureParent( GetParent() );
 
@@ -137,6 +141,7 @@ bool CNB_Skill_Panel::CanSpendPoint()
 // NOTE: This function breaks IBriefing abstraction
 void CNB_Skill_Panel::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_stricmp( command, "SpendPoint" ) )
 	{
 		if ( CanSpendPoint() )
@@ -163,6 +168,7 @@ CNB_Skill_Panel_Spending::~CNB_Skill_Panel_Spending()
 
 void CNB_Skill_Panel_Spending::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	m_szLastSkillImage[0] = 0;
 
 	BaseClass::BaseClass::ApplySchemeSettings( pScheme );

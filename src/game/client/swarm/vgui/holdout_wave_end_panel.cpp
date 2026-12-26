@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "holdout_wave_end_panel.h"
 #include "vgui_controls/ImagePanel.h"
 #include "vgui_controls/Label.h"
@@ -24,11 +25,13 @@ Holdout_Wave_End_Panel::~Holdout_Wave_End_Panel()
 
 void Holdout_Wave_End_Panel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
 void Holdout_Wave_End_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "resource/UI/HoldoutWaveEndPanel.res" );
@@ -66,6 +69,7 @@ void Holdout_Wave_End_Panel::Init( int nWave, float flDuration )
 
 void Holdout_Wave_End_Panel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( gpGlobals->curtime > m_flClosePanelTime )

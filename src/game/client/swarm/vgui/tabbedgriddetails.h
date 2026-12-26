@@ -22,6 +22,8 @@ namespace BaseModUI
 		explicit TabbedGridDetails();
 		~TabbedGridDetails();
 
+		int m_nOpenSlot;
+
 		virtual void ApplySchemeSettings( vgui::IScheme *pScheme ) override;
 		virtual void PerformLayout() override;
 		virtual void OnMouseWheeled( int delta ) override;

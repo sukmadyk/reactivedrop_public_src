@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_campaign_mission_details.h"
 #include "vgui_controls/Label.h"
 
@@ -25,6 +26,7 @@ CNB_Campaign_Mission_Details::~CNB_Campaign_Mission_Details()
 
 void CNB_Campaign_Mission_Details::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	LoadControlSettings( "resource/ui/nb_campaign_mission_details.res" );
@@ -32,11 +34,13 @@ void CNB_Campaign_Mission_Details::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Campaign_Mission_Details::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
 void CNB_Campaign_Mission_Details::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( m_pCurrentMission )
@@ -64,5 +68,6 @@ void CNB_Campaign_Mission_Details::OnThink()
 
 void CNB_Campaign_Mission_Details::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnCommand( command );
 }

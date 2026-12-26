@@ -15,6 +15,7 @@
 #include "ibriefing.h"
 #include "asw_medal_store.h"
 #include "asw_gamerules.h"
+#include "rd_splitscreen.h"
 #include "rd_steam_input.h"
 #include "briefingtooltip.h"
 #include "controller_focus.h"
@@ -733,7 +734,7 @@ CRD_Equipment_WeaponFact::~CRD_Equipment_WeaponFact()
 {
 	GetControllerFocus()->RemoveFromFocusList( m_pSkillIcon );
 
-	BriefingTooltip::Free();
+	BriefingTooltip::Free( this );
 }
 
 void CRD_Equipment_WeaponFact::ApplySchemeSettings( vgui::IScheme *pScheme )
@@ -1079,6 +1080,7 @@ void CRD_Equipment_WeaponFact::PerformLayout()
 
 void CRD_Equipment_WeaponFact::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( m_pSkillIcon->IsCursorOver() || GetControllerFocus()->GetFocusPanel() == m_pSkillIcon )
@@ -1211,7 +1213,8 @@ void CRD_Collection_Panel_Equipment::OnCommand( const char *command )
 			}
 		}
 
-		if ( C_ASW_Medal_Store *pMedalStore = GetMedalStore() )
+		C_ASW_Medal_Store *pMedalStore = GetMedalStore();
+		if ( pMedalStore && RD_GetPanelSplitScreenSlot( GetVPanel() ) <= 0 )	// guests don't change what the first player has seen
 		{
 			pMedalStore->OnSelectedEquipment( m_bExtra, m_iEquipIndex );
 		}

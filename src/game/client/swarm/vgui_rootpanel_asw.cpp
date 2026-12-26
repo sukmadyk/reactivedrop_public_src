@@ -135,6 +135,11 @@ void C_ASWRootPanel::OnThink()
 static C_ASWRootPanel *g_pRootPanel[ MAX_SPLITSCREEN_PLAYERS ];
 static C_ASWRootPanel *g_pFullscreenRootPanel;
 
+vgui::VPANEL VGui_GetSplitScreenRootVPANEL( int nSlot )
+{
+	return g_pRootPanel[nSlot] ? g_pRootPanel[nSlot]->GetVPanel() : 0;
+}
+
 void VGui_GetPanelList( CUtlVector< Panel * > &list )
 {
 	for ( int i = 0 ; i < MAX_SPLITSCREEN_PLAYERS; ++i )

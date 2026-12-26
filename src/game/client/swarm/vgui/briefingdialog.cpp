@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "BriefingDialog.h"
 #include <vgui/vgui.h>
 #include <vgui_controls/Controls.h>
@@ -20,9 +21,11 @@
 BriefingDialog::BriefingDialog(vgui::Panel *parent, const char *name, const char *message,
 		const char *oktext, const char *canceltext, const char *okcmd, const char *cancelcmd)
 				: vgui::Panel(parent, name)
-{	
-	if (g_hBriefingTooltip.Get())
-		g_hBriefingTooltip->SetTooltipsEnabled(false);
+{
+	RD_SPLITSCREEN_PANEL_GUARD();	
+	m_hTooltip = g_hBriefingTooltip.Get();
+	if (m_hTooltip.Get())
+		m_hTooltip->SetTooltipsEnabled(false);
 
 	if (g_hPopupDialog.Get())
 	{
@@ -72,8 +75,8 @@ BriefingDialog::BriefingDialog(vgui::Panel *parent, const char *name, const char
 
 BriefingDialog::~BriefingDialog()
 {
-	if (g_hBriefingTooltip.Get())
-		g_hBriefingTooltip->SetTooltipsEnabled(true);
+	if (m_hTooltip.Get())
+		m_hTooltip->SetTooltipsEnabled(true);
 
 	if (g_hPopupDialog.Get() == this)
 	{
@@ -90,6 +93,7 @@ BriefingDialog::~BriefingDialog()
 
 void BriefingDialog::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	m_pMessageBox->SetBgColor(pScheme->GetColor("DarkBlueTrans", Color(0,0,0,128)));
@@ -107,6 +111,7 @@ void BriefingDialog::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void BriefingDialog::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	SetBounds(0, 0, ScreenWidth(), ScreenHeight());
@@ -133,6 +138,7 @@ void BriefingDialog::PerformLayout()
 
 void BriefingDialog::OnCommand(char const* command)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if (!strcmp(command, "CancelButton"))
 	{
 		CLocalPlayerFilter filter;

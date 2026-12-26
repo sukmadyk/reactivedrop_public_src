@@ -2,6 +2,7 @@
 // Copyright (c) 2006 Turtle Rock Studios, Inc.
 
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include <string.h>
 #include <stdio.h>
 #include "voice_status.h"
@@ -660,6 +661,7 @@ void CRadialMenu::HandleControlSettings()
  */
 void CRadialMenu::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	HandleControlSettings();
 
 	BaseClass::ApplySchemeSettings( pScheme );
@@ -684,6 +686,7 @@ void CRadialMenu::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CRadialMenu::PerformLayout( void )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	SetAlpha( 0 );
@@ -776,6 +779,7 @@ void CRadialMenu::Paint( void )
 //--------------------------------------------------------------------------------------------------------
 void CRadialMenu::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( RadialMenuDebug.GetBool() )
 	{
 		Msg( "%f: Clicked on button with command '%s'\n", gpGlobals->curtime, command );
@@ -973,6 +977,7 @@ void CRadialMenu::UpdateButtonBounds( void )
 //--------------------------------------------------------------------------------------------------------
 void CRadialMenu::OnThink( void )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !IsMouseInputEnabled() || GetAlpha() <= 0 || m_fading )
 		return;
 

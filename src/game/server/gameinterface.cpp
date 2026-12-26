@@ -3291,7 +3291,7 @@ void CServerGameClients::NetworkIDValidated( const char *pszUserName, const char
 
 int CServerGameClients::GetMaxSplitscreenPlayers()
 {
-	return MAX_SPLITSCREEN_PLAYERS;
+	return engine->IsDedicatedServer() ? 1 : MAX_SPLITSCREEN_PLAYERS;
 }
 
 int CServerGameClients::GetMaxHumanPlayers()

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "hud.h"
 #include "asw_hud_crosshair.h"
 #include "iclientmode.h"
@@ -57,7 +58,7 @@ CASWHudCrosshair::CASWHudCrosshair( const char *pElementName ) :
 	vgui::Panel *pParent = GetClientMode()->GetViewport();
 	SetParent( pParent );
 
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 
 	m_pAmmoProgress = new vgui::ASWCircularProgressBar( this, "ASWCircularAmmoProgress" );
@@ -91,6 +92,7 @@ CASWHudCrosshair::CASWHudCrosshair( const char *pElementName ) :
 
 void CASWHudCrosshair::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	m_pTurretTextTopLeft->SetBounds( YRES( 5 ), YRES( 5 ), YRES( 200 ), YRES( 100 ) );
@@ -101,6 +103,7 @@ void CASWHudCrosshair::PerformLayout()
 
 void CASWHudCrosshair::ApplySchemeSettings( IScheme *scheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( scheme );
 
 	SetPaintBackgroundEnabled( false );
@@ -528,6 +531,7 @@ float CASWHudCrosshair::RescaleProgessForArt( float flProgress )
 
 void CASWHudCrosshair::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
 	if ( !pPlayer )
 		return;
@@ -655,7 +659,8 @@ void CASWHudCrosshair::DrawDirectionalCrosshair( int x, int y, int iSize )
 	debugoverlay->ScreenPosition( MarinePos + Vector( 0, 0, 45 ), screenPos );
 
 	int cx, cy, dx, dy;
-	ASWInput()->ASW_GetWindowCenter( cx, cy );
+	cx = ScreenWidth() / 2;
+	cy = ScreenHeight() / 2;
 	dx = x - cx;
 	dy = y - cy;
 	float flDistance = FastSqrt( dx * dx + dy * dy );
@@ -809,7 +814,7 @@ void CASWHudCrosshair::GetCurrentPos( int &x, int &y )
 		mx = 1;
 		my = 1;
 
-		ASWInput()->GetSimulatedFullscreenMousePos( &mx, &my );
+		ASWInput()->GetSimulatedMousePosInView( &mx, &my );
 
 		x = mx;
 		y = my;
@@ -825,7 +830,7 @@ void CASWHudCrosshair::GetCurrentPos( int &x, int &y )
 		}
 		else if ( !IsGameplayCrosshair() )
 		{
-			ASWInput()->GetSimulatedFullscreenMousePos( &x, &y );
+			ASWInput()->GetSimulatedMousePosInView( &x, &y );
 		}
 	}
 }

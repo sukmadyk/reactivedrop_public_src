@@ -44,6 +44,13 @@ public:
 
 	bool IsOfflineGame() const { return m_bOfflineGame || ( gpGlobals->maxClients == 1 ); }
 	CNetworkVar( bool, m_bOfflineGame );
+
+	// Is this a game of up to 4 players on one computer? It uses the rules for multiplayer, so IsOfflineGame() is false.
+#ifdef RD_SPLITSCREEN_ENABLED
+	bool IsLocalCoopGame() const;
+#else
+	bool IsLocalCoopGame() const { return false; }
+#endif
 		
 	int IsCampaignGame() { return m_iCampaignGame; }
 	CNetworkVar( int, m_iCampaignGame );	// is this a campaign game?  -1 = unknown, 0 = single mission, 1 = campaign

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 
 #include "vgui_controls/ImagePanel.h"
 #include "vgui_controls/TextImage.h"
@@ -34,11 +35,13 @@ ObjectiveListBox::~ObjectiveListBox()
 
 void ObjectiveListBox::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
 void ObjectiveListBox::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	//  create and position all necessary objectivetitlepanels
@@ -89,6 +92,7 @@ void ObjectiveListBox::OnThink()
 
 void ObjectiveListBox::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	//SetBgColor(Color(30,66,89,164));
 	SetBgColor(Color(0,0,0,0));

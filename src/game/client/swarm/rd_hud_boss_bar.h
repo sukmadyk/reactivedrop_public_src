@@ -1,6 +1,7 @@
 #pragma once
 
 #include "asw_hudelement.h"
+#include "rd_splitscreen.h"
 #include "stringpool.h"
 #include <vgui/VGUI.h>
 #include <vgui_controls/Panel.h>
@@ -20,6 +21,7 @@ public:
 
 	virtual void LevelInit();
 	virtual void LevelShutdown();
+	virtual bool ShouldDraw() { return RD_ShowsSharedHud() && CASW_HudElement::ShouldDraw(); }
 
 	virtual void PerformLayout();
 

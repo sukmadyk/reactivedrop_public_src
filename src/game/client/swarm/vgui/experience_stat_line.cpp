@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "experience_stat_line.h"
 #include "vgui_controls/AnimationController.h"
 #include "vgui_controls/Label.h"
@@ -70,16 +71,19 @@ ExperienceStatLine::~ExperienceStatLine()
 
 void ExperienceStatLine::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
 void ExperienceStatLine::OnThink()
 {	
+	RD_SPLITSCREEN_PANEL_GUARD();
 }
 
 
 void ExperienceStatLine::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "resource/UI/ExperienceStatLine.res" );
@@ -311,11 +315,13 @@ MedalStatLine::~MedalStatLine()
 
 void MedalStatLine::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
 BriefingTooltip* MedalStatLine::GetTooltip()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( m_hTooltip.Get() )
 		return m_hTooltip.Get();
 
@@ -324,7 +330,8 @@ BriefingTooltip* MedalStatLine::GetTooltip()
 
 void MedalStatLine::OnThink()
 {	
-	if ( ( m_nMedalIndex != -1 || m_nAchievementIndex != -1 ) && m_bShowTooltip && IsCursorOver()
+	RD_SPLITSCREEN_PANEL_GUARD();
+	if ( ( m_nMedalIndex != -1 || m_nAchievementIndex != -1 ) && m_bShowTooltip && RD_IsCursorOver( this )
 		&& GetTooltip() && GetTooltip()->GetTooltipPanel()!= this
 		&& IsFullyVisible())
 	{	
@@ -342,6 +349,7 @@ void MedalStatLine::OnThink()
 
 void MedalStatLine::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "resource/UI/MedalStatLine.res" );

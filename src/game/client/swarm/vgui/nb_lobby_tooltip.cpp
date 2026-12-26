@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_lobby_tooltip.h"
 #include "vgui_controls/Label.h"
 #include "vgui_controls/Panel.h"
@@ -71,6 +72,7 @@ CNB_Lobby_Tooltip::~CNB_Lobby_Tooltip()
 
 void CNB_Lobby_Tooltip::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	LoadControlSettings( "resource/ui/nb_lobby_tooltip.res" );
@@ -82,6 +84,7 @@ void CNB_Lobby_Tooltip::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Lobby_Tooltip::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	KeyValues *pKV = new KeyValues( "ItemModelPanel" );
@@ -95,6 +98,7 @@ void CNB_Lobby_Tooltip::PerformLayout()
 
 void CNB_Lobby_Tooltip::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 }
 
@@ -139,6 +143,7 @@ void CNB_Lobby_Tooltip::ShowMarineMedalTooltip( int nLobbySlot, int nMedalIndex 
 
 void CNB_Lobby_Tooltip::OnTick()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( ASWGameRules() && ASWGameRules()->GetCurrentVoteType() != ASW_VOTE_NONE )
 	{
 		SetVisible( false );

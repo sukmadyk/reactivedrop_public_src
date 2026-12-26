@@ -5,6 +5,7 @@
 #endif
 
 #include <hud_basechat.h>
+#include "rd_splitscreen.h"
 #include "steam/steam_api.h"
 
 extern ConVar asw_draw_hud;
@@ -27,7 +28,7 @@ public:
 #ifdef INFESTED_DLL
 	virtual void ApplySchemeSettings(vgui::IScheme *pScheme);
 	virtual void PerformLayout();
-	virtual bool ShouldDraw( void ) { return asw_draw_hud.GetBool() && CHudElement::ShouldDraw(); }
+	virtual bool ShouldDraw( void ) { return RD_ShowsSharedHud() && asw_draw_hud.GetBool() && CHudElement::ShouldDraw(); }
 	int GetChatInputOffset( void );
 
 	void ClearHistory();

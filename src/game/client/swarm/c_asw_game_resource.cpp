@@ -1,5 +1,6 @@
 #include "cbase.h"
 #include "c_asw_game_resource.h"
+#include "inetchannelinfo.h"
 #include "c_asw_objective.h"
 #include "c_asw_marine_resource.h"
 #include "c_asw_scanner_info.h"
@@ -173,3 +174,17 @@ void C_ASW_Game_Resource::CMarineToCrosshairInfo::RecomputeCache()
 	m_iLastFrameCached = gpGlobals->framecount;
 }
 #pragma warning(pop)
+
+#ifdef RD_SPLITSCREEN_ENABLED
+extern ConVar rd_local_coop;
+
+bool C_ASW_Game_Resource::IsLocalCoopGame() const
+{
+	if ( !rd_local_coop.GetBool() )
+		return false;
+
+	// the value can be left from an earlier game when the player goes straight to another server
+	INetChannelInfo *pChannel = engine->GetNetChannelInfo();
+	return pChannel && pChannel->IsLoopback();
+}
+#endif

@@ -17,9 +17,14 @@
 #include "gameui/swarm/basemodframe.h"
 #include "controller_focus.h"
 #include "gameui_interface.h"
+#include "rd_splitscreen_test.h"
+#include "rd_splitscreen_join.h"
+#include "fmtstr.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+
+extern kbutton_t in_walk;
 
 using namespace BaseModUI;
 
@@ -217,6 +222,16 @@ void CRD_Steam_Input::Update( float frametime )
 
 	pSteamInput->RunFrame();
 
+#ifdef RD_SPLITSCREEN_ENABLED
+	if ( g_RD_SplitScreen_Join.IsLocalCoop() && Plat_FloatTime() >= m_flNextSyncTime )
+	{
+		m_flNextSyncTime = Plat_FloatTime() + 1.0;
+		InputHandle_t hConnected[STEAM_INPUT_MAX_COUNT];
+		int nConnected = pSteamInput->GetConnectedControllers( hConnected );
+		SyncControllers( hConnected, nConnected );
+	}
+#endif
+
 	FOR_EACH_VEC( m_Controllers, i )
 	{
 		if ( !m_Controllers[i]->m_bConnected )
@@ -283,6 +298,96 @@ int CRD_Steam_Input::GetJoystickCount()
 	}
 
 	return iCount ? iCount : inputsystem->GetJoystickCount();
+}
+
+bool CRD_Steam_Input::HasController( int nSlot ) const
+{
+	FOR_EACH_VEC( m_Controllers, i )
+	{
+		if ( m_Controllers[i]->m_bConnected && m_Controllers[i]->m_SplitScreenPlayerIndex == nSlot )
+			return true;
+	}
+
+	return false;
+}
+
+void CRD_Steam_Input::SyncControllers( const InputHandle_t *pConnected, int nConnected )
+{
+	// disconnected ones first, so that their players already wait when a new one comes
+	FOR_EACH_VEC( m_Controllers, i )
+	{
+		CRD_Steam_Controller *pController = m_Controllers[i];
+		bool bListed = false;
+		for ( int j = 0; j < nConnected; j++ )
+			bListed |= pConnected[j] == pController->m_hController;
+
+		if ( bListed )
+		{
+			pController->m_bSeenBySteam = true;
+			pController->m_nMissingFromSteam = 0;
+		}
+		else if ( pController->m_bSeenBySteam && pController->m_bConnected && ++pController->m_nMissingFromSteam >= 2 )
+		{
+			pController->m_nMissingFromSteam = 0;
+			pController->OnDisconnected();
+		}
+	}
+
+	for ( int j = 0; j < nConnected; j++ )
+	{
+		CRD_Steam_Controller *pController = FindOrAddController( pConnected[j] );
+		pController->m_bSeenBySteam = true;
+		if ( !pController->m_bConnected )
+			pController->OnConnected();
+	}
+}
+
+void CRD_Steam_Input::AssignController( InputHandle_t hController, int nSlot )
+{
+	CRD_Steam_Controller *pController = FindController( hController );
+	if ( !pController || pController->m_SplitScreenPlayerIndex == nSlot )
+		return;
+
+	pController->ReleaseButtons();
+	pController->m_SplitScreenPlayerIndex = nSlot;
+	if ( nSlot != -1 )
+		pController->m_nLostSlot = -1;
+#ifdef RD_SPLITSCREEN_ENABLED
+	if ( g_RD_SplitScreen_Join.IsLocalCoop() )
+		Msg( "Local co-op: controller %llu belongs to player %d\n", hController, nSlot + 1 );
+#endif
+}
+
+void CRD_Steam_Input::AssignAllToFirstPlayer()
+{
+	FOR_EACH_VEC( m_Controllers, i )
+	{
+		m_Controllers[i]->ReleaseButtons();
+		m_Controllers[i]->m_SplitScreenPlayerIndex = 0;
+		m_Controllers[i]->m_nLostSlot = -1;
+	}
+}
+
+bool CRD_Steam_Input::ShouldIgnoreEngineJoysticks() const
+{
+#ifdef RD_SPLITSCREEN_ENABLED
+	int nPlayers = 0;
+	FOR_EACH_VALID_SPLITSCREEN_PLAYER( hh )
+	{
+		nPlayers++;
+	}
+
+	if ( nPlayers < 2 && !g_RD_SplitScreen_Join.IsLocalCoop() )
+		return false;
+
+	FOR_EACH_VEC( m_Controllers, i )
+	{
+		if ( m_Controllers[i]->m_bConnected )
+			return true;
+	}
+#endif
+
+	return false;
 }
 
 vgui::HTexture CRD_Steam_Input::GlyphForOrigin( EInputActionOrigin eOrigin )
@@ -423,12 +528,13 @@ const char *CRD_Steam_Input::Key_LookupBindingEx( const char *pBinding, int iUse
 		{
 			for ( CRD_Steam_Input_Bind *pBind = CRD_Steam_Input_Bind::s_pBinds; pBind; pBind = pBind->m_pNext )
 			{
-				if ( V_stricmp( pBinding, pBind->m_szBind ) && ( pBind->m_szBind[0] != '+' || V_stricmp( pBinding, pBind->m_szBind + 1 ) ) )
-					continue;
-
 				FOR_EACH_VEC( m_Controllers, i )
 				{
 					if ( !m_Controllers[i]->m_bConnected || m_Controllers[i]->m_SplitScreenPlayerIndex != iRealUserId )
+						continue;
+
+					const char *szBind = m_Controllers[i]->GetBindOfButton( pBind );
+					if ( V_stricmp( pBinding, szBind ) && ( szBind[0] != '+' || V_stricmp( pBinding, szBind + 1 ) ) )
 						continue;
 
 					bAny = true;
@@ -554,6 +660,7 @@ void CRD_Steam_Input::DrawLegacyControllerGlyph( const char *szKey, int x, int y
 			vgui::surface()->DrawSetTexture( hTexture );
 			vgui::surface()->DrawSetColor( color );
 			vgui::surface()->DrawTexturedRect( x, y, x + tall, y + tall );
+			RD_SplitScreenTest_LogGlyph( nSlot, szKey, tall );
 
 			return;
 		}
@@ -590,6 +697,16 @@ void CRD_Steam_Input::DrawLegacyControllerGlyph( const char *szKey, int x, int y
 
 bool CRD_Steam_Input::GetGameAxes( int nSlot, float *flMoveX, float *flMoveY, float *flLookX, float *flLookY )
 {
+	float flFakeAxes[4];
+	if ( RD_SplitScreenTest_GetFakeAxes( nSlot, &flFakeAxes[0], &flFakeAxes[1], &flFakeAxes[2], &flFakeAxes[3] ) )
+	{
+		*flMoveX = flFakeAxes[0] * MAX_BUTTONSAMPLE;
+		*flMoveY = -flFakeAxes[1] * MAX_BUTTONSAMPLE;
+		*flLookX = flFakeAxes[2] * MAX_BUTTONSAMPLE;
+		*flLookY = -flFakeAxes[3] * MAX_BUTTONSAMPLE;
+		return true;
+	}
+
 	ISteamInput *pSteamInput = SteamInput();
 	Assert( pSteamInput );
 	if ( !pSteamInput )
@@ -700,7 +817,7 @@ InputActionSetHandle_t CRD_Steam_Input::DetermineActionSet( CUtlVector<InputActi
 
 	// Action set layers override what came before them, so we need to add the most specific/useful layer LAST.
 
-	if ( GetControllerFocus()->HasAnyPanel() && pLayers )
+	if ( GetControllerFocus( nSlot )->HasAnyPanel() && pLayers )
 		pLayers->AddToTail( m_ActionSetLayers.InGameMenus );
 
 	return m_ActionSets.InGame;
@@ -810,11 +927,18 @@ CRD_Steam_Controller::CRD_Steam_Controller( InputHandle_t hController ) :
 	m_hController{ hController },
 	m_bConnected{ false },
 	m_bJustChangedActionSet{ false },
+	m_bSeenBySteam{ false },
+	m_nMissingFromSteam{ 0 },
+	m_nLostSlot{ -1 },
+	m_bForceActionSet{ false },
 	m_SplitScreenPlayerIndex{ -1 },
 	m_LastPlayerColor{}
 {
-	// controllers are always the first splitscreen player until we have actual splitscreen
 	m_SplitScreenPlayerIndex = 0;
+#ifdef RD_SPLITSCREEN_ENABLED
+	if ( g_RD_SplitScreen_Join.IsLocalCoop() )
+		m_SplitScreenPlayerIndex = -1;	// free, waits for a button
+#endif
 }
 
 CRD_Steam_Controller::~CRD_Steam_Controller()
@@ -823,16 +947,50 @@ CRD_Steam_Controller::~CRD_Steam_Controller()
 
 void CRD_Steam_Controller::OnConnected()
 {
-	Assert( !m_bConnected );
+	// both the list of controllers and an event can report the same change
+	if ( m_bConnected )
+		return;
 
 	m_bConnected = true;
+
+#ifdef RD_SPLITSCREEN_ENABLED
+	if ( g_RD_SplitScreen_Join.IsLocalCoop() )
+	{
+		Msg( "Local co-op: controller %llu connected, it belonged to player %d\n", m_hController, m_nLostSlot + 1 );
+
+		// Steam could have forgotten the action set, and then it wouldn't report any buttons
+		m_bForceActionSet = true;
+
+		int nSlot = m_nLostSlot;
+		m_nLostSlot = -1;
+		if ( nSlot != -1 && IsValidSplitScreenSlot( nSlot ) && !g_RD_Steam_Input.HasController( nSlot ) )
+		{
+			g_RD_Steam_Input.AssignController( m_hController, nSlot );
+			g_RD_SplitScreen_Join.StopWaiting( nSlot );
+		}
+	}
+#endif
 }
 
 void CRD_Steam_Controller::OnDisconnected()
 {
-	Assert( m_bConnected );
+	if ( !m_bConnected )
+		return;
 
 	m_bConnected = false;
+
+#ifdef RD_SPLITSCREEN_ENABLED
+	if ( g_RD_SplitScreen_Join.IsLocalCoop() )
+	{
+		int nSlot = m_SplitScreenPlayerIndex;
+		Msg( "Local co-op: controller %llu of player %d disconnected\n", m_hController, nSlot + 1 );
+		g_RD_Steam_Input.AssignController( m_hController, -1 );
+		m_nLostSlot = nSlot;
+		if ( nSlot >= 0 && !g_RD_Steam_Input.HasController( nSlot ) )
+			g_RD_SplitScreen_Join.OnControllerLost( nSlot );
+		return;
+	}
+#endif
 
 	// CERT: "When the controller is disconnected, the game must pause unless it's a multiplayer game."
 	if ( engine->IsInGame() && gpGlobals->maxClients == 1 && !engine->IsPaused() )
@@ -845,6 +1003,10 @@ void CRD_Steam_Controller::OnDisconnected()
 void CRD_Steam_Controller::OnConfigurationLoaded( SteamInputConfigurationLoaded_t *pParam )
 {
 	Assert( m_bConnected );
+
+#ifdef RD_SPLITSCREEN_ENABLED
+	m_bForceActionSet = g_RD_SplitScreen_Join.IsLocalCoop();
+#endif
 }
 
 void CRD_Steam_Controller::OnFrame( ISteamInput *pSteamInput )
@@ -852,7 +1014,7 @@ void CRD_Steam_Controller::OnFrame( ISteamInput *pSteamInput )
 	if ( !m_bConnected )
 		return;
 
-	ACTIVE_SPLITSCREEN_PLAYER_GUARD( m_SplitScreenPlayerIndex );
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( MAX( m_SplitScreenPlayerIndex, 0 ) );
 
 	C_ASW_Player *pPlayer = m_SplitScreenPlayerIndex == -1 ? NULL : C_ASW_Player::GetLocalASWPlayer( m_SplitScreenPlayerIndex );
 
@@ -861,11 +1023,15 @@ void CRD_Steam_Controller::OnFrame( ISteamInput *pSteamInput )
 	int nActiveLayers = pSteamInput->GetActiveActionSetLayers( m_hController, ActiveLayers );
 
 	CUtlVector<InputActionSetHandle_t> RequestedLayers;
-	InputActionSetHandle_t hSet = g_RD_Steam_Input.DetermineActionSet( &RequestedLayers, m_SplitScreenPlayerIndex );
+	// Steam only reports buttons of the active set, and most of them are in this one
+	InputActionSetHandle_t hSet = g_RD_Steam_Input.m_ActionSets.InGame;
+	if ( m_SplitScreenPlayerIndex != -1 )
+		hSet = g_RD_Steam_Input.DetermineActionSet( &RequestedLayers, m_SplitScreenPlayerIndex );
 	m_bJustChangedActionSet = hLastActionSet != hSet;
 
-	if ( m_bJustChangedActionSet || RequestedLayers.Count() != nActiveLayers || V_memcmp( RequestedLayers.Base(), ActiveLayers, nActiveLayers * sizeof( ActiveLayers[0] ) ) )
+	if ( m_bJustChangedActionSet || m_bForceActionSet || RequestedLayers.Count() != nActiveLayers || V_memcmp( RequestedLayers.Base(), ActiveLayers, nActiveLayers * sizeof( ActiveLayers[0] ) ) )
 	{
+		m_bForceActionSet = false;
 		pSteamInput->DeactivateAllActionSetLayers( m_hController );
 		pSteamInput->ActivateActionSet( m_hController, hSet );
 		FOR_EACH_VEC( RequestedLayers, i )
@@ -890,9 +1056,61 @@ void CRD_Steam_Controller::OnFrame( ISteamInput *pSteamInput )
 	}
 }
 
+bool CRD_Steam_Controller::HasButton( const char *szBind ) const
+{
+	ISteamInput *pSteamInput = SteamInput();
+	for ( CRD_Steam_Input_Bind *pBind = CRD_Steam_Input_Bind::s_pBinds; pBind && pSteamInput; pBind = pBind->m_pNext )
+	{
+		EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS]{};
+		if ( !V_stricmp( pBind->m_szBind, szBind ) && pSteamInput->GetDigitalActionOrigins( m_hController, pBind->m_hForceActionSet, pBind->m_hAction, origins ) > 0 )
+			return true;
+	}
+
+	return false;
+}
+
+const char *CRD_Steam_Controller::GetBindOfButton( const CRD_Steam_Input_Bind *pBind ) const
+{
+#ifdef RD_SPLITSCREEN_ENABLED
+	// The official layout has no button for crouching, and turns the camera with back buttons that most controllers don't have.
+	// Pressing the sticks gives orders to bots, which can also be done from the radial menu.
+	// In local co-op, the buttons don't change when the last guest leaves.
+	if ( engine->IsSplitScreenActive() || g_RD_SplitScreen_Join.IsLocalCoop() )
+	{
+		if ( !V_stricmp( pBind->m_szBind, "asw_OrderMarinesHold" ) && !HasButton( "+walk" ) )
+			return "+walk";
+		if ( !V_stricmp( pBind->m_szBind, "asw_OrderMarinesFollow" ) && !HasButton( "rotatecameraleft" ) && !HasButton( "rotatecameraright" ) )
+			return "rotatecameraright";
+	}
+#endif
+
+	return pBind->m_szBind;
+}
+
+void CRD_Steam_Controller::ReleaseButtons()
+{
+	FOR_EACH_VEC( m_HeldBinds, i )
+	{
+		engine->ClientCmd_Unrestricted( CFmtStr( "cmd%d -%s %d\n", m_SplitScreenPlayerIndex + 1, m_HeldBinds[i] + 1, KEY_STEAM_INPUT ) );
+	}
+	m_HeldBinds.RemoveAll();
+}
+
 void CRD_Steam_Controller::OnDigitalAction( InputDigitalActionHandle_t hAction, bool bState )
 {
 	Assert( m_bConnected );
+
+#ifdef RD_SPLITSCREEN_ENABLED
+	// This has to come before anything that takes a slot, because -1 means the active player there.
+	if ( m_SplitScreenPlayerIndex == -1 )
+	{
+		if ( bState )
+			g_RD_SplitScreen_Join.OnFreeControllerButton( m_hController );
+		return;
+	}
+#endif
+
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( m_SplitScreenPlayerIndex );
 
 	if ( ASWInput() && bState )
 		ASWInput()->EngageControllerMode();
@@ -905,15 +1123,44 @@ void CRD_Steam_Controller::OnDigitalAction( InputDigitalActionHandle_t hAction, 
 		if ( m_bJustChangedActionSet && pBind->m_bIgnoreOnActionSetChange && bState )
 			return;
 
+		const char *szBind = GetBindOfButton( pBind );
+		if ( szBind != pBind->m_szBind && !V_strcmp( szBind, "+walk" ) )
+		{
+			// it's hard to hold the stick down while moving it, so another press ends it
+			if ( !bState )
+				return;
+			bState = !( in_walk.GetPerUser( m_SplitScreenPlayerIndex ).state & 1 );
+		}
+
+		if ( bState )
+			RD_SplitScreenTest_LogInput( m_SplitScreenPlayerIndex, szBind );
+
+#ifdef RD_SPLITSCREEN_ENABLED
+		// the game menu belongs to the first player
+		if ( m_SplitScreenPlayerIndex > 0 && g_RD_SplitScreen_Join.IsLocalCoop() && !V_strcmp( szBind, "gameui_activate" ) )
+		{
+			if ( bState )
+				g_RD_SplitScreen_Join.OnGuestMenuButton( m_SplitScreenPlayerIndex );
+			return;
+		}
+#endif
+
 		char szCommand[1024];
 
-		bool bIsToggle = pBind->m_szBind[0] == '+';
+		bool bIsToggle = szBind[0] == '+';
+		if ( bIsToggle )
+		{
+			m_HeldBinds.FindAndRemove( szBind );
+			if ( bState )
+				m_HeldBinds.AddToTail( szBind );
+		}
+
 		if ( bState && bIsToggle )
-			V_snprintf( szCommand, sizeof( szCommand ), "cmd%d %s %d\n", m_SplitScreenPlayerIndex + 1, pBind->m_szBind, KEY_STEAM_INPUT );
+			V_snprintf( szCommand, sizeof( szCommand ), "cmd%d %s %d\n", m_SplitScreenPlayerIndex + 1, szBind, KEY_STEAM_INPUT );
 		else if ( bIsToggle )
-			V_snprintf( szCommand, sizeof( szCommand ), "cmd%d -%s %d\n", m_SplitScreenPlayerIndex + 1, pBind->m_szBind + 1, KEY_STEAM_INPUT );
+			V_snprintf( szCommand, sizeof( szCommand ), "cmd%d -%s %d\n", m_SplitScreenPlayerIndex + 1, szBind + 1, KEY_STEAM_INPUT );
 		else if ( bState )
-			V_snprintf( szCommand, sizeof( szCommand ), "cmd%d %s\n", m_SplitScreenPlayerIndex + 1, pBind->m_szBind );
+			V_snprintf( szCommand, sizeof( szCommand ), "cmd%d %s\n", m_SplitScreenPlayerIndex + 1, szBind );
 		else
 			return;
 
@@ -926,6 +1173,11 @@ void CRD_Steam_Controller::OnDigitalAction( InputDigitalActionHandle_t hAction, 
 void CRD_Steam_Controller::OnAnalogAction( InputAnalogActionHandle_t hAction, EInputSourceMode mode, float x, float y )
 {
 	Assert( m_bConnected );
+
+	if ( m_SplitScreenPlayerIndex == -1 )
+		return;
+
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( m_SplitScreenPlayerIndex );
 
 	if ( ASWInput() && ( x != 0 || y != 0 ) )
 	{

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "rd_vgui_quick_report_panel.h"
 #include "rd_player_reporting.h"
 #include <vgui/ILocalize.h>
@@ -83,6 +84,7 @@ CRD_VGUI_Quick_Report_Panel::~CRD_VGUI_Quick_Report_Panel()
 
 void CRD_VGUI_Quick_Report_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "Resource/UI/CRD_VGUI_Quick_Report_Panel.res" );
@@ -122,6 +124,7 @@ static void UpdateButtonState( CSteamID playerID, const char *szCategory, CBitma
 
 void CRD_VGUI_Quick_Report_Panel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( g_RD_Player_Reporting.IsInProgress() )
@@ -208,6 +211,7 @@ void CRD_VGUI_Quick_Report_Panel::ConfirmAndSendQuickReport( const char *szTitle
 
 void CRD_VGUI_Quick_Report_Panel::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !V_stricmp( command, "Back" ) )
 	{
 		SetVisible( false );

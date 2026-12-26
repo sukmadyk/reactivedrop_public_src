@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "c_asw_ammo_drop.h"
 #include "asw_ammo_drop_shared.h"
 #include "c_asw_weapon.h"
@@ -30,8 +31,6 @@ bool C_ASW_Ammo_Drop::s_bLoadedUseActionIcons = false;
 int  C_ASW_Ammo_Drop::s_nUseActionIconTextureID = -1;
 
 CUtlVector<C_ASW_Ammo_Drop*>	g_AmmoDrops;
-
-vgui::HFont C_ASW_Ammo_Drop::s_hAmmoFont = vgui::INVALID_FONT;
 
 C_ASW_Ammo_Drop::C_ASW_Ammo_Drop() :
 	m_GlowObject( this, glow_outline_color_ammo.GetColorAsVector(), 1.0f, false, true)
@@ -113,15 +112,9 @@ bool C_ASW_Ammo_Drop::GetUseAction(ASWUseAction &action, C_ASW_Inhabitable_NPC *
 
 void C_ASW_Ammo_Drop::CustomPaint(int ix, int iy, int alpha, vgui::Panel *pUseIcon)
 {
-	if (s_hAmmoFont == vgui::INVALID_FONT)
-	{
-		vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
-		vgui::IScheme *pScheme = vgui::scheme()->GetIScheme(scheme);
-		if (pScheme)
-			s_hAmmoFont = vgui::scheme()->GetIScheme(scheme)->GetFont("DefaultSmall", true);
-	}
+	vgui::HFont hAmmoFont = RD_GetUseIconFont();
 
-	if (s_hAmmoFont == vgui::INVALID_FONT || alpha <= 0)
+	if (hAmmoFont == vgui::INVALID_FONT || alpha <= 0)
 		return;
 
 	Color textColor( 255, 255, 255, 255 );
@@ -132,7 +125,7 @@ void C_ASW_Ammo_Drop::CustomPaint(int ix, int iy, int alpha, vgui::Panel *pUseIc
 		float flProgress = (float) GetAmmoUnitsRemaining() / 100.0f;
 		char szCountText[64];
 		Q_snprintf( szCountText, sizeof( szCountText ), "%d%%", MAX( GetAmmoUnitsRemaining(), 0 ) );
-		pUseIconPanel->CustomPaintProgressBar( ix, iy, alpha / 255.0f, flProgress, szCountText, s_hAmmoFont, textColor, "#asw_ammo_label" );
+		pUseIconPanel->CustomPaintProgressBar( ix, iy, alpha / 255.0f, flProgress, szCountText, hAmmoFont, textColor, "#asw_ammo_label" );
 	}
 }
 

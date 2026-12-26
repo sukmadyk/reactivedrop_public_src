@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_lobby_row.h"
 #include "vgui_controls/ImagePanel.h"
 #include "vgui_controls/Label.h"
@@ -114,6 +115,7 @@ CNB_Lobby_Row::~CNB_Lobby_Row()
 
 void CNB_Lobby_Row::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	if ( rd_legacy_ui.GetString()[0] != '\0' )
@@ -131,11 +133,13 @@ void CNB_Lobby_Row::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Lobby_Row::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
 void CNB_Lobby_Row::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	UpdateDetails();
@@ -430,23 +434,23 @@ void CNB_Lobby_Row::UpdateDetails()
 
 void CNB_Lobby_Row::CheckTooltip( CNB_Lobby_Tooltip *pTooltip )
 {
-	if ( CControllerFocus::IsPanelReallyVisible( m_pPortraitButton ) && m_pPortraitButton->IsCursorOver() )
+	if ( CControllerFocus::IsPanelReallyVisible( m_pPortraitButton ) && RD_IsCursorOver( m_pPortraitButton ) )
 	{
 		pTooltip->ShowMarineTooltip( m_nLobbySlot );
 	}
-	else if ( CControllerFocus::IsPanelReallyVisible( m_pWeaponButton0 ) && m_pWeaponButton0->IsCursorOver() )
+	else if ( CControllerFocus::IsPanelReallyVisible( m_pWeaponButton0 ) && RD_IsCursorOver( m_pWeaponButton0 ) )
 	{
 		pTooltip->ShowWeaponTooltip( m_nLobbySlot, ASW_INVENTORY_SLOT_PRIMARY );
 	}
-	else if ( CControllerFocus::IsPanelReallyVisible( m_pWeaponButton1 ) && m_pWeaponButton1->IsCursorOver() )
+	else if ( CControllerFocus::IsPanelReallyVisible( m_pWeaponButton1 ) && RD_IsCursorOver( m_pWeaponButton1 ) )
 	{
 		pTooltip->ShowWeaponTooltip( m_nLobbySlot, ASW_INVENTORY_SLOT_SECONDARY );
 	}
-	else if ( CControllerFocus::IsPanelReallyVisible( m_pWeaponButton2 ) && m_pWeaponButton2->IsCursorOver() )
+	else if ( CControllerFocus::IsPanelReallyVisible( m_pWeaponButton2 ) && RD_IsCursorOver( m_pWeaponButton2 ) )
 	{
 		pTooltip->ShowWeaponTooltip( m_nLobbySlot, ASW_INVENTORY_SLOT_EXTRA );
 	}
-	else if ( CControllerFocus::IsPanelReallyVisible( m_pPromotionIcon ) && m_pPromotionIcon->IsCursorOver() )
+	else if ( CControllerFocus::IsPanelReallyVisible( m_pPromotionIcon ) && RD_IsCursorOver( m_pPromotionIcon ) )
 	{
 		pTooltip->ShowMarinePromotionTooltip( m_nLobbySlot );
 	}
@@ -454,7 +458,7 @@ void CNB_Lobby_Row::CheckTooltip( CNB_Lobby_Tooltip *pTooltip )
 	{
 		for ( int i = 0; i < NELEMS( m_pMedalIcon ); i++ )
 		{
-			if ( CControllerFocus::IsPanelReallyVisible( m_pMedalIcon[i] ) && m_pMedalIcon[i]->IsCursorOver() )
+			if ( CControllerFocus::IsPanelReallyVisible( m_pMedalIcon[i] ) && RD_IsCursorOver( m_pMedalIcon[i] ) )
 			{
 				pTooltip->ShowMarineMedalTooltip( m_nLobbySlot, i );
 				return;
@@ -467,6 +471,7 @@ extern ConVar developer;
 
 void CNB_Lobby_Row::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	CNB_Main_Panel *pMainPanel = GetMainPanel();
 	if ( !pMainPanel )
 		return;

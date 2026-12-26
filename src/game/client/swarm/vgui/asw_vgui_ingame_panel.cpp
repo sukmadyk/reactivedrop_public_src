@@ -3,6 +3,8 @@
 #include <vgui/IInput.h>
 #include "asw_vgui_ingame_panel.h"
 #include "iclientmode.h"
+#include "rd_splitscreen.h"
+#include "controller_focus.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -68,10 +70,32 @@ void CASW_VGUI_Ingame_Panel_Manager::MovePanelToTop(CASW_VGUI_Ingame_Panel *pPan
 	m_IngamePanelList.AddToTail(pPanel);
 }
 
+// Guests don't have a mouse, their cursor is on the control their controller has selected.
+static bool GetIngamePanelCursorPos( int &x, int &y )
+{
+	int nSlot = GET_ACTIVE_SPLITSCREEN_SLOT();
+	if ( nSlot == 0 )
+	{
+		vgui::input()->GetCursorPos( x, y );
+		return true;
+	}
+
+	const CControllerFocus *pFocus = GetControllerFocus( nSlot );
+	x = pFocus->m_nCursorX;
+	y = pFocus->m_nCursorY;
+	return pFocus->m_bHasCursor;
+}
+
+static bool IsPanelOfActivePlayer( vgui::Panel *pPanel )
+{
+	return RD_GetPanelSplitScreenSlot( pPanel->GetVPanel() ) == GET_ACTIVE_SPLITSCREEN_SLOT();
+}
+
 void CASW_VGUI_Ingame_Panel_Manager::UpdateMouseOvers()
 {
 	int current_posx, current_posy;
-	vgui::input()->GetCursorPos(current_posx, current_posy);
+	if ( !GetIngamePanelCursorPos( current_posx, current_posy ) )
+		return;
 
 	// go through the panels in reverse order
 	int iNumPanels = m_IngamePanelList.Count();
@@ -79,6 +103,9 @@ void CASW_VGUI_Ingame_Panel_Manager::UpdateMouseOvers()
 	for (int i=iNumPanels-1;i>=0;i--)
 	{
 		CASW_VGUI_Ingame_Panel* pPanel = m_IngamePanelList.Element(i);
+		vgui::Panel *pOwned = dynamic_cast<vgui::Panel *>( pPanel );
+		if ( pOwned && !IsPanelOfActivePlayer( pOwned ) )
+			continue;
 		if (pPanel)
 		{
 			if (!bFoundTopPanel)
@@ -109,11 +136,11 @@ void CASW_VGUI_Ingame_Panel_Manager::UpdateMouseOvers()
 extern bool MarineBusy();
 bool CASW_VGUI_Ingame_Panel_Manager::SendMouseClick(bool bRightClick, bool bDown)
 {		
-	int current_posx, current_posy;
-	vgui::input()->GetCursorPos(current_posx, current_posy);
+	int current_posx = 0, current_posy = 0;
+	bool bHasCursor = GetIngamePanelCursorPos( current_posx, current_posy );
 
 	// go through the panels in reverse order
-	int iNumPanels = m_IngamePanelList.Count();
+	int iNumPanels = bHasCursor ? m_IngamePanelList.Count() : 0;
 	for (int i=iNumPanels-1;i>=0;i--)
 	{
 		CASW_VGUI_Ingame_Panel* pPanel = m_IngamePanelList.Element(i);
@@ -121,7 +148,7 @@ bool CASW_VGUI_Ingame_Panel_Manager::SendMouseClick(bool bRightClick, bool bDown
 		{
 			int x,y,wide,tall;
 			vgui::Panel *pVGUIPanel = dynamic_cast<vgui::Panel *>(pPanel);
-			if (pVGUIPanel && IngamePanelVisible(pVGUIPanel))
+			if ( pVGUIPanel && IsPanelOfActivePlayer( pVGUIPanel ) && IngamePanelVisible( pVGUIPanel ) )
 			{
 				x = 0;
 				y = 0;

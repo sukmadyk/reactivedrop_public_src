@@ -3,6 +3,16 @@
 #include "asw_equipment_list.h"
 #include "rd_inventory_shared.h"
 
+#ifdef CLIENT_DLL
+// Weapons that a local player takes with a marine. Those of the first player are in asw_default_*. Guests start with the same,
+// and have their own until they leave. iInventorySlot is ASW_INVENTORY_SLOT_PRIMARY, SECONDARY or EXTRA.
+int RD_GetDefaultEquip( int nSlot, int iProfile, int iInventorySlot );
+void RD_SetDefaultEquip( int nSlot, int iProfile, int iInventorySlot, int iEquip );
+#ifdef RD_SPLITSCREEN_ENABLED
+void RD_ResetGuestEquip( int nSlot );	// the next guest starts with the first player's weapons again
+#endif
+#endif
+
 namespace ReactiveDropLoadout
 {
 	struct LoadoutMarineData_t

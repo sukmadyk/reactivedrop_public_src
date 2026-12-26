@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_select_save_panel.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -17,6 +18,7 @@ CNB_Select_Save_Panel::~CNB_Select_Save_Panel()
 
 void CNB_Select_Save_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	LoadControlSettings( "resource/ui/nb_select_save_panel.res" );
@@ -24,10 +26,12 @@ void CNB_Select_Save_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Select_Save_Panel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
 void CNB_Select_Save_Panel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 }

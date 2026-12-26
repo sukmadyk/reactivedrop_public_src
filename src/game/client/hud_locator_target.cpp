@@ -2049,7 +2049,11 @@ void CLocatorPanel::DrawBindingName( CLocatorTarget *pTarget, const char *pchBin
 	}
 	else
 	{
-		g_RD_Steam_Input.DrawLegacyControllerGlyph( pchBindingName, x, y, true, true, BUTTON_FONT_HANDLE );
+		// the picture is as tall as the font, and the game has no font for buttons in split-screen
+		vgui::HFont hFont = BUTTON_FONT_HANDLE;
+		if ( vgui::surface()->GetFontTall( hFont ) <= 0 )
+			hFont = m_hButtonFont;
+		g_RD_Steam_Input.DrawLegacyControllerGlyph( pchBindingName, x, y, true, true, hFont );
 	}
 }
 

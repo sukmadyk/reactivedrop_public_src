@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "c_user_message_register.h"
 #include "iclientvehicle.h"
 #include "input.h"
@@ -101,6 +102,7 @@
 #include "rd_player_reporting.h"
 #include "rd_crafting_defs.h"
 #include "rd_inventory_command.h"
+#include "rd_loadout.h"
 
 #if defined( CASW_Player )
 #undef CASW_Player
@@ -130,9 +132,6 @@ ConVar asw_marine_switch_blend_speed( "asw_marine_switch_blend_speed", "2.5", 0,
 ConVar asw_marine_switch_blend_max_dist( "asw_marine_switch_blend_max_dist", "1500", 0, "Maximum distance apart marines can be for a camera blend to occur" );
 
 // default inventory convars
-extern ConVar asw_default_primary[ASW_NUM_MARINES_PER_LOADOUT];
-extern ConVar asw_default_secondary[ASW_NUM_MARINES_PER_LOADOUT];
-extern ConVar asw_default_extra[ASW_NUM_MARINES_PER_LOADOUT];
 extern ConVar rd_loadout_auto_update;
 
 ConVar asw_particle_count( "asw_particle_count", "0", 0, "Shows how many particles are being drawn" );
@@ -291,7 +290,6 @@ BEGIN_ENT_SCRIPTDESC( C_ASW_Player, C_BaseAnimating, "Alien Swarm: Reactive Drop
 	DEFINE_SCRIPTFUNC_NAMED( Script_GetViewNPC, "GetViewNPC", "Returns the currently controlled or spectated NPC." )
 END_SCRIPTDESC();
 
-vgui::DHANDLE<vgui::Frame> g_hBriefingFrame;
 
 C_ASW_Player::C_ASW_Player() :
 	m_iv_angEyeAngles( "C_ASW_Player::m_iv_angEyeAngles" ),
@@ -511,9 +509,10 @@ void C_ASW_Player::SendRosterSelectCommand( const char *command, int i, int nPre
 	{
 		COMPILE_TIME_ASSERT( ASW_NUM_MARINE_PROFILES == 8 );
 		// grab default inventory numbers
-		int iPrimary = asw_default_primary[i].GetInt();
-		int iSecondary = asw_default_secondary[i].GetInt();
-		int iExtra = asw_default_extra[i].GetInt();
+		int nSlot = GetSplitScreenPlayerSlot();
+		int iPrimary = RD_GetDefaultEquip( nSlot, i, ASW_INVENTORY_SLOT_PRIMARY );
+		int iSecondary = RD_GetDefaultEquip( nSlot, i, ASW_INVENTORY_SLOT_SECONDARY );
+		int iExtra = RD_GetDefaultEquip( nSlot, i, ASW_INVENTORY_SLOT_EXTRA );
 
 		CASW_EquipItem *pPrimary = g_ASWEquipmentList.GetRegular( iPrimary );
 		if ( pPrimary )
@@ -625,24 +624,9 @@ void C_ASW_Player::LoadoutSelectEquip( int iMarineIndex, int iInvSlot, int iEqui
 			iProfileIndex = pMR->GetProfileIndex();
 			if ( iProfileIndex >= 0 && iProfileIndex < ASW_NUM_MARINE_PROFILES && iInvSlot >= 0 && iInvSlot <= 2 && rd_loadout_auto_update.GetBool() )
 			{
-				COMPILE_TIME_ASSERT( ASW_NUM_MARINE_PROFILES == 8 );
-				ConVar *pEquipIndex = NULL;
-				if ( iInvSlot == 0 )
-				{
-					pEquipIndex = &asw_default_primary[iProfileIndex];
-				}
-				else if ( iInvSlot == 1 )
-				{
-					pEquipIndex = &asw_default_secondary[iProfileIndex];
-				}
-				else
-				{
-					pEquipIndex = &asw_default_extra[iProfileIndex];
-				}
-
-				pEquipIndex->SetValue( iEquipIndex );
-
-				if ( ASWGameRules() )
+				RD_SetDefaultEquip( GetSplitScreenPlayerSlot(), iProfileIndex, iInvSlot, iEquipIndex );
+				// weapons of guests aren't in the settings
+				if ( ASWGameRules() && !IsSplitScreenPlayer() )
 				{
 					ASWGameRules()->m_bShouldSaveChangedLoadout = true;
 				}
@@ -668,7 +652,7 @@ void C_ASW_Player::LoadoutSendStored( C_ASW_Marine_Resource *pMR )
 
 void C_ASW_Player::LoadoutSendEquippedItems( C_ASW_Marine_Resource *pMR )
 {
-	if ( !pMR )
+	if ( !pMR || !ShouldSaveProgress() )
 		return;
 
 	int iMarineResourceIndex = ASWGameResource()->GetMarineResourceIndex( pMR );
@@ -776,6 +760,8 @@ void C_ASW_Player::ActivateInventoryItem( int slot )
 
 void C_ASW_Player::LaunchMissionCompleteFrame( bool bSuccess )
 {
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( GetSplitScreenPlayerSlot() );
+
 	// create the basic frame which holds our briefing panels
 	if ( !GetClientModeASW() )
 		return;
@@ -787,6 +773,8 @@ void C_ASW_Player::LaunchBriefingFrame( void )
 {
 	using namespace vgui;
 
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( GetSplitScreenPlayerSlot() );
+
 	if ( engine->IsLevelMainMenuBackground() )		// don't show briefing on main menu
 	{
 		::input->CAM_ToFirstPerson();
@@ -795,9 +783,9 @@ void C_ASW_Player::LaunchBriefingFrame( void )
 
 	// create the basic frame which holds our briefing panels
 	//Msg("[%d] Assigning briefing frame\n", entindex());
-	g_hBriefingFrame = new BriefingFrame( GetClientMode()->GetViewport(), "g_BriefingFrame" );
+	GetClientModeASW()->m_hBriefingFrame = new BriefingFrame( GetClientMode()->GetViewport(), "g_BriefingFrame" );
 
-	if ( !g_hBriefingFrame.Get() )
+	if ( !GetClientModeASW()->m_hBriefingFrame.Get() )
 	{
 		Msg( "Error: Briefing frame was closed immediately on opening - game isn't in briefing state?\n" );
 	}
@@ -818,6 +806,8 @@ void C_ASW_Player::StopAllMusic()
 
 void C_ASW_Player::LaunchOutroFrame( void )
 {
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( GetSplitScreenPlayerSlot() );
+
 	if ( !GetClientModeASW() )
 	{
 		Msg( "Error, couldn't launch outro frame because clientmodeASW\n" );
@@ -836,6 +826,8 @@ void C_ASW_Player::LaunchOutroFrame( void )
 
 void C_ASW_Player::LaunchCampaignFrame( void )
 {
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( GetSplitScreenPlayerSlot() );
+
 	if ( GetClientModeASW()->m_hCampaignFrame.Get() )
 	{
 		GetClientModeASW()->m_hCampaignFrame->Close();
@@ -862,14 +854,14 @@ void C_ASW_Player::LaunchCampaignFrame( void )
 
 void C_ASW_Player::CloseBriefingFrame()
 {
-	if ( g_hBriefingFrame.Get() )
+	if ( GetClientModeASW()->m_hBriefingFrame.Get() )
 	{
 		Msg( "C_ASW_Player::CloseBriefingFrame stopping music\n" );
 		if ( GetClientModeASW() )
 			GetClientModeASW()->StopBriefingMusic();
-		g_hBriefingFrame->SetDeleteSelfOnClose( true );
-		g_hBriefingFrame->Close();
-		g_hBriefingFrame = NULL;
+		GetClientModeASW()->m_hBriefingFrame->SetDeleteSelfOnClose( true );
+		GetClientModeASW()->m_hBriefingFrame->Close();
+		GetClientModeASW()->m_hBriefingFrame = NULL;
 
 		FadeInPanel *pFadeIn = dynamic_cast< FadeInPanel * >( GetClientMode()->GetViewport()->FindChildByName( "FadeIn", true ) );
 		if ( pFadeIn )
@@ -945,7 +937,7 @@ Color C_ASW_Player::GetPlayerColor()
 	{
 		Assert( i < NELEMS( g_rgbaStatsReportPlayerColors ) );
 		C_ASW_Marine_Resource *pMR = pGameResource->GetMarineResource( i );
-		if ( !pMR || pMR->GetCommander() != this || i < NELEMS( g_rgbaStatsReportPlayerColors ) )
+		if ( !pMR || pMR->GetCommander() != this || i >= NELEMS( g_rgbaStatsReportPlayerColors ) )
 			continue;
 
 		if ( pMR->IsInhabited() )
@@ -1132,7 +1124,7 @@ void C_ASW_Player::ClientThink()
 		if ( ASWGameRules()->GetGameState() != last_state )
 			DevMsg( "[%d] Game rules state changed to %d\n", entindex(), ASWGameRules()->GetGameState() );
 		last_state = ASWGameRules()->GetGameState();
-		if ( ASWGameRules()->GetGameState() == ASW_GS_BRIEFING && !g_hBriefingFrame.Get() && !GetClientModeASW()->m_bLaunchedBriefing )
+		if ( ASWGameRules()->GetGameState() == ASW_GS_BRIEFING && !GetClientModeASW()->m_hBriefingFrame.Get() && !GetClientModeASW()->m_bLaunchedBriefing )
 		{
 			GetClientModeASW()->m_bLaunchedBriefing = true;
 			//Msg("[%d] Launching briefing frame\n", entindex());
@@ -1203,7 +1195,7 @@ void C_ASW_Player::ClientThink()
 			}
 			CASW_VGUI_Info_Message *pInfoWindow = new CASW_VGUI_Info_Message( GetClientMode()->GetViewport(),
 				"InfoMessageWindow", m_pCurrentInfoMessage.Get() );
-			vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+			vgui::HScheme scheme = RD_LoadSwarmScheme();
 			pInfoWindow->SetScheme( scheme );
 			pInfoWindow->InvalidateLayout( true );
 			//pInfoWindow->ASWInit();
@@ -1420,7 +1412,7 @@ void C_ASW_Player::ShowMessageLog()
 	CASW_VGUI_Message_Log *pInfoWindow = new CASW_VGUI_Message_Log( GetClientMode()->GetViewport(),
 		"InfoMessageLog" );
 
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	pInfoWindow->SetScheme( scheme );
 	pInfoWindow->InvalidateLayout( true );
 }
@@ -1447,7 +1439,7 @@ void C_ASW_Player::ShowPreviousInfoMessage( C_ASW_Info_Message *pMessage )
 	CASW_VGUI_Info_Message *pInfoWindow = new CASW_VGUI_Info_Message( GetClientMode()->GetViewport(),
 		"InfoMessageWindow", pMessage );
 
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	pInfoWindow->SetScheme( scheme );
 	pInfoWindow->InvalidateLayout( true );
 }
@@ -1497,6 +1489,10 @@ void C_ASW_Player::OnDataChanged( DataUpdateType_t updateType )
 
 		if ( IsLocalPlayer( this ) )
 		{
+			// commands for the server go to the active player
+			int nSlot = C_BasePlayer::GetSplitScreenSlotForPlayer( this );
+			ACTIVE_SPLITSCREEN_PLAYER_GUARD( nSlot );
+
 #ifndef USE_XP_FROM_STEAM
 			KeyValues *kv = new KeyValues( "XPUpdate" );
 			kv->SetInt( "xp", m_iExperience );
@@ -1504,7 +1500,8 @@ void C_ASW_Player::OnDataChanged( DataUpdateType_t updateType )
 			engine->ServerCmdKeyValues( kv );		// kv gets deleted in here
 #endif
 
-			if ( ASWGameRules()->GetGameState() == ASW_GS_INGAME && !engine->IsPlayingDemo() )
+			// guests join without loading, and the first player hears the game the whole time
+			if ( nSlot == 0 && ASWGameRules()->GetGameState() == ASW_GS_INGAME && !engine->IsPlayingDemo() )
 			{
 				// we're loading into a game in progress. temporarily block game audio so we don't blow up the player's ears.
 				CLocalPlayerFilter filter;
@@ -2920,13 +2917,15 @@ USER_MESSAGE_REGISTER( LaunchCampaignMap );
 
 void C_ASW_Player::LaunchCredits( vgui::Panel *pParent /*= NULL*/ )
 {
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( GetSplitScreenPlayerSlot() );
+
 	if ( !pParent )
 	{
 		pParent = GetClientMode()->GetViewport();
 	}
 
 	CreditsPanel *pPanel = new CreditsPanel( pParent, "Credits" );
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	pPanel->SetScheme( scheme );
 	pPanel->SetZPos( 200 );
 	//pPanel->MakePopup();
@@ -2935,8 +2934,10 @@ void C_ASW_Player::LaunchCredits( vgui::Panel *pParent /*= NULL*/ )
 
 void C_ASW_Player::LaunchCainMail()
 {
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( GetSplitScreenPlayerSlot() );
+
 	CainMailPanel *pPanel = new CainMailPanel( GetClientMode()->GetViewport(), "Credits" );
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	pPanel->SetScheme( scheme );
 	vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( scheme );
 	pPanel->StartFadeIn( pScheme );

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_weapon_detail.h"
 #include "vgui_controls/Label.h"
 #include "asw_weapon_parse.h"
@@ -40,6 +41,7 @@ CNB_Weapon_Detail::~CNB_Weapon_Detail()
 
 void CNB_Weapon_Detail::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	LoadControlSettings( "resource/ui/nb_weapon_detail.res" );
@@ -47,11 +49,13 @@ void CNB_Weapon_Detail::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Weapon_Detail::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
 void CNB_Weapon_Detail::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( m_bHidden )

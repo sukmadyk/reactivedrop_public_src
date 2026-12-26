@@ -1622,7 +1622,7 @@ FoundGames::~FoundGames()
 	delete m_GplGames;
 
 	RemoveFrameListener( this );
-	BriefingTooltip::Free();
+	BriefingTooltip::Free( this );
 }
 
 //=============================================================================

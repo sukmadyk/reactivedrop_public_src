@@ -82,6 +82,26 @@
 		"command"				"SoloPlay"
 	}
 
+	"BtnLocalCoop"
+	{
+		"ControlName"			"BaseModHybridButton"
+		"fieldName"				"BtnLocalCoop"
+		"xpos"					"145"
+		"ypos"					"160"
+		"wide"					"150"
+		"tall"					"25"
+		"visible"				"0"
+		"navLeft"				"BtnSingleplayer"
+		"navRight"				"BtnHoIAFTimer"
+		"navUp"					"BtnMultiplayer"
+		"navDown"				"PnlQuickJoinPublic"
+		"allcaps"				"1"
+		"labelText"				"#rd_ss_menu"
+		"tooltiptext"			"#rd_ss_menu_tip"
+		"style"					"ReactiveDropMainMenu"
+		"command"				"LocalCoop"
+	}
+
 	"PnlQuickJoinPublic"
 	{
 		"ControlName"			"QuickJoinPublicPanel"

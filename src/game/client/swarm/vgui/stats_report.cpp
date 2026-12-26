@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "stats_report.h"
 #include "vgui_controls/Label.h"
 #include "vgui_controls/Button.h"
@@ -90,6 +91,7 @@ StatsReport::~StatsReport()
 
 void StatsReport::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	LoadControlSettings( "resource/UI/StatsReport.res" );
 
 	m_pObjectiveMap->m_pMapImage->SetAlpha( 90 );
@@ -107,6 +109,7 @@ void StatsReport::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void StatsReport::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int padding = YRES( 6 );
@@ -210,6 +213,7 @@ void StatsReport::PerformLayout()
 
 void StatsReport::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int nMarine = 0;
 
 	m_pObjectiveMap->ClearBlips();
@@ -263,6 +267,7 @@ void StatsReport::OnThink()
 
 void StatsReport::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( StringHasPrefix( command, "CategoryButton" ) )
 	{
 		int nCategory = command[ Q_strlen( "CategoryButton" ) ] - '0';

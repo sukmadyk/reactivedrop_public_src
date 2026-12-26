@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "PlayersWaitingPanel.h"
 #include "vgui/isurface.h"
 #include <KeyValues.h>
@@ -24,6 +25,7 @@ PlayersWaitingPanel::PlayersWaitingPanel(vgui::Panel *parent, const char *panelN
 
 void PlayersWaitingPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int w, t;
 	//w = ScreenWidth() * 0.3f;
 	//t = ScreenHeight() * 0.3f;
@@ -46,6 +48,7 @@ void PlayersWaitingPanel::PerformLayout()
 
 void PlayersWaitingPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	SetPaintBackgroundEnabled(true);
 	SetPaintBackgroundType(0);
@@ -65,6 +68,7 @@ void PlayersWaitingPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void PlayersWaitingPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	C_ASW_Game_Resource* pGameResource = ASWGameResource();
 	if (!pGameResource)
 		return;

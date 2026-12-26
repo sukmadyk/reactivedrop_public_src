@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "mission_complete_message.h"
 #include "vgui_controls/Label.h"
 #include "vgui_controls/ImagePanel.h"
@@ -25,6 +26,7 @@ CMission_Complete_Message::~CMission_Complete_Message()
 
 void CMission_Complete_Message::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	m_flStartWidth = m_flStartHeight = YRES( 400 );

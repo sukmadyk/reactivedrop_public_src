@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_hud_squad_hotbar.h"
 #include "hud_macros.h"
 #include "squad_inventory_panel.h"
@@ -59,13 +60,13 @@ const char *pszUseItemOrderClasses[NUM_USE_ITEM_ORDER_CLASSES] = {
 CASW_Hud_Squad_Hotbar::CASW_Hud_Squad_Hotbar( const char *pElementName ) : CASW_HudElement( pElementName ), vgui::Panel( GetClientMode()->GetViewport(), "ASW_Hud_Squad_Hotbar" )
 {
 	SetHiddenBits( HIDEHUD_PLAYERDEAD | HIDEHUD_REMOTE_TURRET );
-	SetScheme( vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew" ) );
+	SetScheme( RD_LoadSwarmScheme() );
 	m_iNumMarines = 0;
 }
 
 CASW_Hud_Squad_Hotbar::~CASW_Hud_Squad_Hotbar()
 {
-	BriefingTooltip::Free();
+	BriefingTooltip::Free( this );
 }
 
 //-----------------------------------------------------------------------------
@@ -113,6 +114,7 @@ bool CASW_Hud_Squad_Hotbar::ShouldDraw( void )
 
 void CASW_Hud_Squad_Hotbar::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	SetBgColor( Color( 0, 0, 0, 100 ) );
@@ -120,6 +122,7 @@ void CASW_Hud_Squad_Hotbar::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CASW_Hud_Squad_Hotbar::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	// position our child entries in a horizontal list and expand to fit them
@@ -143,13 +146,14 @@ void CASW_Hud_Squad_Hotbar::PerformLayout()
 
 void CASW_Hud_Squad_Hotbar::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	UpdateList();
 
 	for ( int i = 0; i < m_pEntries.Count(); i++ )
 	{
-		if ( m_pEntries[ i ]->IsCursorOver() )
+		if ( RD_IsCursorOver( m_pEntries[ i ] ) )
 		{
 			// make sure tooltip is created and parented correctly
 			BriefingTooltip::EnsureParent( GetParent() );
@@ -530,6 +534,7 @@ void CASW_Hotbar_Entry::UpdateImage()
 
 void CASW_Hotbar_Entry::ShowTooltip()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !m_hMarine.Get() )
 		return;
 
@@ -577,6 +582,7 @@ void CASW_Hotbar_Entry::ActivateItem()
 
 void CASW_Hotbar_Entry::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	m_pMarineNameLabel->SetFgColor( Color( 168, 168, 192, 255 ) );	
@@ -597,6 +603,7 @@ void CASW_Hotbar_Entry::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CASW_Hotbar_Entry::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int w = YRES( 38); // halfwide, presuming 'extra' sized items
@@ -651,7 +658,7 @@ CASWSelectOverlayPulse::~CASWSelectOverlayPulse()
 
 void CASWSelectOverlayPulse::Initialize()
 {
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/swarm/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);	
 
 	m_pOverlayLabel = new vgui::ImagePanel( this, "SelectOverlayImage" );
@@ -685,6 +692,7 @@ void CASWSelectOverlayPulse::Initialize()
 //-----------------------------------------------------------------------------
 void CASWSelectOverlayPulse::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( m_pOverlayLabel && gpGlobals->curtime > m_fStartTime )
 	{
 		if ( m_bStarted )

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "MissionCompleteFrame.h"
 #include "MissionCompletePanel.h"
 #include "vgui\CampaignPanel.h"
@@ -14,7 +15,7 @@ extern ConVar rd_chatwipe;
 MissionCompleteFrame::MissionCompleteFrame(bool bSuccess, Panel *parent, const char *panelName, bool showTaskbarIcon) :
 	vgui::Frame(parent, panelName, showTaskbarIcon)
 {
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 	SetSize( ScreenWidth() + 1, ScreenHeight() + 1 );
 	SetTitle("Mission Complete", true );
@@ -62,6 +63,7 @@ MissionCompleteFrame::MissionCompleteFrame(bool bSuccess, Panel *parent, const c
 
 void MissionCompleteFrame::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	SetSize( ScreenWidth() + 1, ScreenHeight() + 1 );
 	SetPos(0,0);
 	
@@ -70,12 +72,14 @@ void MissionCompleteFrame::PerformLayout()
 
 void MissionCompleteFrame::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	SetBgColor(Color(0,0,0,m_fBackgroundFade * 255.0f));
 }
 
 void MissionCompleteFrame::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 	if (m_bFadeInBackground)
 	{

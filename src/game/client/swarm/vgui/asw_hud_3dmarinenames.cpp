@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_hud_3dmarinenames.h"
 #include "hud_macros.h"
 #include "view.h"
@@ -115,7 +116,7 @@ extern ConVar rd_draw_restricted_rectangles_dm;
 CASWHud3DMarineNames::CASWHud3DMarineNames( const char *pElementName ) : vgui::Panel( GetClientMode()->GetViewport(), "ASWHud3DMarineNames" ), CASW_HudElement( "ASWHud3DMarineNames" )
 {
 	SetHiddenBits( HIDEHUD_REMOTE_TURRET );
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 
 	for( int i = 0; i < ASW_MAX_PLAYERS; i++ )
@@ -177,6 +178,7 @@ void CASWHud3DMarineNames::VidInit()
 
 void CASWHud3DMarineNames::ApplySchemeSettings(IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	SetBgColor(Color(0,0,0,0));
 	//m_hMarineNameFont = ASW_GetDefaultFont(false);
@@ -197,6 +199,7 @@ bool CASWHud3DMarineNames::ShouldDraw( void )
 }
 void CASWHud3DMarineNames::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 	UpdateHealthTooltip();
 }

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "OutroFrame.h"
 #include "vgui\CampaignPanel.h"
 
@@ -8,7 +9,7 @@
 OutroFrame::OutroFrame(Panel *parent, const char *panelName, bool showTaskbarIcon) :
 	vgui::Frame(parent, panelName, showTaskbarIcon)
 {
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 	SetSize( ScreenWidth() + 1, ScreenHeight() + 1 );
 	SetTitle("Outro", true );
@@ -35,6 +36,7 @@ OutroFrame::OutroFrame(Panel *parent, const char *panelName, bool showTaskbarIco
 
 void OutroFrame::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	SetSize( ScreenWidth() + 1, ScreenHeight() + 1 );
 	SetPos(0,0);	
 }

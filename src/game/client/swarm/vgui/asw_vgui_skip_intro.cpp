@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_skip_intro.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -18,11 +19,13 @@ CASW_VGUI_Skip_Intro::~CASW_VGUI_Skip_Intro()
 
 void CASW_VGUI_Skip_Intro::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	SetBounds(0, 0, ScreenWidth(), ScreenHeight());
 }
 
 void CASW_VGUI_Skip_Intro::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	SetPaintBackgroundType(0);

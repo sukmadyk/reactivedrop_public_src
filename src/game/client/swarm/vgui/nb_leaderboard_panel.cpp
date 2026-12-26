@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_leaderboard_panel.h"
 #include "nb_header_footer.h"
 #include "nb_button.h"
@@ -84,6 +85,7 @@ CNB_Leaderboard_Panel::~CNB_Leaderboard_Panel()
 
 void CNB_Leaderboard_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "resource/ui/nb_leaderboard_panel.res" );
@@ -91,6 +93,7 @@ void CNB_Leaderboard_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Leaderboard_Panel::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_stricmp( command, "BackButton" ) )
 	{
 		MarkForDeletion();

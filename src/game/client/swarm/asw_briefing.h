@@ -20,7 +20,7 @@ struct LobbySlotMapping_t
 class CASW_Briefing : public IBriefing
 {
 public:
-	CASW_Briefing();
+	explicit CASW_Briefing( int nSlot );
 	~CASW_Briefing();
 
 	virtual const char* GetLeaderName();
@@ -84,8 +84,9 @@ public:
 	LobbySlotMapping_t m_LobbySlotMapping[ NUM_BRIEFING_LOBBY_SLOTS ];
 
 	float m_flLastSelectionChatterTime;
+	int m_nSlot;
 };
 
-IBriefing *Briefing();
+IBriefing *Briefing( int nSlot = -1 );	// -1 is the active split-screen slot
 
 #endif // _INCLUDED_ASW_BRIEFING_H

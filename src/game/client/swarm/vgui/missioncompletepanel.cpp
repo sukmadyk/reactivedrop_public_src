@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "vgui_controls/ImagePanel.h"
 #include "MissionCompletePanel.h"
 #include "MissionCompleteStatsLine.h"
@@ -123,7 +124,7 @@ MissionCompletePanel::MissionCompletePanel( Panel *parent, const char *name, boo
 	}
 
 	vgui::Panel *pParent = m_pMainElements;
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 
 	m_PropertySheet = new BriefingPropertySheet( m_pMainElements, "MissionCompleteSheet" );
 	m_PropertySheet->SetPos( 0, 0 );
@@ -206,7 +207,7 @@ MissionCompletePanel::MissionCompletePanel( Panel *parent, const char *name, boo
 
 MissionCompletePanel::~MissionCompletePanel()
 {
-	BriefingTooltip::Free();
+	BriefingTooltip::Free( this );
 
 	if ( m_szStatsMusic[0] != '\0' )
 		C_BaseEntity::StopSound( 0, m_szStatsMusic );
@@ -359,6 +360,7 @@ void MissionCompletePanel::ShowImageAndPlaySound()
 
 void MissionCompletePanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int width = ScreenWidth();
 	int height = ScreenHeight();
 	SetPos( 0, 0 );
@@ -378,6 +380,7 @@ void MissionCompletePanel::PerformLayout()
 
 void MissionCompletePanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( m_fNextStageTime != 0 && gpGlobals->curtime > m_fNextStageTime )
 	{
 		// go to next stage
@@ -573,6 +576,7 @@ void MissionCompletePanel::UpdateVisibleButtons()
 
 void MissionCompletePanel::ApplySchemeSettings( vgui::IScheme *scheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( scheme );
 
 	LoadControlSettings( "resource/UI/MissionCompletePanel.res" );
@@ -595,6 +599,7 @@ void MissionCompletePanel::ApplySchemeSettings( vgui::IScheme *scheme )
 
 void MissionCompletePanel::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
 	if ( !pPlayer || !ASWGameRules() )
 		return;

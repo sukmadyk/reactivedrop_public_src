@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include <vgui_controls/ImagePanel.h>
 #include <vgui_controls/Label.h>
 #include <vgui_controls/CheckButton.h>
@@ -39,7 +40,7 @@
 
 using BaseModUI::GenericPanelList;
 
-int g_asw_iPlayerListOpen = 0;
+int g_asw_iPlayerListOpen[MAX_SPLITSCREEN_PLAYERS] = {};
 
 ConVar rd_report_voted_players( "rd_report_voted_players", "0", FCVAR_ARCHIVE, "Automatically send a report when voting or muting a player on the player list." );
 extern ConVar rd_debug_quick_report_local_player;
@@ -144,7 +145,8 @@ PlayerListPanel::PlayerListPanel(vgui::Panel *parent, const char *name) :
 
 	UpdateKickLeaderTicks();
 
-	g_asw_iPlayerListOpen++;
+	m_nOpenSlot = GET_ACTIVE_SPLITSCREEN_SLOT();
+	g_asw_iPlayerListOpen[m_nOpenSlot]++;
 
 	m_szServerName[0] = '\0';
 
@@ -157,7 +159,7 @@ PlayerListPanel::PlayerListPanel(vgui::Panel *parent, const char *name) :
 
 PlayerListPanel::~PlayerListPanel()
 {
-	g_asw_iPlayerListOpen--;
+	g_asw_iPlayerListOpen[m_nOpenSlot]--;
 
 	if ( m_pSettingAutoReportVotes->HasBeenModified() )
 	{
@@ -168,6 +170,7 @@ PlayerListPanel::~PlayerListPanel()
 
 void PlayerListPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	LoadControlSettings( "resource/ui/PlayerListPanel.res" );
@@ -206,6 +209,7 @@ void PlayerListPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void PlayerListPanel::PerformLayout()
 {	
+	RD_SPLITSCREEN_PANEL_GUARD();
 	float fScale = (ScreenHeight() / 768.0f);
 	int border = 12.0f * fScale;
 	int middle_button_width = 160.0f * fScale;
@@ -258,6 +262,7 @@ void PlayerListPanel::PerformLayout()
 
 void PlayerListPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	// make sure we have enough line panels per player and that each line knows the index of the player its displaying
 	int iNumPlayersInGame = 0;
 	bool bNeedsLayout = false;
@@ -307,7 +312,7 @@ void PlayerListPanel::OnThink()
 				tip = "#L4D360UI_Lobby_OpenToPublic_Tip";
 			}
 
-			if ( m_pVisibilityButton->IsCursorOver() )
+			if ( RD_IsCursorOver( m_pVisibilityButton ) )
 				m_pTipsLabel->SetText( tip );
 		}
 	}
@@ -614,6 +619,7 @@ void PlayerListPanel::SetShowCurrentVoteElements(bool bVisible)
 
 void PlayerListPanel::OnCommand( char const *cmd )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !V_stricmp( cmd, "NewMissionVote" ) || !V_stricmp( cmd, "NewCampaignVote" ) || !V_stricmp( cmd, "NewSavedVote" ) )
 	{
 		GetParent()->SetVisible( false );

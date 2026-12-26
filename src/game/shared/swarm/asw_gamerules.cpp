@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen_test.h"
 #include "ammodef.h"
 
 #ifdef CLIENT_DLL
@@ -506,6 +507,12 @@ static void UpdateMatchmakingTagsCallback( IConVar *pConVar, const char *pOldVal
 	UTIL_RD_UpdateCurrentLobbyData( "game:required_workshop_items", szRequiredAddons );
 #endif
 }
+
+#ifdef RD_SPLITSCREEN_ENABLED
+// A network variable would change the network tables, and then builds with and without split-screen couldn't play together.
+// Local co-op always has the server and the client in one process, so they can share a value.
+ConVar rd_local_coop( "rd_local_coop", "0", FCVAR_REPLICATED | FCVAR_HIDDEN, "Set by the game when it is local co-op. Changing it does nothing useful." );
+#endif
 
 // moved here for deathmatch
 ConVar asw_marine_names("asw_marine_names", "1", FCVAR_CHEAT | FCVAR_REPLICATED, "Whether to show the marine name");
@@ -2002,6 +2009,24 @@ void CAlienSwarm::StartTutorial( CASW_Player *pPlayer )
 	StartMission();	// spawns marines and causes game state to go into ASW_GS_INGAME
 }
 
+void CAlienSwarm::MakeRoomForGuest( CASW_Player *pGuest )
+{
+	CASW_Game_Resource *pGameResource = ASWGameResource();
+	if ( !pGameResource || GetGameState() != ASW_GS_BRIEFING || pGameResource->m_iNumMarinesSelected < pGameResource->m_iMaxMarines || pGameResource->GetNumMarines( pGuest ) > 0 )
+		return;
+
+	// the first marine of each player is the one they are going to play
+	for ( int i = pGameResource->GetMaxMarineResources() - 1; i >= 0; i-- )
+	{
+		CASW_Marine_Resource *pMR = pGameResource->GetMarineResource( i );
+		if ( pMR && pMR != pGameResource->GetFirstMarineResourceForPlayer( pMR->GetCommander() ) )
+		{
+			pGameResource->DeleteMarineResource( pMR );
+			return;
+		}
+	}
+}
+
 void CAlienSwarm::ReserveMarines()
 {
 	// flag marines as reserved if a commander was using them last mission
@@ -2011,7 +2036,7 @@ void CAlienSwarm::ReserveMarines()
 		return;
 
 	// don't do reserving in singleplayer
-	if ( pGameResource->IsOfflineGame() )
+	if ( pGameResource->IsOfflineGame() || pGameResource->IsLocalCoopGame() )
 		return;
 
 	bool bAnyReserved = false;
@@ -2085,6 +2110,8 @@ void CAlienSwarm::PlayerSpawn( CBasePlayer *pPlayer )
 		else
 		{
 			AutoSelectMarines( pASWPlayer );
+			if ( pASWPlayer->IsSplitScreenPlayer() )
+				MakeRoomForGuest( pASWPlayer );
 		}
 	}
 
@@ -2112,6 +2139,8 @@ void CAlienSwarm::PlayerSpawn( CBasePlayer *pPlayer )
 	}
 }
 
+extern bool g_bLocalCoopGame;
+
 bool CAlienSwarm::ClientConnected( edict_t *pEntity, const char *pszName, const char *pszAddress, char *reject, int maxrejectlen )
 {	
 #ifndef CLIENT_DLL
@@ -2122,6 +2151,13 @@ bool CAlienSwarm::ClientConnected( edict_t *pEntity, const char *pszName, const 
 		highres_timer_set( rd_dedicated_high_resolution_timer_ms.GetFloat() );
 	}
 #endif
+
+	bool bSplitScreenPlayer = engine->IsSplitScreenPlayer( ENTINDEX( pEntity ) );
+	if ( !RD_CanClientConnect( pszAddress, bSplitScreenPlayer, g_bLocalCoopGame || ( bSplitScreenPlayer && RD_SplitScreenTest_AllowsGuests() ) ) )
+	{
+		V_strncpy( reject, "Local co-op game", maxrejectlen );
+		return false;
+	}
 
 	GetVoiceGameMgr()->ClientConnected( pEntity );
 
@@ -5502,7 +5538,7 @@ void CAlienSwarm::AlienKilled(CBaseEntity *pAlien, const CTakeDamageInfo &info)
 		if ( pCommander && pMarine->IsInhabited() )
 		{
 			int iClassIndex = GetAlienClassIndex( pAlien );
-			if ( iClassIndex >= 0 )
+			if ( iClassIndex >= 0 && pCommander->ShouldSaveProgress() )
 			{
 				CSingleUserRecipientFilter filter( pCommander );
 				// allow dropping packets for the most common alien types
@@ -8756,6 +8792,7 @@ void CAlienSwarm::BroadcastSound( const char *sound )
 {
 	CBroadcastRecipientFilter filter;
 	filter.MakeReliable();
+	filter.RemoveSplitScreenPlayers();	// they hear the first player's copy
 
 	UserMessageBegin ( filter, "BroadcastAudio" );
 		WRITE_STRING( sound );

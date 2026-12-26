@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_computer_splash.h"
 #include "asw_vgui_computer_frame.h"
 #include "vgui/ISurface.h"
@@ -92,6 +93,7 @@ CASW_VGUI_Computer_Splash::~CASW_VGUI_Computer_Splash()
 
 void CASW_VGUI_Computer_Splash::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	m_fScale = ScreenHeight() / 768.0f;
 
 	int w = GetParent()->GetWide();
@@ -157,6 +159,7 @@ void CASW_VGUI_Computer_Splash::ASWInit()
 
 void CASW_VGUI_Computer_Splash::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	SetPaintBackgroundType(0);
@@ -213,6 +216,7 @@ bool CASW_VGUI_Computer_Splash::IsPDA()
 #define ASW_SPLASH_SCROLL_INTERVAL 0.03f
 void CASW_VGUI_Computer_Splash::OnThink()
 {	
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if (!m_bPlayedSound && m_fSoundTime <= gpGlobals->curtime)
 	{
 		CLocalPlayerFilter filter;

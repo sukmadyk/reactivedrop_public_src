@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "rd_vgui_leaderboard_panel.h"
 #include <vgui_controls/ImagePanel.h>
 #include <vgui_controls/AnimationController.h>
@@ -27,6 +28,7 @@ CReactiveDrop_VGUI_Leaderboard_Panel::~CReactiveDrop_VGUI_Leaderboard_Panel()
 
 void CReactiveDrop_VGUI_Leaderboard_Panel::ApplySchemeSettings( vgui::IScheme *scheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( scheme );
 
 	LoadControlSettings( "resource/UI/RDLeaderboardPanel.res" );
@@ -157,6 +159,7 @@ CReactiveDrop_VGUI_Leaderboard_Entry::~CReactiveDrop_VGUI_Leaderboard_Entry()
 
 void CReactiveDrop_VGUI_Leaderboard_Entry::ApplySchemeSettings( vgui::IScheme *scheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( scheme );
 
 	LoadControlSettings( "resource/UI/RDLeaderboardEntry.res" );

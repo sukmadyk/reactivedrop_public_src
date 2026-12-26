@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 
 #include "c_asw_game_resource.h"
 #include "ObjectiveIcons.h"
@@ -37,6 +38,7 @@ ObjectiveIcons::~ObjectiveIcons()
 
 void ObjectiveIcons::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int width = ScreenWidth();
 	int height = ScreenHeight();
 
@@ -55,6 +57,7 @@ void ObjectiveIcons::PerformLayout()
 
 void ObjectiveIcons::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	// this is no longer being used
@@ -103,6 +106,7 @@ void ObjectiveIcons::OnThink()
 
 void ObjectiveIcons::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	SetBgColor(Color(30,66,89,164));
 	//SetBorder(pScheme->GetBorder("ASWBriefingButtonBorder"));

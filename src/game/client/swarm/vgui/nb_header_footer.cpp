@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 
 #include "nb_header_footer.h"
 #include "vgui_controls/Label.h"
@@ -333,6 +334,7 @@ ConVar asw_background_color( "asw_background_color", "16 32 46 128", FCVAR_NONE,
 
 void CNB_Header_Footer::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "resource/ui/nb_header_footer.res" );
@@ -400,6 +402,7 @@ void CNB_Header_Footer::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Header_Footer::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int nGradientBarWidth = m_nGradientBarWidth ? YRES( m_nGradientBarWidth ) : ScreenWidth();
@@ -417,6 +420,7 @@ void CNB_Header_Footer::ApplySettings( KeyValues *inResourceData )
 
 void CNB_Header_Footer::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 }
 

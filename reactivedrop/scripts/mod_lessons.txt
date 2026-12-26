@@ -2162,6 +2162,7 @@
 		"success_limit"		"3"
 	
 		"binding"			"asw_OrderMarinesFollow"
+		"gamepad_binding"	"asw_OrderMarinesFollow;+mouse_menu"
 		"onscreen_icon"		"use_binding"
 		"caption"			"#asw_instructor_command_marine_follow"
 		"show_when_occluded" "1"

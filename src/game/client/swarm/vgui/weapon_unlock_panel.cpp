@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "weapon_unlock_panel.h"
 #include "vgui/ILocalize.h"
 #include "vgui_controls/Label.h"
@@ -37,6 +38,7 @@ WeaponUnlockPanel::~WeaponUnlockPanel()
 
 void WeaponUnlockPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	KeyValues *pKV = new KeyValues( "ItemModelPanel" );
 	pKV->SetInt( "fov", 20 );
 	pKV->SetInt( "start_framed", 0 );
@@ -48,6 +50,7 @@ void WeaponUnlockPanel::PerformLayout()
 
 void WeaponUnlockPanel::ApplySchemeSettings( vgui::IScheme *scheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( scheme );
 
 	LoadControlSettings( "resource/UI/WeaponUnlockPanel.res" );
@@ -55,6 +58,7 @@ void WeaponUnlockPanel::ApplySchemeSettings( vgui::IScheme *scheme )
 
 void WeaponUnlockPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( m_pItemModelPanel )

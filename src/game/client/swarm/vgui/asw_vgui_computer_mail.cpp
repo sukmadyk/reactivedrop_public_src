@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_computer_mail.h"
 #include "asw_vgui_computer_frame.h"
 #include "asw_vgui_computer_menu.h"
@@ -267,6 +268,7 @@ void CASW_VGUI_Computer_Mail::SetLabelsFromMailFile()
 
 void CASW_VGUI_Computer_Mail::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	m_fScale = ScreenHeight() / 768.0f;
 
 	int w = GetParent()->GetWide();
@@ -383,6 +385,7 @@ void CASW_VGUI_Computer_Mail::ASWInit()
 
 void CASW_VGUI_Computer_Mail::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	SetPaintBackgroundType( 0 );
@@ -514,6 +517,7 @@ void CASW_VGUI_Computer_Mail::ApplySettingAndFadeLabelIn( vgui::Label *pLabel )
 
 void CASW_VGUI_Computer_Mail::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int x, y, w, t;
 	GetSize( w, t );
 
@@ -608,7 +612,7 @@ bool CASW_VGUI_Computer_Mail::MouseClick( int x, int y, bool bRightClick, bool b
 	}
 	else
 	{
-		if ( m_pMoreButton->IsCursorOver() )
+		if ( RD_IsCursorOver( m_pMoreButton ) )
 		{
 			ScrollMail();
 		}
@@ -632,6 +636,7 @@ bool CASW_VGUI_Computer_Mail::MouseClick( int x, int y, bool bRightClick, bool b
 
 void CASW_VGUI_Computer_Mail::OnCommand( char const *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( FStrEq( command, "Back" ) )
 	{
 		if ( IsPDA() )

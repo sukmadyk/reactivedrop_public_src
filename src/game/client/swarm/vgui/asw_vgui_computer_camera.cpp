@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_computer_camera.h"
 #include "asw_vgui_computer_menu.h"
 #include "vgui/ISurface.h"
@@ -65,6 +66,7 @@ CASW_VGUI_Computer_Camera::~CASW_VGUI_Computer_Camera()
 
 void CASW_VGUI_Computer_Camera::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	m_fScale = ScreenHeight() / 768.0f;
 
 	int w = GetParent()->GetWide();
@@ -105,6 +107,7 @@ void CASW_VGUI_Computer_Camera::ASWInit()
 
 void CASW_VGUI_Computer_Camera::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	SetPaintBackgroundType( 0 );
@@ -157,6 +160,7 @@ void CASW_VGUI_Computer_Camera::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CASW_VGUI_Computer_Camera::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int x, y;
 	ASWInput()->GetSimulatedFullscreenMousePos( &x, &y );
 
@@ -197,6 +201,7 @@ bool CASW_VGUI_Computer_Camera::MouseClick( int x, int y, bool bRightClick, bool
 
 void CASW_VGUI_Computer_Camera::OnCommand( char const *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( FStrEq( command, "Back" ) )
 	{
 		// fade out and reshow menu

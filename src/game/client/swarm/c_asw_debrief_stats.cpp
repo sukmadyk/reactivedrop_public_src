@@ -156,12 +156,18 @@ void C_ASW_Debrief_Stats::OnDataChanged( DataUpdateType_t type )
 		m_bCreated = true;
 
 		// notify the debrief stats page that all data is here and it should start counting numbers/bars up		
-		HACK_GETLOCALPLAYER_GUARD( "MissionCompleteFrame needs to be a child of the main client .dll viewport (now a parent to both client mode viewports)" );
-		MissionStatsPanel *pStatsPanel = dynamic_cast< MissionStatsPanel * >( GetClientMode()->GetViewport()->FindChildByName( "MissionStatsPanel", true ) );
-		if ( pStatsPanel )
+		FOR_EACH_VALID_SPLITSCREEN_PLAYER( hh )
 		{
-			pStatsPanel->InitFrom( this );
+			ACTIVE_SPLITSCREEN_PLAYER_GUARD_VGUI( hh );
+			MissionStatsPanel *pStatsPanel = dynamic_cast< MissionStatsPanel * >( GetClientMode()->GetViewport()->FindChildByName( "MissionStatsPanel", true ) );
+			if ( pStatsPanel )
+			{
+				pStatsPanel->InitFrom( this );
+			}
 		}
+
+		// the medal store belongs to the Steam account of the first player, guests don't add anything to it
+		HACK_GETLOCALPLAYER_GUARD( "medal store counts are for the first player" );
 
 		// update our kill counts
 #ifdef USE_MEDAL_STORE

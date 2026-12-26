@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "holdout_resupply_frame.h"
 #include "vgui_controls/ImagePanel.h"
 #include "vgui_controls/Label.h"
@@ -8,22 +9,23 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
 
-vgui::DHANDLE<Holdout_Resupply_Frame> g_hResupplyFrame;
+static vgui::DHANDLE<Holdout_Resupply_Frame> s_hResupplyFrame[MAX_SPLITSCREEN_PLAYERS];
 
-bool Holdout_Resupply_Frame::HasResupplyFrameOpen()
+bool Holdout_Resupply_Frame::HasResupplyFrameOpen( int nSlot )
 {
-	return ( g_hResupplyFrame.Get() != NULL );
+	return s_hResupplyFrame[nSlot == -1 ? GET_ACTIVE_SPLITSCREEN_SLOT() : nSlot].Get() != NULL;
 }
 
 Holdout_Resupply_Frame::Holdout_Resupply_Frame( vgui::Panel *parent, const char *name ) : vgui::Frame( parent, name )
 {	
-	if ( g_hResupplyFrame.Get() )
+	m_nOpenSlot = RD_GetPanelSplitScreenSlot( GetVPanel() );
+	if ( s_hResupplyFrame[m_nOpenSlot].Get() )
 	{
-		g_hResupplyFrame->MarkForDeletion();
+		s_hResupplyFrame[m_nOpenSlot]->MarkForDeletion();
 	}
 
-	g_hResupplyFrame = this;
-	SetScheme( vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew") );
+	s_hResupplyFrame[m_nOpenSlot] = this;
+	SetScheme( RD_LoadSwarmScheme() );
 	SetSize( ScreenWidth() + 1, ScreenHeight() + 1 );
 	SetTitle( "Resupply", true );
 	SetMoveable( false );
@@ -50,14 +52,15 @@ Holdout_Resupply_Frame::Holdout_Resupply_Frame( vgui::Panel *parent, const char 
 
 Holdout_Resupply_Frame::~Holdout_Resupply_Frame()
 {
-	if ( g_hResupplyFrame.Get() == this )
+	if ( s_hResupplyFrame[m_nOpenSlot].Get() == this )
 	{
-		g_hResupplyFrame = NULL;
+		s_hResupplyFrame[m_nOpenSlot] = NULL;
 	}
 }
 
 void Holdout_Resupply_Frame::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	SetSize( ScreenWidth() + 1, ScreenHeight() + 1 );
 	SetPos( 0,0 );
 
@@ -66,6 +69,7 @@ void Holdout_Resupply_Frame::PerformLayout()
 
 void Holdout_Resupply_Frame::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "resource/UI/HoldoutResupplyFrame.res" );
@@ -73,6 +77,7 @@ void Holdout_Resupply_Frame::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void Holdout_Resupply_Frame::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( !ASWHoldoutMode() )
@@ -89,6 +94,7 @@ void Holdout_Resupply_Frame::OnThink()
 
 void Holdout_Resupply_Frame::OnCommand( const char* command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !Q_strcmp( command, "okay_button" ) )
 	{
 		CLocalPlayerFilter filter;

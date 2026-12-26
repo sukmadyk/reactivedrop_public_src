@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "hud.h"
 #include "hud_macros.h"
 #include "iclientmode.h"
@@ -87,7 +88,7 @@ DECLARE_HUDELEMENT( CASWHudKills );
 CASWHudKills::CASWHudKills( const char *pElementName ) : CASW_HudElement( pElementName ), vgui::EditablePanel( NULL, "ASWHudKills" )
 {
 	SetParent( GetClientMode()->GetViewport() );
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile( "resource/SwarmSchemeNew.res", "SwarmSchemeNew" );
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme( scheme );
 
 	m_pKillsLabel = NULL;
@@ -107,6 +108,7 @@ CASWHudKills::CASWHudKills( const char *pElementName ) : CASW_HudElement( pEleme
 
 void CASWHudKills::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !m_pScoresLabel1 )
 	{
 		m_pScoresLabel1 = dynamic_cast<vgui::Label*>( FindChildByName( "ScoresLabel1" ) );
@@ -215,6 +217,7 @@ void CASWHudKills::VidInit()
 
 void CASWHudKills::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	C_AlienSwarm* pRules = ASWGameRules();
 	if ( !pRules || pRules->GetGameState() != ASW_GS_INGAME )
 		return;
@@ -322,6 +325,7 @@ void CASWHudKills::OnThink()
 
 void CASWHudKills::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "resource/UI/HudKills.res" );

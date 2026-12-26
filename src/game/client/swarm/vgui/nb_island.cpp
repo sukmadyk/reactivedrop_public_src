@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_island.h"
 #include <vgui/ISurface.h>
 #include <vgui_controls/Label.h>
@@ -24,6 +25,7 @@ CNB_Island::~CNB_Island()
 
 void CNB_Island::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "resource/ui/nb_island.res" );
@@ -31,6 +33,7 @@ void CNB_Island::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Island::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int x, y, w, t;

@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_select_save_entry.h"
 #include "vgui_controls/Label.h"
 #include "vgui_controls/ImagePanel.h"
@@ -31,6 +32,7 @@ CNB_Select_Save_Entry::~CNB_Select_Save_Entry()
 
 void CNB_Select_Save_Entry::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	LoadControlSettings( "resource/ui/nb_select_save_entry.res" );
@@ -38,11 +40,13 @@ void CNB_Select_Save_Entry::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Select_Save_Entry::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
 void CNB_Select_Save_Entry::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 }
 

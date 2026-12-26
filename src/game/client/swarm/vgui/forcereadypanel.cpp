@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "ForceReadyPanel.h"
 #include <vgui/vgui.h>
 #include <vgui_controls/Controls.h>
@@ -23,7 +24,8 @@
 vgui::DHANDLE<vgui::Panel> g_hPopupDialog;
 
 ForceReadyPanel::ForceReadyPanel(vgui::Panel *parent, const char *name, const char *message, int iForceReadyType) : vgui::Panel(parent, name)
-{	
+{
+	RD_SPLITSCREEN_PANEL_GUARD();	
 	SetProportional( true );
 	if (g_hPopupDialog.Get())
 	{
@@ -32,8 +34,9 @@ ForceReadyPanel::ForceReadyPanel(vgui::Panel *parent, const char *name, const ch
 		g_hPopupDialog = NULL;
 	}
 	g_hPopupDialog = this;
-	if (g_hBriefingTooltip.Get())
-		g_hBriefingTooltip->SetTooltipsEnabled(false);
+	m_hTooltip = g_hBriefingTooltip.Get();
+	if (m_hTooltip.Get())
+		m_hTooltip->SetTooltipsEnabled(false);
 
 	m_pGradientBar = new CNB_Gradient_Bar( this, "GradientBar" );
 	m_iForceReadyType = iForceReadyType;
@@ -74,8 +77,8 @@ ForceReadyPanel::ForceReadyPanel(vgui::Panel *parent, const char *name, const ch
 
 ForceReadyPanel::~ForceReadyPanel()
 {
-	if (g_hBriefingTooltip.Get())
-		g_hBriefingTooltip->SetTooltipsEnabled(true);
+	if (m_hTooltip.Get())
+		m_hTooltip->SetTooltipsEnabled(true);
 
 	if (g_hPopupDialog.Get() == this)
 	{
@@ -93,6 +96,7 @@ ForceReadyPanel::~ForceReadyPanel()
 
 void ForceReadyPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	m_pMessage->SetContentAlignment(vgui::Label::a_northwest);
@@ -111,6 +115,7 @@ void ForceReadyPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void ForceReadyPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	SetBounds(0, 0, ScreenWidth(), ScreenHeight());
@@ -135,10 +140,16 @@ void ForceReadyPanel::PerformLayout()
 	
 	m_pForceButton->SetBounds(ScreenWidth() * 0.5f - (button_wide + button_padding), button_top, button_wide, button_height);
 	m_pCancelButton->SetBounds(ScreenWidth() * 0.5f + button_padding, button_top, button_wide, button_height);
+
+	// the button was chosen before it had a position, and a click needs the cursor to be over it
+	vgui::Panel *pFocus = GetControllerFocus()->GetFocusPanel();
+	if ( GetControllerFocus()->IsControllerMode() && ( pFocus == m_pForceButton || pFocus == m_pCancelButton ) )
+		GetControllerFocus()->SetFocusPanel( pFocus, false );
 }
 
 void ForceReadyPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	int nTimeTillForceReady = clamp( static_cast<int>( ( ASWGameRules()->m_fBriefingStartedTime + 30.0f ) - gpGlobals->curtime ), 0, 30 );
@@ -163,6 +174,7 @@ void ForceReadyPanel::OnThink()
 
 void ForceReadyPanel::OnCommand(char const* command)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	//Msg("BriefingOptionsPanel row got command: %s\n", command);
 	if (!strcmp(command, "CancelButton"))
 	{

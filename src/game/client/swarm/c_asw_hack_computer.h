@@ -61,6 +61,7 @@ public:
 	float m_fFastFinishTime;
 
 	vgui::DHANDLE<CASW_VGUI_Frame> m_hFrame;
+	int m_nFrameSlot = 0;	// the local player who has the window
 	vgui::DHANDLE<CASW_VGUI_Computer_Frame> m_hComputerFrame;
 
 private:

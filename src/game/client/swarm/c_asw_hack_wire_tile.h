@@ -79,6 +79,7 @@ public:
 	float GetWireCharge();
 
 	vgui::DHANDLE<CASW_VGUI_Frame> m_hFrame;
+	int m_nFrameSlot = 0;	// the local player who has the window
 
 	float m_fFastFinishTime;
 	float m_fStartedHackTime;

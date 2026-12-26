@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_computer_tumbler_hack.h"
 #include "asw_vgui_computer_menu.h"
 #include "vgui/ISurface.h"
@@ -140,6 +141,7 @@ float CASW_VGUI_Computer_Tumbler_Hack::GetTracePanelY()
 
 void CASW_VGUI_Computer_Tumbler_Hack::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	m_fScale = ScreenHeight() / 768.0f;
 
 	int w = GetParent()->GetWide();
@@ -258,6 +260,7 @@ void CASW_VGUI_Computer_Tumbler_Hack::PerformLayout()
 
 void CASW_VGUI_Computer_Tumbler_Hack::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	SetPaintBackgroundType( 0 );
@@ -395,6 +398,7 @@ void CASW_VGUI_Computer_Tumbler_Hack::UpdateCorrectStatus( bool bForce )
 
 void CASW_VGUI_Computer_Tumbler_Hack::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int x, y;
 	ASWInput()->GetSimulatedFullscreenMousePos( &x, &y );
 
@@ -507,6 +511,7 @@ void CASW_VGUI_Computer_Tumbler_Hack::UpdateTumblerButtonTextures()
 
 void CASW_VGUI_Computer_Tumbler_Hack::OnCommand( char const *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( StringHasPrefix( command, "Reverse" ) )
 	{
 		int iControl = atoi( command + Q_strlen( "Reverse" ) );
@@ -579,6 +584,7 @@ CASW_TumblerPanel::~CASW_TumblerPanel()
 
 void CASW_TumblerPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( m_pTumblerHack && m_pTumblerHack->m_hHackComputer.Get() )
 	{
 		C_ASW_Hack_Computer *pComputer = m_pTumblerHack->m_hHackComputer.Get();
@@ -699,6 +705,7 @@ void CASW_TumblerPanel::OnThink()
 
 void CASW_TumblerPanel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	SetPaintBackgroundType( 0 );
@@ -748,6 +755,7 @@ void CASW_TumblerPanel::FadePanelIn( vgui::Panel *pPanel )
 
 void CASW_TumblerPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	float fScale = ScreenHeight() / 768.0f;

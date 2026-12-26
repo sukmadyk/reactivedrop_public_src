@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include <vgui_controls/ImagePanel.h>
 #include "c_asw_marine_resource.h"
 #include "c_asw_player.h"
@@ -30,6 +31,7 @@ MedalArea::MedalArea(vgui::Panel *parent, const char *name, int iMedalsAcross) :
 
 void MedalArea::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	SetFgColor(Color(255,255,255,255));
@@ -37,6 +39,7 @@ void MedalArea::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void MedalArea::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int iMedalW = 32.0f * ScreenWidth() / 1024.0f;
 	int iMedalH = 32.0f * ScreenWidth() / 1024.0f;
 
@@ -93,6 +96,7 @@ void MedalArea::PerformLayout()
 
 void MedalArea::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	const char *pMedals = GetMedalString();

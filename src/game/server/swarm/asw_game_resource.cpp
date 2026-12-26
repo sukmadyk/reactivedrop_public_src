@@ -79,6 +79,7 @@ END_DATADESC()
 CASW_Game_Resource *g_pASWGameResource = NULL;
 
 extern bool g_bOfflineGame;
+extern bool g_bLocalCoopGame;
 
 int CASW_Game_Resource::s_nNumConsecutiveFailures = 0;
 bool CASW_Game_Resource::s_bLeaderGivenDifficultySuggestion = false;
@@ -119,6 +120,11 @@ CASW_Game_Resource::CASW_Game_Resource()
 	}
 
 	m_bOfflineGame = g_bOfflineGame;
+#ifdef RD_SPLITSCREEN_ENABLED
+	extern ConVar rd_local_coop;
+	m_bLocalCoopGame = g_bLocalCoopGame;
+	rd_local_coop.SetValue( g_bLocalCoopGame );
+#endif
 	m_iCampaignGame = 0;
 	m_szCampaignSaveName[0] = '\0';
 	// query map's launch options to see if we're in campaign mode

@@ -1264,6 +1264,18 @@ void CHLClient::PostInit()
 	COM_TimestampedLog( "IGameSystem::PostInitAllSystems - Start" );
 	IGameSystem::PostInitAllSystems();
 	COM_TimestampedLog( "IGameSystem::PostInitAllSystems - Finish" );
+
+#ifdef RD_SPLITSCREEN_ENABLED
+	// The engine hides these behind a flag that makes them unusable in release builds.
+	const char *const szSplitScreenCommands[] = { "ss_connect", "ss_disconnect" };
+	for ( int i = 0; i < NELEMS( szSplitScreenCommands ); i++ )
+	{
+		ConCommandBase *pCommand = g_pCVar->FindCommandBase( szSplitScreenCommands[i] );
+		Assert( pCommand );
+		if ( pCommand )
+			pCommand->RemoveFlags( FCVAR_DEVELOPMENTONLY );
+	}
+#endif
 }
 
 //-----------------------------------------------------------------------------

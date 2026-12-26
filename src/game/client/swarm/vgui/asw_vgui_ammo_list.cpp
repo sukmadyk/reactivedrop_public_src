@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_ammo_list.h"
 #include "vgui/ISurface.h"
 #include "vgui_controls/TextImage.h"
@@ -64,6 +65,7 @@ CASW_VGUI_Ammo_List::~CASW_VGUI_Ammo_List()
 
 void CASW_VGUI_Ammo_List::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int width = ScreenWidth() * asw_hud_scale.GetFloat();
@@ -125,6 +127,7 @@ void CASW_VGUI_Ammo_List::PerformLayout()
 
 void CASW_VGUI_Ammo_List::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	SetPaintBackgroundType(0);
@@ -148,6 +151,7 @@ void CASW_VGUI_Ammo_List::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void CASW_VGUI_Ammo_List::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	// update ammo counts
 	// fade out and close if switch away from ammo bag
 	// fade out and fade in somewhere else if mouse overs the list

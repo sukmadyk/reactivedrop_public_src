@@ -1,5 +1,7 @@
 #include "cbase.h"
 #include "controller_focus.h"
+#include "rd_splitscreen.h"
+#include <vgui_controls/Button.h>
 #include <vgui_controls/ImagePanel.h>
 #include <vgui/MouseCode.h>
 #include <vgui/ISystem.h>
@@ -20,8 +22,11 @@ ConVar rd_controller_focus_repeat_slow( "rd_controller_focus_repeat_slow", "1.5"
 ConVar rd_controller_focus_repeat_fast( "rd_controller_focus_repeat_fast", "0.5", FCVAR_NONE, "time in seconds between controller focus change repeats at maximum deflection" );
 ConVar rd_controller_focus_repeat_first( "rd_controller_focus_repeat_first", "1.0", FCVAR_NONE, "minimum delay in seconds before first controller focus change repeat" );
 
-CControllerFocus::CControllerFocus()
+CControllerFocus::CControllerFocus( int nSlot )
 {
+	m_nSlot = nSlot;
+	m_bHasCursor = false;
+	m_nCursorX = m_nCursorY = 0;
 	m_bControllerMode = false;
 	m_iModal = 0;
 	m_iModalScope = 0;
@@ -79,6 +84,14 @@ void CControllerFocus::AddToFocusList( vgui::Panel *pPanel, bool bClickOnFocus, 
 
 	if ( !IsInGame() )
 		return;
+
+	// panels belong to the player in whose part of the screen they are
+	CControllerFocus *pOwner = GetControllerFocus( RD_GetPanelSplitScreenSlot( pPanel->GetVPanel() ) );
+	if ( pOwner != this )
+	{
+		pOwner->AddToFocusList( pPanel, bClickOnFocus, bModal );
+		return;
+	}
 	Assert( bModal || !m_iModalScope );
 
 	Assert( IsInGame() );
@@ -88,15 +101,23 @@ void CControllerFocus::AddToFocusList( vgui::Panel *pPanel, bool bClickOnFocus, 
 	Focus.iModalScope = m_iModalScope;
 	Focus.bClickOnFocus = bClickOnFocus;
 	Focus.bModal = bModal;
-	if ( bModal )
-		m_iModal++;
 	vgui::PHandle hOtherPanel;
 	for ( int i = 0; i < m_FocusAreas.Count(); i++ )
 	{
 		hOtherPanel = m_FocusAreas[i].hPanel;
 		if ( hOtherPanel.Get() == Focus.hPanel.Get() )	// check if it's already here
+		{
+			// buttons add themselves, and then a window adds them again as modal
+			if ( bModal && !m_FocusAreas[i].bModal )
+			{
+				m_FocusAreas[i].bModal = true;
+				m_iModal++;
+			}
 			return;
+		}
 	}
+	if ( bModal )
+		m_iModal++;
 	if ( rd_debug_controller_focus.GetBool() )
 		Msg( "[CF] adding panel to controller focus list: %s:%s\n", pPanel->GetName(), pPanel->GetClassName() );
 	//if (GetFocusPanel() == NULL)
@@ -117,6 +138,16 @@ void CControllerFocus::SetFocusPanel( int index )
 
 void CControllerFocus::SetFocusPanel( vgui::Panel *pPanel, bool bClickOnFocus )
 {
+	if ( pPanel )
+	{
+		CControllerFocus *pOwner = GetControllerFocus( RD_GetPanelSplitScreenSlot( pPanel->GetVPanel() ) );
+		if ( pOwner != this )
+		{
+			pOwner->SetFocusPanel( pPanel, bClickOnFocus );
+			return;
+		}
+	}
+
 	m_CurrentFocus.hPanel = pPanel;
 	m_CurrentFocus.bClickOnFocus = bClickOnFocus;
 	if ( pPanel )
@@ -148,7 +179,12 @@ void CControllerFocus::SetFocusPanel( vgui::Panel *pPanel, bool bClickOnFocus )
 
 			int screenX = w / 2, screenY = t / 2;
 			pPanel->LocalToScreen( screenX, screenY );
-			g_InputInternal->InternalCursorMoved( screenX, screenY );
+			// only the first player uses the mouse cursor
+			m_bHasCursor = true;
+			m_nCursorX = screenX;
+			m_nCursorY = screenY;
+			if ( m_nSlot == 0 )
+				g_InputInternal->InternalCursorMoved( screenX, screenY );
 
 			m_hOutline->MoveToFront();
 			m_hOutline->SizeTo( x, y, w, t );
@@ -173,6 +209,15 @@ vgui::Panel *CControllerFocus::GetFocusPanel()
 }
 
 void CControllerFocus::RemoveFromFocusList( vgui::Panel *pPanel )
+{
+	// the panel may already be without a parent, so look everywhere
+	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		GetControllerFocus( i )->RemoveFromOwnFocusList( pPanel );
+	}
+}
+
+void CControllerFocus::RemoveFromOwnFocusList( vgui::Panel *pPanel )
 {
 	if ( !pPanel )
 		return;
@@ -226,7 +271,7 @@ void CControllerFocus::PopModal()
 		Assert( m_FocusAreas[i].iModalScope < m_iModalScope );
 		if ( m_FocusAreas[i].iModalScope == m_iModalScope )
 		{
-			RemoveFromFocusList( m_FocusAreas[i].hPanel );
+			RemoveFromOwnFocusList( m_FocusAreas[i].hPanel );
 		}
 	}
 
@@ -455,6 +500,16 @@ void CControllerFocus::ClickFocusPanel( bool bDown, bool bRightMouse )
 	vgui::Panel *pOther = GetFocusPanel();
 	if ( pOther )
 	{
+		// buttons only fire when the mouse cursor is over them, which never happens for guests
+		vgui::Button *pButton = m_nSlot != 0 && !bRightMouse ? dynamic_cast<vgui::Button *>( pOther ) : NULL;
+		if ( pButton )
+		{
+			// once for each press, not again while the button of the controller is held
+			if ( bDown && !m_bKeyDown[JF_KEY_CONFIRM] && pButton->IsEnabled() )
+				pButton->DoClick();
+			return;
+		}
+
 		if ( bDown )
 			pOther->OnMousePressed( bRightMouse ? MOUSE_RIGHT : MOUSE_LEFT );
 		else
@@ -648,15 +703,19 @@ bool CControllerFocus::IsPanelReallyVisible( vgui::Panel *pPanel )
 
 // ================================================================================
 
-CControllerFocus *g_pJoypadFocus = NULL;
+static CControllerFocus *s_pControllerFocus[MAX_SPLITSCREEN_PLAYERS];
 
-CControllerFocus *GetControllerFocus()
+CControllerFocus *GetControllerFocus( int nSlot )
 {
-	if ( g_pJoypadFocus == NULL )
+	if ( nSlot < 0 )
+		nSlot = engine->GetActiveSplitScreenPlayerSlot();
+	nSlot = clamp( nSlot, 0, MAX_SPLITSCREEN_PLAYERS - 1 );
+
+	if ( s_pControllerFocus[nSlot] == NULL )
 	{
-		g_pJoypadFocus = new CControllerFocus();
+		s_pControllerFocus[nSlot] = new CControllerFocus( nSlot );
 	}
-	return g_pJoypadFocus;
+	return s_pControllerFocus[nSlot];
 }
 
 // ================================================================================
@@ -714,8 +773,9 @@ void CControllerOutline::GetCornerTextureSize( int &w, int &h )
 // hide/show us and position us over the focused panel
 void CControllerOutline::OnThink()
 {
-	if ( !GetControllerFocus() )
-		return;
+	// think functions of windows run as the first player
+	int nSlot = RD_GetPanelSplitScreenSlot( GetVPanel() );
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( nSlot );
 
 	vgui::Panel *pFocus = GetControllerFocus()->GetFocusPanel();
 	//Msg("outline thinking, focus = %s\n", pFocus ? pFocus->GetClassName() : "none");

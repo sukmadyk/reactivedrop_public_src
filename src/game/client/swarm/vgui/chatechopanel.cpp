@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "ChatEchoPanel.h"
 #include <vgui/vgui.h>
 #include "ienginevgui.h"
@@ -18,7 +19,7 @@ class CHudChat;
 
 CASWChatHistoryEcho::CASWChatHistoryEcho( vgui::Panel *pParent, const char *panelName ) : BaseClass( pParent, "HudChatHistory" )
 {
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFileEx( enginevgui->GetPanel( PANEL_CLIENTDLL ), "resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 
 	InsertFade( -1, -1 );
@@ -26,6 +27,7 @@ CASWChatHistoryEcho::CASWChatHistoryEcho( vgui::Panel *pParent, const char *pane
 
 void CASWChatHistoryEcho::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	SetPaintBackgroundEnabled(false);
 
@@ -87,6 +89,7 @@ ConCommand asw_return_chat("asw_return_chat", asw_return_chat_f);
 
 void ChatEchoPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	m_hFont = pScheme->GetFont( "Default", IsProportional() );
@@ -114,6 +117,7 @@ bool ChatEchoPanel::AddCursorToBuffer(wchar_t *buffer, int &iCursorPos, bool bFl
 
 void ChatEchoPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	CBaseHudChat *pHUDChat = (CBaseHudChat *)GET_HUDELEMENT( CHudChat );
 	if (!pHUDChat)
 		return;
@@ -263,6 +267,7 @@ void ChatEchoPanel::OnThink()
 
 void ChatEchoPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	float history_w = ScreenWidth() * 0.625f;
 	float w = ScreenWidth() * 0.86f;
 

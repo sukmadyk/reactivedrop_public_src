@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include <KeyValues.h>
 #include "ReturnCampaignMapButton.h"
 #include "C_ASW_Player.h"
@@ -59,12 +60,14 @@ ReturnCampaignMapButton::~ReturnCampaignMapButton()
 
 void ReturnCampaignMapButton::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	SetPos(ScreenWidth()*0.50, 0.01f*ScreenHeight());
 	SetSize(ScreenWidth()*0.18, ScreenHeight()*0.04);
 }
 
 void ReturnCampaignMapButton::OnMouseReleased(MouseCode code)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnMouseReleased(code);
 
 	if ( code != MOUSE_LEFT )
@@ -91,6 +94,7 @@ void ReturnCampaignMapButton::OnMouseReleased(MouseCode code)
 
 void ReturnCampaignMapButton::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	C_ASW_Player* player = C_ASW_Player::GetLocalASWPlayer();
@@ -131,6 +135,7 @@ void ReturnCampaignMapButton::OnThink()
 
 void ReturnCampaignMapButton::ApplySchemeSettings(IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	SetAlpha(0);
 }

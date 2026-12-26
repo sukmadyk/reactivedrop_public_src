@@ -227,7 +227,7 @@ void RD_Rich_Presence::UpdatePresence()
 				pSteamFriends->SetRichPresence( "steam_player_group_size", NULL );
 			}
 		}
-		else if ( engine->IsConnected() && ASWGameResource() && ASWGameResource()->IsOfflineGame() )
+		else if ( engine->IsConnected() && ASWGameResource() && ( ASWGameResource()->IsOfflineGame() || ASWGameResource()->IsLocalCoopGame() ) )
 		{
 			// playing Singleplayer mode
 #ifdef DISCORD_RICH_PRESENCE_ENABLED

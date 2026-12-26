@@ -661,6 +661,15 @@ bool C_GameInstructor::WriteSaveData( void )
 	if ( !m_bDirtySaveData )
 		return true;
 
+#ifdef RD_SPLITSCREEN_ENABLED
+	// all slots use the same file, and it belongs to the first player
+	if ( m_nSplitScreenSlot > 0 )
+	{
+		m_bDirtySaveData = false;
+		return true;
+	}
+#endif
+
 #ifdef _X360
 	float flPlatTime = Plat_FloatTime();
 

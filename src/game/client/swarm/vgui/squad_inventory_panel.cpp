@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "squad_inventory_panel.h"
 #include <vgui_controls/ImagePanel.h>
 #include <vgui_controls/Label.h>
@@ -23,16 +24,18 @@ CSquad_Inventory_Panel::CSquad_Inventory_Panel( vgui::Panel *pParent, const char
 
 CSquad_Inventory_Panel::~CSquad_Inventory_Panel()
 {
-	BriefingTooltip::Free();
+	BriefingTooltip::Free( this );
 }
 
 void CSquad_Inventory_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 }
 
 void CSquad_Inventory_Panel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	// position our child entries in a vertical list and expand to fit them
@@ -55,13 +58,14 @@ void CSquad_Inventory_Panel::PerformLayout()
 
 void CSquad_Inventory_Panel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	UpdateList();
 
 	for ( int i = 0; i < m_pEntries.Count(); i++ )
 	{
-		if ( m_pEntries[ i ]->IsCursorOver() )
+		if ( RD_IsCursorOver( m_pEntries[ i ] ) )
 		{
 			BriefingTooltip::EnsureParent( GetParent() );
 
@@ -75,7 +79,7 @@ bool CSquad_Inventory_Panel::MouseClick(int x, int y, bool bRightClick, bool bDo
 {
 	for ( int i = 0; i < m_pEntries.Count(); i++ )
 	{
-		if ( m_pEntries[ i ]->IsCursorOver() )
+		if ( RD_IsCursorOver( m_pEntries[ i ] ) )
 		{
 			if ( bDown )
 			{
@@ -179,6 +183,7 @@ void CSquad_Inventory_Panel_Entry::UpdateImage()
 
 void CSquad_Inventory_Panel_Entry::ShowTooltip()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !m_hMarine.Get() )
 		return;
 
@@ -220,6 +225,7 @@ void CSquad_Inventory_Panel_Entry::ActivateItem()
 
 void CSquad_Inventory_Panel_Entry::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	m_pMarineNameLabel->SetFgColor( Color( 255, 255, 255, 255 ) );
@@ -231,6 +237,7 @@ void CSquad_Inventory_Panel_Entry::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CSquad_Inventory_Panel_Entry::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int w = YRES( 76 );
@@ -269,7 +276,7 @@ void ShowSquadInventory()
 		return;
 	}
 	
-	pSquadPanel->SetScheme( vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew") );
+	pSquadPanel->SetScheme( RD_LoadSwarmScheme() );
 	pSquadPanel->InvalidateLayout( true, true );
 	pSquadPanel->RequestFocus();
 	pSquadPanel->SetVisible(true);

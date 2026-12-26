@@ -29,7 +29,8 @@ public:
 	virtual void OnThink();
 	virtual void OnCommand( const char *command );
 
-	static bool HasResupplyFrameOpen();
+	static bool HasResupplyFrameOpen( int nSlot = -1 );	// -1: the active split-screen player
+	int m_nOpenSlot;
 
 protected:
 	vgui::EditablePanel *m_pBackground;

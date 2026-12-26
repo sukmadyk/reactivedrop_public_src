@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "holdout_hud_wave_panel.h"
 #include "vgui_controls/ImagePanel.h"
 #include "vgui_controls/Label.h"
@@ -26,6 +27,7 @@ Holdout_Hud_Wave_Panel::~Holdout_Hud_Wave_Panel()
 
 void Holdout_Hud_Wave_Panel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	if ( !ASWHoldoutMode() )
@@ -49,6 +51,7 @@ void Holdout_Hud_Wave_Panel::UpdateWaveProgressBar()
 
 void Holdout_Hud_Wave_Panel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !ASWHoldoutMode() )
 		return;
 	wchar_t wzValue[15];
@@ -90,6 +93,7 @@ void Holdout_Hud_Wave_Panel::OnThink()
 
 void Holdout_Hud_Wave_Panel::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	LoadControlSettings( "resource/UI/HoldoutHudWavePanel.res" );

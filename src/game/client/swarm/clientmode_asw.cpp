@@ -262,6 +262,12 @@ private:
 	DECLARE_CLASS_SIMPLE( CHudViewport, CBaseViewport );
 
 protected:
+	vgui::VPANEL GetSchemeSizingVPanel() override
+	{
+		// proportional sizes of the HUD come from the size of the player's part of the screen
+		return engine->IsSplitScreenActive() ? VGui_GetClientDLLRootPanel() : BaseClass::GetSchemeSizingVPanel();
+	}
+
 	virtual void ApplySchemeSettings( vgui::IScheme *pScheme )
 	{
 		BaseClass::ApplySchemeSettings( pScheme );
@@ -390,7 +396,7 @@ static void __MsgFunc_ASWCampaignCompleted( bf_read &msg )
 			}
 		}
 #ifdef USE_MEDAL_STORE
-		if (iMarines > 0 && GetMedalStore() && ASWGameRules() && !ASWGameRules()->m_bCheated
+		if (iMarines > 0 && pPlayer->ShouldSaveProgress() && GetMedalStore() && ASWGameRules() && !ASWGameRules()->m_bCheated
 			&& !engine->IsPlayingDemo())
 			GetMedalStore()->OnIncreaseCounts(0,1,0, (gpGlobals->maxClients <= 1));
 #endif
@@ -763,9 +769,48 @@ void ClientModeASW::LevelShutdown( void )
 	m_fNextProgressUpdate = 0;
 }
 
+void ClientModeASW::OnGuestGone()
+{
+	// the next guest in this slot needs new windows
+	ASW_CloseAllWindows();
+	vgui::DHANDLE<vgui::Frame> *pFrames[] = { &m_hBriefingFrame, &m_hMissionCompleteFrame, &m_hCampaignFrame, &m_hOutroFrame, &m_hInGameBriefingFrame };
+	for ( int i = 0; i < NELEMS( pFrames ); i++ )
+	{
+		if ( pFrames[i]->Get() )
+			pFrames[i]->Get()->MarkForDeletion();
+		*pFrames[i] = NULL;
+	}
+	m_bLaunchedBriefing = false;
+	m_bLaunchedDebrief = false;
+	m_bLaunchedCampaignMap = false;
+	m_bLaunchedOutro = false;
+}
+
 void ClientModeASW::FireGameEvent( IGameEvent *event )
 {
 	const char *eventname = event->GetName();
+
+#ifdef RD_SPLITSCREEN_ENABLED
+	// Every slot has a client mode that gets all events, also when nobody plays in the slot.
+	const int nSlot = this == GetFullscreenClientMode() ? 0 : GetSplitScreenPlayerSlot();
+	if ( nSlot > 0 && !IsValidSplitScreenSlot( nSlot ) )
+	{
+		if ( Q_strcmp( "asw_mission_restart", eventname ) == 0 )
+		{
+			// for a guest who joins later
+			m_bLaunchedBriefing = false;
+			m_bLaunchedDebrief = false;
+			m_bTechFailure = false;
+			m_aAchievementsEarned.Purge();
+			m_aAwardedExperience.Purge();
+		}
+		return;
+	}
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( nSlot );
+	const bool bOncePerComputer = nSlot == 0;
+#else
+	const bool bOncePerComputer = true;
+#endif
 
 	if ( Q_strcmp( "mission_failed", eventname ) == 0 )
 	{
@@ -778,7 +823,9 @@ void ClientModeASW::FireGameEvent( IGameEvent *event )
 
 	if ( Q_strcmp( "asw_mission_restart", eventname ) == 0 )
 	{
-		( GET_HUDELEMENT( CHudChat ) )->m_bSkipNextReset = true;
+		// the chat is only there once per computer
+		if ( CHudChat *pChat = GET_HUDELEMENT( CHudChat ) )
+			pChat->m_bSkipNextReset = true;
 
 		ASW_CloseAllWindows();
 		C_ASW_Player* pPlayer = C_ASW_Player::GetLocalASWPlayer();
@@ -788,8 +835,9 @@ void ClientModeASW::FireGameEvent( IGameEvent *event )
 		}
 
 		// re-init some systems
-		GameTimescale()->LevelInitPostEntity();
-		if ( rd_auto_record_stop_on_retry.GetBool() )
+		if ( bOncePerComputer )
+			GameTimescale()->LevelInitPostEntity();
+		if ( bOncePerComputer && rd_auto_record_stop_on_retry.GetBool() )
 		{
 			g_RD_Auto_Record_System.LevelShutdownPreEntity();
 			g_RD_Auto_Record_System.LevelInitPostEntity();
@@ -799,7 +847,7 @@ void ClientModeASW::FireGameEvent( IGameEvent *event )
 		m_aAchievementsEarned.Purge();
 		m_aAwardedExperience.Purge();
 
-		if ( asw_instant_restart_cleanup.GetBool() )
+		if ( bOncePerComputer && asw_instant_restart_cleanup.GetBool() )
 		{
 			// remove all decals
 			engine->ClientCmd( "r_cleardecals\n" );
@@ -817,9 +865,10 @@ void ClientModeASW::FireGameEvent( IGameEvent *event )
 		}
 
 		// Remove any left over particle effects
-		ParticleMgr()->SetRemoveAllParticleEffects();
+		if ( bOncePerComputer )
+			ParticleMgr()->SetRemoveAllParticleEffects();
 	}
-	else if ( Q_strcmp( "game_newmap", eventname ) == 0 )
+	else if ( bOncePerComputer && Q_strcmp( "game_newmap", eventname ) == 0 )
 	{
 		engine->ClientCmd("execifexists newmapsettings\n");
 
@@ -848,7 +897,7 @@ void ClientModeASW::FireGameEvent( IGameEvent *event )
 		{
 			m_aAchievementsEarned.AddToTail( iAchievement );
 		}
-		else
+		else if ( bOncePerComputer )
 		{
 			pPlayer->m_aNonLocalPlayerAchievementsEarned.AddToTail( iAchievement );
 		}
@@ -889,14 +938,13 @@ void ClientModeASW::FireGameEvent( IGameEvent *event )
 }
 
 
-extern vgui::DHANDLE<vgui::Frame> g_hBriefingFrame;
 
 // Close all ASW specific VGUI windows that the player might have open
 void ClientModeASW::ASW_CloseAllWindows()
 {
 	ASW_CloseAllWindowsFrom(GetViewport());
 
-	g_hBriefingFrame = NULL;
+	GetClientModeASW()->m_hBriefingFrame = NULL;
 	m_hMissionCompleteFrame = NULL;
 	GET_FULLSCREEN_HUDELEMENT( CHudMenu )->Reset();
 
@@ -939,6 +987,10 @@ void ClientModeASW::ASW_CloseAllWindowsFrom(vgui::Panel* pPanel)
 
 void ClientModeASW::StartBriefingMusic()
 {
+	// every player has a briefing, one of them plays the music
+	if ( engine->GetActiveSplitScreenPlayerSlot() != 0 )
+		return;
+
 	CLocalPlayerFilter filter;
 	
 	if (!m_pBriefingMusic)		

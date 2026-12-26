@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_button.h"
 #include "vgui/ISurface.h"
 #include "vgui/ILocalize.h"
@@ -47,6 +48,7 @@ CNB_Button::~CNB_Button()
 
 void CNB_Button::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	SetButtonBorderEnabled( false );

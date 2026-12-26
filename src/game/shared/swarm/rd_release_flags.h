@@ -22,13 +22,21 @@
 
 // features that are not ready for prime time
 //#define RD_BONUS_MISSION_ACHIEVEMENTS
-//#define RD_SPLITSCREEN_ENABLED
 //#define RD_FADE_SINGLE_EDICT
+
+// local co-op for up to 4 players on one computer
+// (define RD_SPLITSCREEN_DISABLED on the command line to build without it)
+#ifndef RD_SPLITSCREEN_DISABLED
+#define RD_SPLITSCREEN_ENABLED
+#endif
 
 // newer steam api
 // this check ensures we can easily switch back to older ones if the feature
 // is not ready for release because we find unexpected issues
+// (define RD_OLD_STEAMAPI on the command line to build for a game with an older steam_api.dll)
+#ifndef RD_OLD_STEAMAPI
 #define RD_NEW_STEAMAPI
+#endif
 
 #define RD_IS_RELEASE 0
 #else

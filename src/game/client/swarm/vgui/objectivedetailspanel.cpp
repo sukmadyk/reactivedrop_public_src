@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 
 #include "vgui_controls/ImagePanel.h"
 #include "vgui_controls/TextImage.h"
@@ -59,6 +60,7 @@ ObjectiveDetailsPanel::~ObjectiveDetailsPanel()
 // a single panel showing a marine
 void ObjectiveDetailsPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int tall = YRES( DETAILS_TALL );
 
 	int nPanelWide = YRES( DESCRIPTION_WIDE );
@@ -81,6 +83,7 @@ int ObjectiveDetailsPanel::GetTextWidth()
 
 void ObjectiveDetailsPanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if (GetAlpha() <= 0)
@@ -170,6 +173,7 @@ void ObjectiveDetailsPanel::UpdateText()
 
 void ObjectiveDetailsPanel::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	//SetBgColor(Color(30,66,89,164));
 	SetPaintBackgroundEnabled( false );

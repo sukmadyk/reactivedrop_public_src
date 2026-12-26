@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "hud.h"
 #include "hud_macros.h"
 #include "view.h"
@@ -28,6 +29,7 @@
 #include <vgui_controls/Label.h>
 #include "asw_hudelement.h"
 #include "asw_hud_use_area.h"
+#include "asw_vgui_info_message.h"
 #include "clientmode_asw.h"
 #include "asw_gamerules.h"
 
@@ -63,7 +65,6 @@ extern ConVar asw_draw_hud;
 extern ConVar asw_debug_hud;
 extern ConVar rd_respawn_time;
 ConVar rd_deathmatch_respawn_hints( "rd_deathmatch_respawn_hints", "1", FCVAR_ARCHIVE, "Show keybind hints for spawning in Deathmatch mode." );
-extern int g_asw_iGUIWindowsOpen;
 
 using namespace vgui;
 
@@ -95,6 +96,7 @@ void CASWHudCustomPaintPanel::Paint()
 
 void CASWHudCustomPaintPanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	int w, h;
@@ -106,7 +108,7 @@ DECLARE_HUDELEMENT( CASWHudUseArea );
 
 CASWHudUseArea::CASWHudUseArea( const char *pElementName ) : vgui::Panel(GetClientMode()->GetViewport(), "ASWHudUseArea"), CASW_HudElement( pElementName )
 {
-	vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFile("resource/SwarmSchemeNew.res", "SwarmSchemeNew");
+	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme(scheme);
 	LoadUseTextures();
 	m_pUseIcon = new CASW_HUD_Use_Icon(this, "UseIcon");
@@ -166,6 +168,7 @@ void CASWHudUseArea::VidInit()
 
 void CASWHudUseArea::ApplySchemeSettings(IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	//Msg("CASWHudUseArea::ApplySchemeSettings\n");
 	BaseClass::ApplySchemeSettings(pScheme);
 	SetBgColor(Color(0,0,0,0));
@@ -322,7 +325,7 @@ bool CASWHudUseArea::AddUseIconsFor(C_BaseEntity* pEnt)
 	if (!pNPC)
 		return false;
 
-	if (g_asw_iGUIWindowsOpen > 0)	// don't show use icons while an info message is up
+	if ( CASW_VGUI_Info_Message::HasInfoMessageOpen() )	// don't show use icons while an info message is up
 		return false;
 
 	IASW_Client_Usable_Entity* pUsable = dynamic_cast<IASW_Client_Usable_Entity*>(pEnt);

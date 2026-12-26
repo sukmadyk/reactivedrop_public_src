@@ -41,7 +41,6 @@ public:
 	virtual bool ShouldPaintBoxAround() { return true; }
 	virtual bool NeedsLOSCheck() { return true; }
 
-	static vgui::HFont s_hAmmoFont;
 
 	CGlowObject m_GlowObject;
 	

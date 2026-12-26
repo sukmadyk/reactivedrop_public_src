@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "asw_vgui_hack_wire_tile.h"
 #include "vgui/ISurface.h"
 #include "c_asw_hack_wire_tile.h"
@@ -117,6 +118,7 @@ void CASW_VGUI_Hack_Wire_Tile::ASWInit()
 
 void CASW_VGUI_Hack_Wire_Tile::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	SetPaintBackgroundType(0);
@@ -150,6 +152,7 @@ void CASW_VGUI_Hack_Wire_Tile::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void CASW_VGUI_Hack_Wire_Tile::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int x,y,w,t;
 	GetBounds(x,y,w,t);
 
@@ -388,6 +391,7 @@ void CASW_VGUI_Hack_Wire_Tile::OnThink()
 
 void CASW_VGUI_Hack_Wire_Tile::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	// set our x/y inset inside our container
 	m_fScale = ScreenHeight() / 768.0f;
 	int border = 10.0f * m_fScale;
@@ -704,6 +708,7 @@ bool CASW_VGUI_Hack_Wire_Tile::IsCursorOverWireTile( int x, int y )
 
 void CASW_VGUI_Hack_Wire_Tile::OnCommand(const char *command)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if (!Q_strnicmp(command, "Tile", 4))
 	{
 		int wire, x, y;
@@ -818,6 +823,7 @@ CASW_Wire_Tile::CASW_Wire_Tile(vgui::Panel *pParent, const char *name, CASW_VGUI
 
 void CASW_Wire_Tile::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 	SetBorders("TitleButtonBorder", "TitleButtonBorder");
 }
@@ -950,6 +956,7 @@ CASW_VGUI_Hack_Wire_Tile_Container::~CASW_VGUI_Hack_Wire_Tile_Container()
 
 void CASW_VGUI_Hack_Wire_Tile_Container::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 
 	float fScale = ScreenHeight() / 768.0f;
@@ -1008,11 +1015,13 @@ void CASW_VGUI_Hack_Wire_Tile_Container::PerformLayout()
 
 void CASW_VGUI_Hack_Wire_Tile_Container::ApplySchemeSettings(vgui::IScheme *scheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(scheme);
 }
 
 void CASW_VGUI_Hack_Wire_Tile_Container::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	float fDeathCamInterp = ASWGameRules()->GetMarineDeathCamInterp();

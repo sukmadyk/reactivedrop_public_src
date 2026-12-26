@@ -10,6 +10,7 @@
 #include "vgui_controls\PanelListPanel.h"
 #include "vgui/IScheme.h"
 #include "asw_hudelement.h"
+#include "rd_splitscreen.h"
 
 // This panel shows a camera view of the marines or some other event
 //   (usually slow motion stylin' action!)
@@ -31,6 +32,7 @@ class CASW_VGUI_Stylin_Cam : public CASW_HudElement, public vgui::Panel
 	virtual void ApplySchemeSettings(vgui::IScheme *pScheme);
 	virtual void OnThink();							// called every frame before painting, but only if panel is visible
 	virtual void PerformLayout();
+	virtual bool ShouldDraw() { return RD_ShowsSharedHud() && CASW_HudElement::ShouldDraw(); }
 	int GetStylinCamSize();
 
 	bool ShouldShowStylinCam();

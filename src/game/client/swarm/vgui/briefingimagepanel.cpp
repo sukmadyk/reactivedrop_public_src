@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "BriefingImagePanel.h"
 #include "asw_gamerules.h"
 #include "c_asw_player.h"
@@ -66,6 +67,7 @@ BriefingImagePanel::~BriefingImagePanel()
 
 void BriefingImagePanel::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int width = ScreenWidth();
 	int height = ScreenHeight();
 
@@ -84,6 +86,7 @@ void BriefingImagePanel::PerformLayout()
 
 void BriefingImagePanel::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	C_ASW_Player* pPlayer = C_ASW_Player::GetLocalASWPlayer();
 	if (!pPlayer)
 	{
@@ -122,15 +125,14 @@ void BriefingImagePanel::StartMusic()
 	}
 }
 
-extern vgui::DHANDLE<vgui::Frame> g_hBriefingFrame;
 void BriefingImagePanel::CloseBriefingFrame()
 {
-	if (g_hBriefingFrame.Get())
+	if (GetClientModeASW()->m_hBriefingFrame.Get())
 	{
 		if (GetClientModeASW())
 			GetClientModeASW()->StopBriefingMusic();
-		g_hBriefingFrame->SetDeleteSelfOnClose(true);
-		g_hBriefingFrame->Close();
+		GetClientModeASW()->m_hBriefingFrame->SetDeleteSelfOnClose(true);
+		GetClientModeASW()->m_hBriefingFrame->Close();
 
 		FadeInPanel *pFadeIn = dynamic_cast<FadeInPanel*>(GetClientMode()->GetViewport()->FindChildByName("FadeIn", true));
 		if (pFadeIn)
@@ -148,5 +150,5 @@ void BriefingImagePanel::CloseBriefingFrame()
 // 		}
 	}
 
-	g_hBriefingFrame = NULL;
+	GetClientModeASW()->m_hBriefingFrame = NULL;
 }

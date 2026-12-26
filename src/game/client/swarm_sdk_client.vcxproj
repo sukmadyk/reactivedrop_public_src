@@ -836,6 +836,7 @@ exit /b 0
     <ClCompile Include="..\shared\swarm\asw_pickup_shared.cpp" />
     <ClCompile Include="..\shared\swarm\asw_playeranimstate.cpp" />
     <ClCompile Include="..\shared\swarm\asw_player_experience.cpp" />
+    <ClCompile Include="..\shared\swarm\rd_splitscreen_test.cpp" />
     <ClCompile Include="..\shared\swarm\asw_player_shared.cpp" />
     <ClCompile Include="..\shared\swarm\asw_powerup_shared.cpp" />
     <ClCompile Include="..\shared\swarm\asw_prop_laserable_shared.cpp" />
@@ -2259,6 +2260,8 @@ exit /b 0
     <ClCompile Include="swarm\rd_player_reporting.cpp" />
     <ClCompile Include="swarm\rd_png_texture.cpp" />
     <ClCompile Include="swarm\rd_rich_presence.cpp" />
+    <ClCompile Include="swarm\rd_splitscreen.cpp" />
+    <ClCompile Include="swarm\rd_splitscreen_join.cpp" />
     <ClCompile Include="swarm\rd_steam_input.cpp" />
     <ClCompile Include="swarm\rd_steam_input_binds.cpp" />
     <ClCompile Include="swarm\rd_swarmopedia.cpp" />
@@ -2401,6 +2404,7 @@ exit /b 0
     <ClCompile Include="swarm\vgui\rd_hud_glow_helper.cpp" />
     <ClCompile Include="swarm\vgui\rd_hud_now_playing.cpp" />
     <ClCompile Include="swarm\vgui\rd_hud_sheet.cpp" />
+    <ClCompile Include="swarm\vgui\rd_splitscreen_prompt.cpp" />
     <ClCompile Include="swarm\vgui\rd_vgui_commander_mini_profile.cpp" />
     <ClCompile Include="swarm\vgui\rd_vgui_leaderboard_panel.cpp" />
     <ClCompile Include="swarm\vgui\rd_vgui_main_menu_hoiaf_leaderboard_entry.cpp" />
@@ -2937,6 +2941,7 @@ exit /b 0
     <ClInclude Include="..\shared\swarm\rd_hud_vscript_shared.h" />
     <ClInclude Include="..\shared\swarm\rd_inventory_shared.h" />
     <ClInclude Include="..\shared\swarm\rd_loadout.h" />
+    <ClInclude Include="..\shared\swarm\rd_splitscreen_test.h" />
     <ClInclude Include="..\shared\swarm\rd_lobby_utils.h" />
     <ClInclude Include="..\shared\swarm\rd_missions_shared.h" />
     <ClInclude Include="..\shared\swarm\rd_release_flags.h" />
@@ -3402,6 +3407,8 @@ exit /b 0
     <ClInclude Include="swarm\rd_player_reporting.h" />
     <ClInclude Include="swarm\rd_png_texture.h" />
     <ClInclude Include="swarm\rd_rich_presence.h" />
+    <ClInclude Include="swarm\rd_splitscreen.h" />
+    <ClInclude Include="swarm\rd_splitscreen_join.h" />
     <ClInclude Include="swarm\rd_steam_input.h" />
     <ClInclude Include="swarm\rd_swarmopedia.h" />
     <ClInclude Include="swarm\rd_text_filtering.h" />
@@ -3533,6 +3540,7 @@ exit /b 0
     <ClInclude Include="swarm\vgui\rd_hud_glow_helper.h" />
     <ClInclude Include="swarm\vgui\rd_hud_now_playing.h" />
     <ClInclude Include="swarm\vgui\rd_hud_sheet.h" />
+    <ClInclude Include="swarm\vgui\rd_splitscreen_prompt.h" />
     <ClInclude Include="swarm\vgui\rd_vgui_commander_mini_profile.h" />
     <ClInclude Include="swarm\vgui\rd_vgui_leaderboard_panel.h" />
     <ClInclude Include="swarm\vgui\rd_vgui_main_menu_hoiaf_leaderboard_entry.h" />

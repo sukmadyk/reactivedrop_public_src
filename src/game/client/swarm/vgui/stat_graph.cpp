@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "stat_graph.h"
 #include <vgui/isurface.h>
 #include "vgui_controls/AnimationController.h"
@@ -38,6 +39,7 @@ void StatGraph::SetHighlight( bool bHighlight )
 
 void StatGraph::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	SetPaintBackgroundEnabled( true );

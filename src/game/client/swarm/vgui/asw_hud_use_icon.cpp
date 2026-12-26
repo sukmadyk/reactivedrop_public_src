@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "vgui_BasePanel.h"
 #include <vgui_controls/AnimationController.h>
 #include <vgui_controls/ImagePanel.h>
@@ -66,6 +67,7 @@ CASW_HUD_Use_Icon::CASW_HUD_Use_Icon(vgui::Panel *pParent, const char *szPanelNa
 
 void CASW_HUD_Use_Icon::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	m_pUseText->SetFont( m_hFont );
@@ -85,6 +87,7 @@ void CASW_HUD_Use_Icon::ApplySchemeSettings(vgui::IScheme *pScheme)
 
 void CASW_HUD_Use_Icon::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	float fScale = (ScreenHeight() / 768.0f) * asw_hud_scale.GetFloat();	
 	// position ourself in the middle lower part of the screen	
 	if (!GetParent())
@@ -397,6 +400,7 @@ void CASW_HUD_Use_Icon::SetCurrentToQueuedAction()
 
 void CASW_HUD_Use_Icon::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if (m_bHasQueued)
 	{
 		if (m_pUseText->GetAlpha() <= 0)

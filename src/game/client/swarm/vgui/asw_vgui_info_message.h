@@ -57,7 +57,8 @@ public:
 	bool m_bClosingMessage;
 
 	static bool CloseInfoMessage();
-	static bool HasInfoMessageOpen();
+	static bool HasInfoMessageOpen( int nSlot = -1 );	// -1: the active split-screen player
+	int m_nOpenSlot;
 };
 
 #define ASW_MAX_LOGGED_MESSAGES 24

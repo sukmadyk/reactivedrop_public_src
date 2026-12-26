@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen_test.h"
 #include "rd_swarmopedia_content_log.h"
 #include "steam/isteamremotestorage.h"
 #include "filesystem.h"
@@ -35,7 +36,7 @@ static void SaveSeenContent()
 	s_pSwarmopediaSeenContent->SaveToFile( g_pFullFileSystem, "cfg/swarmopedia_found.txt", "MOD" );
 
 	ISteamRemoteStorage *pRemoteStorage = SteamRemoteStorage();
-	if ( pRemoteStorage && pRemoteStorage->IsCloudEnabledForApp() )
+	if ( pRemoteStorage && pRemoteStorage->IsCloudEnabledForApp() && !RD_SplitScreenTest_BlocksProgress() )
 	{
 		CUtlBuffer buf;
 		g_pFullFileSystem->ReadFile( "cfg/swarmopedia_found.txt", "MOD", buf );

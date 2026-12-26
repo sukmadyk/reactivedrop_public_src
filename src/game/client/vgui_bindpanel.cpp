@@ -4,12 +4,11 @@
 #include <vgui/isurface.h>
 #include <vgui/ivgui.h>
 #include "asw_input.h"
+#include "rd_splitscreen.h"
 #include "rd_steam_input.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-extern ConVar in_joystick;
 
 #define ICON_SIZE	0.04f	// Icons are ScreenWidth() * ICON_SIZE wide.
 #define ICON_GAP	5		// Number of pixels between the icon and the text
@@ -38,6 +37,7 @@ void CBindPanel::OnThink( void )
 {
 	if ( gpGlobals->curtime > m_fUpdateTime )
 	{
+		RD_SPLITSCREEN_PANEL_GUARD();
 		UpdateKey();
 	}
 }
@@ -127,7 +127,7 @@ void CBindPanel::UpdateBackgroundImage()
 			m_fWidthScale = 2.0f;
 		}
 	}
-	else if ( in_joystick.GetInt() && 
+	else if ( ASWInput()->JoyStickActive() && 
 		( g_RD_Steam_Input.IsOriginPlaceholderString( m_szKey ) ||
 		Q_strcmp( m_szKey, "A_BUTTON" ) == 0 || 
 		Q_strcmp( m_szKey, "B_BUTTON" ) == 0 || 

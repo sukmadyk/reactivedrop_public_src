@@ -73,6 +73,7 @@ public:
 	CRD_VGUI_Commander_Mini_Profile *m_pCommanderProfile;
 	BaseModHybridButton *m_pBtnMultiplayer;
 	BaseModHybridButton *m_pBtnSingleplayer;
+	BaseModHybridButton *m_pBtnLocalCoop;	// only visible with RD_SPLITSCREEN_ENABLED
 	QuickJoinPanel *m_pPnlQuickJoin;
 	QuickJoinPublicPanel *m_pPnlQuickJoinPublic;
 	BaseModHybridButton *m_pBtnWorkshopShowcase;
@@ -89,6 +90,7 @@ public:
 
 	HUDGlowHelper_t m_GlowCreateLobby;
 	HUDGlowHelper_t m_GlowSingleplayer;
+	HUDGlowHelper_t m_GlowLocalCoop;
 	HUDGlowHelper_t m_GlowQuickJoinPublic;
 	HUDGlowHelper_t m_GlowQuickJoinFriends;
 	HUDGlowHelper_t m_GlowWorkshopShowcase;
@@ -106,6 +108,7 @@ public:
 	int m_iTargetXCommanderProfile;
 	int m_iTargetXCreateLobby;
 	int m_iTargetXSingleplayer;
+	int m_iTargetXLocalCoop;
 	int m_iTargetXQuickJoinPublic;
 	int m_iTargetXQuickJoinFriends;
 	int m_iTargetXWorkshopShowcase;

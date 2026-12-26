@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen_test.h"
 #include "c_asw_campaign_save.h"
 #include "steam/isteamremotestorage.h"
 #include "filesystem.h"
@@ -123,7 +124,7 @@ bool WriteFileToRemoteStorage( ISteamRemoteStorage *pRemoteStorage, const char *
 			byte *pBuffer = (byte*) malloc( unSize );
 			if ( g_pFullFileSystem->Read( pBuffer, unSize, hFile ) == (int) unSize )
 			{
-				bSuccess = pRemoteStorage->FileWrite( pszRemoteFileName, pBuffer, unSize );
+				bSuccess = !RD_SplitScreenTest_BlocksProgress() && pRemoteStorage->FileWrite( pszRemoteFileName, pBuffer, unSize );
 			}
 			free( pBuffer );
 			g_pFullFileSystem->Close( hFile );

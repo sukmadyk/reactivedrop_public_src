@@ -592,7 +592,7 @@ void CASW_Egg::Event_Killed( const CTakeDamageInfo &info )
 			pMarine->GetMarineResource()->m_iEggKills++;
 		}
 		CASW_Player *pCommander = pMarine->GetCommander();
-		if ( pCommander && pMarine->IsInhabited() )
+		if ( pCommander && pCommander->ShouldSaveProgress() && pMarine->IsInhabited() )
 		{
 			CSingleUserRecipientFilter filter( pCommander );
 			filter.MakeReliable();

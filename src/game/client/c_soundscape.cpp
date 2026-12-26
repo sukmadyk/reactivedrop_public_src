@@ -241,6 +241,7 @@ public:
 	// Gets called each frame
 	virtual void Update( float frametime );
 
+	int CountLoops( int nSlot ) const { return m_PerUser[nSlot].m_loopingSounds.Count(); }
 	void PrintDebugInfo()
 	{
 		Msg( "\n------- CLIENT SOUNDSCAPES -------\n" );
@@ -346,6 +347,22 @@ private:
 
 	Split_t						m_PerUser[ MAX_SPLITSCREEN_PLAYERS ];
 
+	// Local players in the same place share the sounds of the place.
+	template<typename Func> void ForEachSharedLoop( const loopingsound_t &loopSound, Func func )
+	{
+		FOR_EACH_VALID_SPLITSCREEN_PLAYER( hh )
+		{
+			FOR_EACH_VEC( m_PerUser[hh].m_loopingSounds, i )
+			{
+				loopingsound_t &other = m_PerUser[hh].m_loopingSounds[i];
+				if ( &other != &loopSound && other.engineGuid == loopSound.engineGuid )
+					func( other );
+			}
+		}
+	}
+	int FindLoopOfAnotherPlayer( const char *pSoundName, bool isAmbient, int pitch, const Vector &position );
+	bool HasSoundscapeOfAnotherPlayer();
+
 	Split_t						&GetPerUser( int nSlot )
 	{
 		return m_PerUser[ nSlot ];
@@ -365,6 +382,13 @@ private:
 
 // singleton system
 C_SoundscapeSystem g_SoundscapeSystem;
+
+#ifdef RD_SPLITSCREEN_ENABLED
+int RD_SplitScreenTest_CountLoops( int nSlot )
+{
+	return g_SoundscapeSystem.CountLoops( nSlot );
+}
+#endif
 ConVar *C_SoundscapeSystem::m_pDSPVolumeVar = NULL;
 ConVar *C_SoundscapeSystem::m_pSoundMixerVar = NULL;
 
@@ -647,6 +671,41 @@ void C_SoundscapeSystem::DevReportSoundscapeName( int index )
 }
 
 
+// returns the engine's ID of the sound, or 0
+int C_SoundscapeSystem::FindLoopOfAnotherPlayer( const char *pSoundName, bool isAmbient, int pitch, const Vector &position )
+{
+	int nSlot = GET_ACTIVE_SPLITSCREEN_SLOT();
+	FOR_EACH_VALID_SPLITSCREEN_PLAYER( hh )
+	{
+		if ( hh == nSlot )
+			continue;
+		FOR_EACH_VEC( m_PerUser[hh].m_loopingSounds, i )
+		{
+			const loopingsound_t &sound = m_PerUser[hh].m_loopingSounds[i];
+			if ( sound.isAmbient == isAmbient && sound.pitch == pitch && !Q_strcasecmp( pSoundName, sound.pWaveName ) &&
+				( isAmbient || VectorsAreEqual( position, sound.position, 0.1f ) ) && enginesound->IsSoundStillPlaying( sound.engineGuid ) )
+				return sound.engineGuid;
+		}
+	}
+	return 0;
+}
+
+// The first of the players with the same soundscape plays its random sounds.
+bool C_SoundscapeSystem::HasSoundscapeOfAnotherPlayer()
+{
+	int nSlot = GET_ACTIVE_SPLITSCREEN_SLOT();
+	int nSoundscape = GetCurrentSoundscape();
+	FOR_EACH_VALID_SPLITSCREEN_PLAYER( hh )
+	{
+		if ( hh >= nSlot )
+			break;
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( hh );
+		if ( GetCurrentSoundscape() == nSoundscape )
+			return true;
+	}
+	return false;
+}
+
 // This makes all currently playing loops fade toward their target volume
 void C_SoundscapeSystem::UpdateLoopingSounds( float frametime )
 {
@@ -716,6 +775,22 @@ void C_SoundscapeSystem::UpdateLoopingSounds( float frametime )
 
 void C_SoundscapeSystem::Update( float frametime ) 
 {
+	// nobody updates the sounds of a guest who left
+	for ( int i = 1; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		Split_t &slot = m_PerUser[i];
+		if ( IsValidSplitScreenSlot( i ) || ( !slot.m_loopingSounds.Count() && slot.m_params.soundscapeIndex == -1 ) )
+			continue;
+
+		FOR_EACH_VEC( slot.m_loopingSounds, j )
+			StopLoopingSound( slot.m_loopingSounds[j] );	// not if another player hears it too
+		slot.m_loopingSounds.Purge();
+		slot.m_randomSounds.Purge();
+		// the next guest starts the sounds again
+		slot.m_params.entIndex = 0;
+		slot.m_params.soundscapeIndex = -1;
+	}
+
 	FOR_EACH_VALID_SPLITSCREEN_PLAYER( hh )
 	{
 		ACTIVE_SPLITSCREEN_PLAYER_GUARD( hh );
@@ -1416,8 +1491,13 @@ int C_SoundscapeSystem::AddLoopingSound( const char *pSoundName, bool isAmbient,
 	if ( soundSlot < 0 )
 	{
 		// can't find the sound in the list, make a new one
+		int nSharedGuid = FindLoopOfAnotherPlayer( pSoundName, isAmbient, pitch, position );
 		soundSlot = slot.m_loopingSounds.AddToTail();
-		if ( isAmbient )
+		if ( nSharedGuid )
+		{
+			slot.m_loopingSounds[soundSlot].m_volume.m_flCurrent = isAmbient ? 0.0f : 0.05f;
+		}
+		else if ( isAmbient )
 		{
 			// start at 0 and fade in
 			enginesound->EmitAmbientSound( pSoundName, 0, pitch );
@@ -1439,7 +1519,7 @@ int C_SoundscapeSystem::AddLoopingSound( const char *pSoundName, bool isAmbient,
 			C_BaseEntity::EmitSound( filter, SOUND_FROM_WORLD, ep );
 			slot.m_loopingSounds[soundSlot].m_volume.m_flCurrent = 0.05;
 		}
-		slot.m_loopingSounds[soundSlot].engineGuid = enginesound->GetGuidForLastSoundEmitted();
+		slot.m_loopingSounds[soundSlot].engineGuid = nSharedGuid ? nSharedGuid : enginesound->GetGuidForLastSoundEmitted();
 	}
 
 	loopingsound_t &sound = slot.m_loopingSounds[soundSlot];
@@ -1471,21 +1551,30 @@ int C_SoundscapeSystem::AddLoopingSound( const char *pSoundName, bool isAmbient,
 // stop this loop forever
 void C_SoundscapeSystem::StopLoopingSound( loopingsound_t &loopSound )
 {
+	bool bShared = false;
+	ForEachSharedLoop( loopSound, [&]( loopingsound_t & ) { bShared = true; } );
+	if ( bShared )
+		return;
+
 	enginesound->StopSoundByGuid( loopSound.engineGuid );
 }
 
 // update with new volume
 void C_SoundscapeSystem::UpdateLoopingSound( loopingsound_t &loopSound )
 {
+	// as loud as for the player who hears it the most
+	float flVolume = loopSound.m_volume.m_flCurrent;
+	ForEachSharedLoop( loopSound, [&]( loopingsound_t &other ) { flVolume = MAX( flVolume, other.m_volume.m_flCurrent ); } );
+
 	if ( enginesound->IsSoundStillPlaying(loopSound.engineGuid) )
 	{
-		enginesound->SetVolumeByGuid( loopSound.engineGuid, loopSound.m_volume.m_flCurrent );
+		enginesound->SetVolumeByGuid( loopSound.engineGuid, flVolume );
 		return;
 	}
 
 	if ( loopSound.isAmbient )
 	{
-		enginesound->EmitAmbientSound( loopSound.pWaveName, loopSound.m_volume.m_flCurrent, loopSound.pitch, SND_CHANGE_VOL );
+		enginesound->EmitAmbientSound( loopSound.pWaveName, flVolume, loopSound.pitch, SND_CHANGE_VOL );
 	}
 	else
 	{
@@ -1494,7 +1583,7 @@ void C_SoundscapeSystem::UpdateLoopingSound( loopingsound_t &loopSound )
 		EmitSound_t ep;
 		ep.m_nChannel = CHAN_STATIC;
 		ep.m_pSoundName =  loopSound.pWaveName;
-		ep.m_flVolume = loopSound.m_volume.m_flCurrent;
+		ep.m_flVolume = flVolume;
 		ep.m_SoundLevel = loopSound.soundlevel;
 		ep.m_nFlags = SND_CHANGE_VOL;
 		ep.m_nPitch = loopSound.pitch;
@@ -1502,7 +1591,9 @@ void C_SoundscapeSystem::UpdateLoopingSound( loopingsound_t &loopSound )
 
 		C_BaseEntity::EmitSound( filter, SOUND_FROM_WORLD, ep );
 	}
-	loopSound.engineGuid = enginesound->GetGuidForLastSoundEmitted();
+	int nNewGuid = enginesound->GetGuidForLastSoundEmitted();
+	ForEachSharedLoop( loopSound, [&]( loopingsound_t &other ) { other.engineGuid = nNewGuid; } );
+	loopSound.engineGuid = nNewGuid;
 }
 
 // add a recurring random sound event
@@ -1575,7 +1666,8 @@ void C_SoundscapeSystem::UpdateRandomSounds( float gameTime )
 		{
 			// UNDONE: add this in to fix range?
 			// float dt = m_randomSounds[i].nextPlayTime - gameTime;
-			PlayRandomSound( slot.m_randomSounds[i] );
+			if ( !HasSoundscapeOfAnotherPlayer() )
+				PlayRandomSound( slot.m_randomSounds[i] );
 
 			// now schedule the next occurrance
 			// UNDONE: add support for "play once" sounds? FastRemove() here.

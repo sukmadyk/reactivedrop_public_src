@@ -1,4 +1,5 @@
 #include "cbase.h"
+#include "rd_splitscreen.h"
 #include "nb_commander_list_entry.h"
 #include "vgui_avatarimage.h"
 #include <vgui/ILocalize.h>
@@ -31,6 +32,7 @@ CNB_Commander_List_Entry::~CNB_Commander_List_Entry()
 
 void CNB_Commander_List_Entry::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 	
 	LoadControlSettings( "resource/ui/nb_commander_list_entry.res" );
@@ -38,11 +40,13 @@ void CNB_Commander_List_Entry::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CNB_Commander_List_Entry::PerformLayout()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::PerformLayout();
 }
 
 void CNB_Commander_List_Entry::OnTick()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnTick();
 
 	SetVisible( !( m_nClientIndex < 1 || m_nClientIndex > gpGlobals->maxClients || !g_PR->IsConnected( m_nClientIndex ) ) );
@@ -50,6 +54,7 @@ void CNB_Commander_List_Entry::OnTick()
 
 void CNB_Commander_List_Entry::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( m_nClientIndex < 1 || m_nClientIndex > gpGlobals->maxClients || !g_PR->IsConnected( m_nClientIndex ) )
@@ -86,6 +91,7 @@ void CNB_Commander_List_Entry::OnThink()
 
 void CNB_Commander_List_Entry::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnCommand( command );
 }
 

@@ -22,6 +22,7 @@
 #include "menu.h"
 #include "rd_vgui_vscript_shared.h"
 #include "rd_steam_input.h"
+#include "rd_splitscreen_test.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -54,22 +55,39 @@ extern int in_impulse[ MAX_SPLITSCREEN_PLAYERS ];
 extern kbutton_t	in_attack;
 extern kbutton_t	in_attack2;
 
-static float s_fMarineDownTime = 0;
-static int s_iMarineOrderingStartX = 0;
-static int s_iMarineOrderingStartY = 0;
-static Vector s_vecMarineOrderPos = vec3_origin;
-CHandle<C_ASW_Marine> s_hOrderTarget = NULL;
 ConVar asw_mouse_order_dist("asw_mouse_order_dist", "100", 0, "Minimum distance squared needed to move the cursor while holding down a marine number to order that marine to face that direction");
 
 void GetVGUICursorPos( int& x, int& y );
 void SetVGUICursorPos( int x, int y );
 
+// Guests don't have a mouse, so they give orders with the cursor that their controller moves.
+static void GetOrderingCursorPos( int &x, int &y )
+{
+	if ( GET_ACTIVE_SPLITSCREEN_SLOT() == in_forceuser.GetInt() )
+		GetVGUICursorPos( x, y );
+	else
+		ASWInput()->GetSimulatedFullscreenMousePos( &x, &y );
+}
+
+// distance from the center of the player's part of the screen; 1 is its edge
+static void GetOrderingPosRatio( int nCursorX, int nCursorY, float &flRatioX, float &flRatioY )
+{
+	int x, y, w, h;
+	ASWInput()->GetViewBounds( x, y, w, h );
+	w = w >> 1;
+	h = h >> 1;
+	flRatioX = float( nCursorX - ( x + w ) ) / float( w );
+	flRatioY = float( nCursorY - ( y + h ) ) / float( h );
+}
+
 void SelectMarineDown( int iMarine )
 {
+	ASWPerUserInput_t &user = ASWInput()->GetASWPerUser();
+
 	// if we change marines, clear any marine ordering we're about to give
-	if ( s_hOrderTarget.Get() )
+	if ( user.m_hOrderTarget.Get() )
 	{
-		s_hOrderTarget = NULL;
+		user.m_hOrderTarget = NULL;
 		ASWInput()->ASW_SetOrderingMarine( 0 );
 	}
 
@@ -102,32 +120,26 @@ void IN_SelectMarine8Up(void) { SelectMarineUp(7); }
 // ordering marines to hold a specific position/direction
 void IN_HoldOrderDown()
 {
+	ASWPerUserInput_t &user = ASWInput()->GetASWPerUser();
+
 	KeyDown( &in_holdorder, NULL );
 	// if we don't have a marine to order, find one
-	if ( s_hOrderTarget.Get() == NULL )
+	if ( user.m_hOrderTarget.Get() == NULL )
 	{
-		GetVGUICursorPos( s_iMarineOrderingStartX, s_iMarineOrderingStartY );
-		int x, y;
-		engine->GetScreenSize( x, y );
-		x = x >> 1;
-		y = y >> 1;
-
-		float mx, my;
-		mx = s_iMarineOrderingStartX - x;
-		my = s_iMarineOrderingStartY - y;
-		float mx_ratio = ( ( float )mx ) / ( ( float )x );
-		float my_ratio = ( ( float )my ) / ( ( float )y );
-		HUDTraceToWorld( -mx_ratio * 0.5f, -my_ratio * 0.5f, s_vecMarineOrderPos );	// store the spot we'll send a marine to
+		GetOrderingCursorPos( user.m_iMarineOrderingStartX, user.m_iMarineOrderingStartY );
+		float mx_ratio, my_ratio;
+		GetOrderingPosRatio( user.m_iMarineOrderingStartX, user.m_iMarineOrderingStartY, mx_ratio, my_ratio );
+		HUDTraceToWorld( -mx_ratio * 0.5f, -my_ratio * 0.5f, user.m_vecMarineOrderPos );	// store the spot we'll send a marine to
 
 		// find the marine nearest s_vecMarineOrderPos, biased against marines already holding a spot
 		C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
 		if ( pPlayer )
 		{
 			// get the marine we're ordering
-			C_ASW_Marine *pTarget = pPlayer->FindMarineToHoldOrder( s_vecMarineOrderPos );
+			C_ASW_Marine *pTarget = pPlayer->FindMarineToHoldOrder( user.m_vecMarineOrderPos );
 			if ( pTarget && pTarget->GetHealth() > 0 )
 			{
-				s_hOrderTarget = pTarget;
+				user.m_hOrderTarget = pTarget;
 				ASWInput()->ASW_SetOrderingMarine( pTarget->entindex() );
 			}
 		}
@@ -136,30 +148,22 @@ void IN_HoldOrderDown()
 			return;
 	}
 
-	if ( s_fMarineDownTime == 0 )
+	if ( user.m_flMarineDownTime == 0 )
 	{
-		s_fMarineDownTime = gpGlobals->curtime;
-		GetVGUICursorPos( s_iMarineOrderingStartX, s_iMarineOrderingStartY );
-		int x, y;
-		engine->GetScreenSize( x, y );
-		x = x >> 1;
-		y = y >> 1;
-
-		float mx, my;
-		mx = s_iMarineOrderingStartX - x;
-		my = s_iMarineOrderingStartY - y;
-		float mx_ratio = ( ( float )mx ) / ( ( float )x );
-		float my_ratio = ( ( float )my ) / ( ( float )y );
-		HUDTraceToWorld( -mx_ratio * 0.5f, -my_ratio * 0.5f, s_vecMarineOrderPos, true );	// store the spot we'll send a marine to
+		user.m_flMarineDownTime = gpGlobals->curtime;
+		GetOrderingCursorPos( user.m_iMarineOrderingStartX, user.m_iMarineOrderingStartY );
+		float mx_ratio, my_ratio;
+		GetOrderingPosRatio( user.m_iMarineOrderingStartX, user.m_iMarineOrderingStartY, mx_ratio, my_ratio );
+		HUDTraceToWorld( -mx_ratio * 0.5f, -my_ratio * 0.5f, user.m_vecMarineOrderPos, true );	// store the spot we'll send a marine to
 
 		// find the marine nearest s_vecMarineOrderPos, biased against marines already holding a spot
 		C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
 		if ( pPlayer )
 		{
-			C_ASW_Marine *pTarget = s_hOrderTarget.Get();
+			C_ASW_Marine *pTarget = user.m_hOrderTarget.Get();
 			if ( pTarget && pTarget->GetHealth() > 0 )
 			{
-				s_hOrderTarget = pTarget;
+				user.m_hOrderTarget = pTarget;
 				// position this marine's arrow here
 				if ( pTarget->m_hOrderArrow.Get() )
 				{
@@ -168,11 +172,11 @@ void IN_HoldOrderDown()
 					float fYaw = 0;
 					if ( pMyMarine )
 					{
-						Vector diff = s_vecMarineOrderPos - pMyMarine->GetAbsOrigin();
+						Vector diff = user.m_vecMarineOrderPos - pMyMarine->GetAbsOrigin();
 						diff.z = 0;
 						fYaw = UTIL_VecToYaw( diff );
 					}
-					pTarget->m_hOrderArrow->SetAbsOrigin( s_vecMarineOrderPos );
+					pTarget->m_hOrderArrow->SetAbsOrigin( user.m_vecMarineOrderPos );
 					pTarget->m_hOrderArrow->RemoveEffects( EF_NODRAW );
 					pTarget->m_hOrderArrow->RefreshArrow();
 					QAngle arrow_yaw( 0, fYaw, 0 );
@@ -185,8 +189,10 @@ void IN_HoldOrderDown()
 
 void IN_HoldOrderUp()
 {
+	ASWPerUserInput_t &user = ASWInput()->GetASWPerUser();
+
 	// if we don't have a marine to order yet, skip
-	if (s_hOrderTarget.Get() == NULL || s_fMarineDownTime == 0)		
+	if (user.m_hOrderTarget.Get() == NULL || user.m_flMarineDownTime == 0)		
 	{
 		return;
 	}		
@@ -197,11 +203,11 @@ void IN_HoldOrderUp()
 	{
 		// find how much the mouse has moved
 		int cx, cy;
-		GetVGUICursorPos(cx, cy);
-		int dx = cx - s_iMarineOrderingStartX;
-		int dy = cy - s_iMarineOrderingStartY;
+		GetOrderingCursorPos( cx, cy );
+		int dx = cx - user.m_iMarineOrderingStartX;
+		int dy = cy - user.m_iMarineOrderingStartY;
 		float dist_sqr = dx * dx + dy * dy;
-		s_fMarineDownTime = 0;
+		user.m_flMarineDownTime = 0;
 		float fScreenScale = ScreenWidth() / 1024.0f;
 		int iMinPixels = asw_mouse_order_dist.GetFloat() * fScreenScale;
 		float fYaw = 0;
@@ -217,32 +223,34 @@ void IN_HoldOrderUp()
 		else if ( pPlayer->GetNPC() )
 		{
 			// otherwise order the marine to face away from current marine
-			Vector diff = s_vecMarineOrderPos - pPlayer->GetNPC()->GetAbsOrigin();
+			Vector diff = user.m_vecMarineOrderPos - pPlayer->GetNPC()->GetAbsOrigin();
 			diff.z = 0;
 			fYaw = UTIL_VecToYaw(diff);
 		}
 		char buffer[64];
 		Q_snprintf(buffer, sizeof(buffer), "cl_marineface %d %f %d %d %d", ASWInput()->ASW_GetOrderingMarine(), fYaw,
-			int(s_vecMarineOrderPos.x), int(s_vecMarineOrderPos.y), int(s_vecMarineOrderPos.z));
+			int(user.m_vecMarineOrderPos.x), int(user.m_vecMarineOrderPos.y), int(user.m_vecMarineOrderPos.z));
 
 		engine->ClientCmd(buffer);
-		s_hOrderTarget = NULL;
+		user.m_hOrderTarget = NULL;
 		ASWInput()->ASW_SetOrderingMarine(0);
 	}
 }
 
 void UpdateOrderArrow()
 {
+	ASWPerUserInput_t &user = ASWInput()->GetASWPerUser();
+
 	if (!(in_holdorder.GetPerUser().state & 1))
 		return;
 	C_ASW_Player* pPlayer = C_ASW_Player::GetLocalASWPlayer();
-	if (!pPlayer || !pPlayer->GetViewNPC() || s_hOrderTarget.Get() == NULL || s_fMarineDownTime == 0)
+	if (!pPlayer || !pPlayer->GetViewNPC() || user.m_hOrderTarget.Get() == NULL || user.m_flMarineDownTime == 0)
 		return;
 	// find how much the mouse has moved
 	int cx, cy;
-	GetVGUICursorPos(cx, cy);
-	int dx = cx - s_iMarineOrderingStartX;
-	int dy = cy - s_iMarineOrderingStartY;
+	GetOrderingCursorPos( cx, cy );
+	int dx = cx - user.m_iMarineOrderingStartX;
+	int dy = cy - user.m_iMarineOrderingStartY;
 	float dist_sqr = dx * dx + dy * dy;
 
 	float fScreenScale = ScreenWidth() / 1024.0f;
@@ -257,16 +265,16 @@ void UpdateOrderArrow()
 	else
 	{
 		// otherwise order the marine to face away from current marine
-		Vector diff = s_vecMarineOrderPos - pPlayer->GetViewNPC()->GetAbsOrigin();
+		Vector diff = user.m_vecMarineOrderPos - pPlayer->GetViewNPC()->GetAbsOrigin();
 		diff.z = 0;
 		fYaw = UTIL_VecToYaw(diff);
 	}
 
-	if (s_hOrderTarget->m_hOrderArrow.Get())
+	if (user.m_hOrderTarget->m_hOrderArrow.Get())
 	{		
 		QAngle arrow_yaw(0, fYaw, 0);
-		s_hOrderTarget->m_hOrderArrow->SetAbsAngles(arrow_yaw);
-		s_hOrderTarget->m_hOrderArrow->RefreshArrow();
+		user.m_hOrderTarget->m_hOrderArrow->SetAbsAngles(arrow_yaw);
+		user.m_hOrderTarget->m_hOrderArrow->RefreshArrow();
 	}
 }
 
@@ -274,10 +282,12 @@ void UpdateOrderArrow()
 
 void asw_OrderMarinesFollowf()
 {	
+	ASWPerUserInput_t &user = ASWInput()->GetASWPerUser();
+
 	// if we order nearby marines, clear any specific marine ordering we're about to give
-	if (s_hOrderTarget.Get())
+	if (user.m_hOrderTarget.Get())
 	{
-		s_hOrderTarget = NULL;
+		user.m_hOrderTarget = NULL;
 		ASWInput()->ASW_SetOrderingMarine(0);
 	}
 	// send follow order
@@ -287,10 +297,12 @@ ConCommand OrderMarinesFollow( "asw_OrderMarinesFollow", asw_OrderMarinesFollowf
 
 void asw_OrderMarinesHoldf()
 {	
+	ASWPerUserInput_t &user = ASWInput()->GetASWPerUser();
+
 	// if we order nearby marines, clear any specific marine ordering we're about to give
-	if (s_hOrderTarget.Get())
+	if (user.m_hOrderTarget.Get())
 	{
-		s_hOrderTarget = NULL;
+		user.m_hOrderTarget = NULL;
 		ASWInput()->ASW_SetOrderingMarine(0);
 	}
 	// send follow order
@@ -317,11 +329,20 @@ int CASWInput::KeyEvent( int down, ButtonCode_t code, const char *pszCurrentBind
 	const bool bCustomFunction2Binding = pszCurrentBinding && Q_stricmp( pszCurrentBinding, "scripted_user_func custom_function_2" ) == 0;
 	const bool bCustomFunctionBinding = bCustomFunction1Binding || bCustomFunction2Binding;
 
+	// This press already came from Steam Input for the player who owns the controller. Let releases through, so
+	// that a button held since before the other players joined doesn't get stuck.
+	const bool bIgnoreJoystick = code >= JOYSTICK_FIRST && code <= JOYSTICK_LAST && g_RD_Steam_Input.ShouldIgnoreEngineJoysticks();
+	if ( bIgnoreJoystick && down )
+	{
+		RD_SplitScreenTest_LogInput( GET_ACTIVE_SPLITSCREEN_SLOT(), "ignored a button from XInput" );
+		return 0;
+	}
+
 	if ( code >= KEY_FIRST && code <= KEY_LAST )
 	{
 		SetControllerModeKeyboard( false );
 	}
-	else if ( code >= JOYSTICK_FIRST && code <= JOYSTICK_LAST )
+	else if ( code >= JOYSTICK_FIRST && code <= JOYSTICK_LAST && !bIgnoreJoystick )
 	{
 		EngageControllerMode();
 	}
@@ -626,7 +647,7 @@ void CASWInput::CreateMove( int sequence_number, float input_sample_frametime, b
 		}
 
 		Vector vecScreenPos;
-		if ( pAutoAimEnt && !vecHitLocation.IsZero() && !debugoverlay->ScreenPosition( vecHitLocation, vecScreenPos ) )
+		if ( pAutoAimEnt && !vecHitLocation.IsZero() && !WorldToScreen( vecHitLocation, vecScreenPos ) )
 		{
 			tr.endpos = vecHitLocation;
 		}
@@ -676,12 +697,17 @@ void CASWInput::CreateMove( int sequence_number, float input_sample_frametime, b
 	}
 
 	// BenLubar: send the screen size and cursor position to the server
-	cmd->screenw = (short) ScreenWidth();
-	cmd->screenh = (short) ScreenHeight();
+	int x, y, w, h;
+	GetViewBounds( x, y, w, h );
+	cmd->screenw = (short) w;
+	cmd->screenh = (short) h;
 	int mx, my;
-	ASWInput()->GetFullscreenMousePos( &mx, &my );
-	cmd->mousex = (short) mx;
-	cmd->mousey = (short) my;
+	if ( nSlot == in_forceuser.GetInt() )
+		GetFullscreenMousePos( &mx, &my );
+	else
+		GetSimulatedFullscreenMousePos( &mx, &my );
+	cmd->mousex = (short) ( mx - x );
+	cmd->mousey = (short) ( my - y );
 
 	pVerified->m_cmd = *cmd;
 	pVerified->m_crc = cmd->GetChecksum();
@@ -741,7 +767,10 @@ static ConCommand endholdorder("-holdorder", IN_HoldOrderUp);
 void CASWInput::Init_All( void )
 {
 	CInput::Init_All();
-	m_iOrderingMarine = 0;
+	for ( int i = 0; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+	{
+		GetASWPerUser( i ).m_iOrderingMarine = 0;
+	}
 
 	if ( IsX360() || ( SteamUtils() && SteamUtils()->IsSteamInBigPictureMode() ) )
 	{
