@@ -247,7 +247,8 @@ void CNB_Main_Panel::OnThink()
 	m_pDeselectMarinesButton->SetVisible( hasMarineSelected );
 
 	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer();
-	m_pPromotionButton->SetVisible( pPlayer && pPlayer->GetExperience() >= ( ASW_XP_CAP * g_flPromotionXPScale[ pPlayer->GetPromotion() ] ) && pPlayer->GetPromotion() < ASW_PROMOTION_CAP );
+	// guests have the experience of the first player, but they can't accept the promotion
+	m_pPromotionButton->SetVisible( pPlayer && pPlayer->ShouldSaveProgress() && pPlayer->GetExperience() >= ( ASW_XP_CAP * g_flPromotionXPScale[ pPlayer->GetPromotion() ] ) && pPlayer->GetPromotion() < ASW_PROMOTION_CAP );
 
 	m_pTeamChangeButtonButton->SetVisible( ASWDeathmatchMode() && ASWDeathmatchMode()->IsTeamDeathmatchEnabled() );
 	
