@@ -890,11 +890,13 @@ int CASWInput::WorldToScreen( const Vector &vecPos, Vector &vecScreen )
 	Vector vecCamera, vecForward, vecRight, vecUp;
 	QAngle angCamera;
 	int nMouseX, nMouseY;
-	// this also turns the crosshair of a controller one step, which only the update of the player's input should do
+	// this also turns the crosshair of a controller and moves the camera shift one step, which should happen once per frame
 	ASWPerUserInput_t &user = GetASWPerUser();
 	float flLastJoypadYaw = user.m_flLastJoypadYaw;
+	float flShiftFraction = user.m_fShiftFraction;
 	ASW_GetCameraLocation( pPlayer, vecCamera, angCamera, nMouseX, nMouseY, false );
 	user.m_flLastJoypadYaw = flLastJoypadYaw;
+	user.m_fShiftFraction = flShiftFraction;
 	AngleVectors( angCamera, &vecForward, &vecRight, &vecUp );
 
 	Vector vecOffset = vecPos - vecCamera;
