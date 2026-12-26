@@ -298,10 +298,13 @@ void CRD_SplitScreen_Join::UpdateNames()
 		while ( nLength > 0 && ( szName[nLength] & 0xC0 ) == 0x80 )
 			nLength--;	// not in the middle of a character
 		szName[nLength] = '\0';
+		// the name goes into a console command, where a quote or a new line would end it
 		for ( char *p = szName; *p; p++ )
 		{
 			if ( *p == '"' )
 				*p = '\'';
+			else if ( ( unsigned char )*p < ' ' || *p == 0x7F )
+				*p = ' ';
 		}
 		V_strncat( szName, strSuffix, sizeof( szName ) );
 

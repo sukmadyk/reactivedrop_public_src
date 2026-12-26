@@ -162,10 +162,9 @@ inline IHandleEntity* CBaseEntityList::LookupEntity( const CBaseHandle &handle )
 inline IHandleEntity* CBaseEntityList::LookupEntityByNetworkIndex( int edictIndex ) const
 {
 	// (Legacy support).
-	if ( edictIndex < 0 )
+	if ( edictIndex < 0 || edictIndex >= NUM_ENT_ENTRIES )
 		return NULL;
 
-	Assert( edictIndex < NUM_ENT_ENTRIES );
 	return (IHandleEntity*)m_EntPtrArray[edictIndex].m_pEntity;
 }
 
