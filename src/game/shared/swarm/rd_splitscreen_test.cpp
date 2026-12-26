@@ -1985,6 +1985,32 @@ static CASW_Marine *GetTestMarine( int nSlot )
 	return pPlayer ? CASW_Marine::AsMarine( pPlayer->GetNPC() ) : NULL;
 }
 
+//-----------------------------------------------------------------------------
+// nocommander: a marine whose player left the game can die. The marine isn't in the roster, like the ones that maps place.
+//-----------------------------------------------------------------------------
+static bool VerifyNoCommander( CFmtStr &strReason )
+{
+	CASW_Marine *pTestMarine = GetTestMarine( 0 );
+	CASW_Marine *pMarine = dynamic_cast<CASW_Marine *>( CreateEntityByName( "asw_marine" ) );
+	if ( !pTestMarine || !pMarine )
+	{
+		strReason = "no marine";
+		return false;
+	}
+
+	pMarine->SetAbsOrigin( pTestMarine->GetAbsOrigin() + Vector( 0, 0, 100 ) );
+	DispatchSpawn( pMarine );
+	pMarine->SetInhabited( true );
+	bool bInhabited = pMarine->IsInhabited() && !pMarine->GetCommander();
+	EHANDLE hMarine = pMarine;
+	CTakeDamageInfo info( GetContainingEntity( INDEXENT( 0 ) ), GetContainingEntity( INDEXENT( 0 ) ), 10000.0f, DMG_GENERIC );
+	pMarine->Event_Killed( info );
+	bool bDead = !hMarine.Get() || !hMarine->IsAlive();
+	strReason.sprintf( "inhabited without a player %d, dead %d", bInhabited ? 1 : 0, bDead ? 1 : 0 );
+	return bInhabited && bDead;
+}
+RD_SPLITSCREEN_CHECK( nocommander, ASW_GS_INGAME, NULL, 0.5f, &VerifyNoCommander );
+
 static CASW_Button_Area *s_pHackedButton = NULL;
 
 static CASW_Button_Area *TeleportToButton( CASW_Marine *pMarine, CASW_Button_Area *pExcept = NULL )
@@ -3067,6 +3093,65 @@ static bool VerifyLeaveWindows( CFmtStr &strReason )
 RD_SPLITSCREEN_CHECK( leavewindows, ASW_GS_BRIEFING, &SetupLeave, 3.0f, &VerifyLeaveWindows );
 
 //-----------------------------------------------------------------------------
+// promotion: closing the promotion window of a guest doesn't break the controllers, and guests have no button for it
+//-----------------------------------------------------------------------------
+static int s_nPromotionScopes[2];
+static bool s_bPromotionButtons[2];
+
+static CNB_Main_Panel *GetBriefingPanel( int nSlot )
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( nSlot );
+	BriefingFrame *pFrame = dynamic_cast<BriefingFrame *>( GetClientModeASW()->m_hBriefingFrame.Get() );
+	return pFrame ? pFrame->m_pMainPanel : NULL;
+}
+
+CON_COMMAND_F( rd_ss_test_promotion, "<open or close>: the promotion window of the second player", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	CNB_Main_Panel *pPanels[2] = { GetBriefingPanel( 0 ), GetBriefingPanel( 1 ) };
+	if ( !pPanels[0] || !pPanels[1] )
+		return;
+
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 1 );
+	if ( !V_strcmp( args[1], "open" ) )
+	{
+		pPanels[1]->ShowPromotionPanel();
+		return;
+	}
+
+	for ( int i = 0; i < 2; i++ )
+	{
+		s_nPromotionScopes[i] = GetControllerFocus( i )->m_iModalScope;
+		s_bPromotionButtons[i] = pPanels[i]->m_pPromotionButton->IsVisible();
+	}
+	if ( pPanels[1]->m_hSubScreen.Get() )
+		pPanels[1]->m_hSubScreen->OnCommand( "BackButton" );
+}
+
+static int s_iOldExperience;
+
+static void SetupPromotion()
+{
+	s_nPromotionScopes[0] = s_nPromotionScopes[1] = -1;
+	// guests have the experience of the first player. This is only in memory, and the first player doesn't accept the promotion.
+	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( 0 );
+	s_iOldExperience = pPlayer->m_iExperience;
+	pPlayer->m_iExperience = 100000000;
+	RD_SplitScreenTest_QueueCommand( 0.3f, "rd_ss_test_promotion open" );
+	RD_SplitScreenTest_QueueCommand( 0.8f, "rd_ss_test_promotion close" );
+}
+
+static bool VerifyPromotion( CFmtStr &strReason )
+{
+	C_ASW_Player::GetLocalASWPlayer( 0 )->m_iExperience = s_iOldExperience;
+	int nScopes[2] = { GetControllerFocus( 0 )->m_iModalScope, GetControllerFocus( 1 )->m_iModalScope };
+	strReason.sprintf( "scopes with the window %d %d, after it %d %d, buttons %d %d", s_nPromotionScopes[0], s_nPromotionScopes[1], nScopes[0], nScopes[1], s_bPromotionButtons[0] ? 1 : 0, s_bPromotionButtons[1] ? 1 : 0 );
+	// the next checks use the same briefing
+	GetControllerFocus( 0 )->m_iModalScope = GetControllerFocus( 1 )->m_iModalScope = 0;
+	return s_nPromotionScopes[0] == 0 && s_nPromotionScopes[1] == 1 && !nScopes[0] && !nScopes[1] && s_bPromotionButtons[0] && !s_bPromotionButtons[1];
+}
+RD_SPLITSCREEN_CHECK( promotion, ASW_GS_BRIEFING, &SetupPromotion, 1.5f, &VerifyPromotion );
+
+//-----------------------------------------------------------------------------
 // tooltips: every player has their own tooltip
 //-----------------------------------------------------------------------------
 static bool VerifyTooltips( CFmtStr &strReason )
@@ -3177,6 +3262,35 @@ static bool VerifyAimStep( CFmtStr &strReason )
 	return flYaw == 200.0f;
 }
 RD_SPLITSCREEN_CHECK( aimstep, ASW_GS_INGAME, &SetupAimStep, 0.5f, &VerifyAimStep );
+
+//-----------------------------------------------------------------------------
+// nocommander: the server part kills a marine whose player left the game, and the game goes on
+//-----------------------------------------------------------------------------
+static bool VerifyNoCommander( CFmtStr &strReason )
+{
+	strReason.sprintf( "in game %d", engine->IsInGame() ? 1 : 0 );
+	return engine->IsInGame();
+}
+RD_SPLITSCREEN_CHECK( nocommander, ASW_GS_INGAME, NULL, 2.0f, &VerifyNoCommander );
+
+//-----------------------------------------------------------------------------
+// shiftstep: finding a point on the screen doesn't move the camera shift
+//-----------------------------------------------------------------------------
+static bool VerifyShiftStep( CFmtStr &strReason )
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+	ASWPerUserInput_t &user = ASWInput()->GetASWPerUser();
+	float flOldShift = user.m_fShiftFraction;
+	user.m_fShiftFraction = 0.5f;
+	Vector vecScreen;
+	for ( int i = 0; i < 20; i++ )
+		ASWInput()->WorldToScreen( C_ASW_Player::GetLocalASWPlayer( 0 )->GetAbsOrigin(), vecScreen );
+	float flShift = user.m_fShiftFraction;
+	user.m_fShiftFraction = flOldShift;
+	strReason.sprintf( "shift 0.5 -> %.3f", flShift );
+	return flShift == 0.5f;
+}
+RD_SPLITSCREEN_CHECK( shiftstep, ASW_GS_INGAME, NULL, 0.5f, &VerifyShiftStep );
 #endif
 
 //-----------------------------------------------------------------------------
