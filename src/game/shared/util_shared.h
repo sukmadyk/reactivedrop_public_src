@@ -932,4 +932,7 @@ bool UTIL_IsUtf8ContinuationByte(char b);
 int UTIL_Utf8CharLength(char first_byte);
 void UTIL_SafeUtf8Truncate(char* str, size_t max_size);
 
+// For names that go into a console command in quotes, where a quote or a new line would end them.
+void UTIL_MakeNameCommandSafe( char *pszName );
+
 #endif // UTIL_SHARED_H

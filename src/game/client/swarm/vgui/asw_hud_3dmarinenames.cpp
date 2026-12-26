@@ -1703,7 +1703,6 @@ void CASWHud3DMarineNames::MsgFunc_RDStrangeDeviceTier( bf_read &msg )
 
 	C_ASW_Player *pOwner = ToASW_Player( UTIL_PlayerByIndex( iOwner + 1 ) );
 	C_BaseEntity *pEnt = ClientEntityList().GetBaseEntity( iEntIndex );
-	Assert( pEnt && pEnt->IsInhabitableNPC() );
 	if ( !pEnt || !pEnt->IsInhabitableNPC() )
 		return;
 

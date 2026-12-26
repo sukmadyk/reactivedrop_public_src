@@ -33,6 +33,8 @@ extern ConVar rd_allow_afk;
 void cc_CreatePredictionError_f()
 {
 	CBaseEntity *pEnt = CBaseEntity::Instance( 1 );
+	if ( !pEnt )
+		return;
 	pEnt->SetAbsOrigin( pEnt->GetAbsOrigin() + Vector( 63, 0, 0 ) );
 }
 

@@ -331,8 +331,11 @@ void CBreakable::MaterialSoundRandom( int entindex, Materials soundMaterial, flo
 	if ( !GetParametersForSound( soundname, params, NULL ) )
 		return;
 
-	CPASAttenuationFilter filter( CBaseEntity::Instance( entindex ), params.soundlevel );
+	CBaseEntity *pEntity = CBaseEntity::Instance( entindex );
+	if ( !pEntity )
+		return;
 
+	CPASAttenuationFilter filter( pEntity, params.soundlevel );
 
 	EmitSound_t ep;
 	ep.m_nChannel = params.channel;

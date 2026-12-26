@@ -554,6 +554,10 @@ void CRumbleEffects::StartEffect( int userID, unsigned char effectIndex, unsigne
 		return;
 	}
 
+	// the index comes from the server
+	if( effectIndex >= NUM_RUMBLE_EFFECTS )
+		return;
+
 	if( rumbleFlags & RUMBLE_FLAG_STOP )
 	{
 		StopEffect( userID, effectIndex );

@@ -7768,7 +7768,10 @@ void CAlienSwarm::ClientSettingsChanged( CBasePlayer *pPlayer )
 		else
 		{
 			// no change allowed, force engine to use old name again
-			engine->ClientCommand( pPlayer->edict(), "name \"%s\"", pszOldName );
+			char szOldName[MAX_PLAYER_NAME_LENGTH];
+			V_strncpy( szOldName, pszOldName, sizeof( szOldName ) );
+			UTIL_MakeNameCommandSafe( szOldName );
+			engine->ClientCommand( pPlayer->edict(), "name \"%s\"", szOldName );
 		}
 	}
 

@@ -75,6 +75,7 @@
 #include "asw_computer_area.h"
 #include "asw_marine.h"
 #include "asw_marine_resource.h"
+#include "world.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -3314,6 +3315,21 @@ static C_ASW_Marine_Resource *GetFirstMarineResource( int nSlot, int *pIndex = N
 	return NULL;
 }
 
+// the name in the engine, without the text filter and without the number from rd_add_index_to_name
+static CUtlString GetEngineName( int nSlot )
+{
+	player_info_t info;
+	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( nSlot );
+	return pPlayer && engine->GetPlayerInfo( pPlayer->entindex(), &info ) ? info.name : "";
+}
+
+static bool HasGuestName( int nSlot )
+{
+	char szName[MAX_PLAYER_NAME_LENGTH];
+	RD_GetGuestName( GetEngineName( 0 ), nSlot, szName, sizeof( szName ) );
+	return !V_strcmp( GetEngineName( nSlot ), szName );
+}
+
 static void SetupGuests()
 {
 	s_iGuestProfile = -1;
@@ -3353,13 +3369,12 @@ static bool VerifyGuests( CFmtStr &strReason )
 	bool bPass = iFirst == s_iOldEquip && iGuest == s_iNewEquip && iOther == s_iOldEquip && iCarried == s_iNewEquip && bSave == s_bSaveBefore;
 	strReason.sprintf( "weapon %d -> %d: player 1 %d, player 2 %d (carries %d), player 3 %d, save %d (%d)", s_iOldEquip, s_iNewEquip, iFirst, iGuest, iCarried, iOther, bSave ? 1 : 0, s_bSaveBefore ? 1 : 0 );
 
-	const char *szFirstName = C_ASW_Player::GetLocalASWPlayer( 0 )->GetPlayerName();
 	for ( int i = 0; i < 4; i++ )
 	{
 		C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( i );
 		bPass &= pPlayer->GetLevel() == C_ASW_Player::GetLocalASWPlayer( 0 )->GetLevel() && pPlayer->GetExperience() >= 0 && pPlayer->HasFullyJoined();
 		if ( i > 0 )
-			bPass &= !V_strcmp( pPlayer->GetPlayerName(), CFmtStr( "%s (%d)", szFirstName, i + 1 ) );
+			bPass &= HasGuestName( i );
 		strReason.AppendFormat( "; %s, level %d, joined %d", pPlayer->GetPlayerName(), pPlayer->GetLevel(), pPlayer->HasFullyJoined() ? 1 : 0 );
 	}
 	return bPass;
@@ -3385,6 +3400,144 @@ static bool VerifyGuests( CFmtStr &strReason )
 }
 RD_SPLITSCREEN_CHECK( guests, ASW_GS_BRIEFING, NULL, 4.0f, &VerifyGuests );
 #endif
+
+//-----------------------------------------------------------------------------
+// guestnames: names with quotes and control characters, long names, and names on a server that adds numbers to them
+//-----------------------------------------------------------------------------
+#ifdef CLIENT_DLL
+static void SetupGuestNames()
+{
+	engine->ClientCmd_Unrestricted( "rd_add_index_to_name 1" );
+}
+
+static bool VerifyGuestNames( CFmtStr &strReason )
+{
+	engine->ClientCmd_Unrestricted( "rd_add_index_to_name 0" );
+
+	static const char *const s_szNames[][2] =
+	{
+		{ "Player", "Player (2)" },
+		{ "a\"b\nc\x7F" "d", "a'b c d (2)" },
+		{ "abcdefghijklmnopqrstuvwxyz12345", "abcdefghijklmnopqrstuvwxyz1 (2)" },
+		{ "abcdefghijklmnopqrstuvwxyz\xC4\x8D" "123", "abcdefghijklmnopqrstuvwxyz (2)" },	// the letter doesn't fit whole
+	};
+	bool bPass = CountLocalPlayers() == 4;
+	for ( int i = 0; i < NELEMS( s_szNames ); i++ )
+	{
+		char szName[MAX_PLAYER_NAME_LENGTH];
+		RD_GetGuestName( s_szNames[i][0], 1, szName, sizeof( szName ) );
+		if ( !V_strcmp( szName, s_szNames[i][1] ) )
+			continue;
+		bPass = false;
+		strReason.AppendFormat( "\"%s\" (expected \"%s\"); ", szName, s_szNames[i][1] );
+	}
+
+	for ( int i = 1; i < 4; i++ )
+	{
+		bPass &= HasGuestName( i );
+		strReason.AppendFormat( "player %d has %s name; ", i + 1, HasGuestName( i ) ? "the right" : "a wrong" );
+	}
+	return bPass;
+}
+RD_SPLITSCREEN_CHECK( guestnames, ASW_GS_BRIEFING, &SetupGuestNames, 4.0f, &VerifyGuestNames );
+#else
+static CUtlString s_strChangedName;
+
+static void SetupGuestNames()
+{
+	s_strChangedName = "";
+	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+	{
+		CASW_Player *pPlayer = ToASW_Player( UTIL_PlayerByIndex( i ) );
+		if ( !pPlayer || !pPlayer->IsSplitScreenPlayer() )
+			continue;
+
+		// the client gives the guest the right name again
+		pPlayer->ChangeName( "ss \"a\"\nb" );
+		s_strChangedName = pPlayer->GetPlayerName();
+		return;
+	}
+}
+
+static bool VerifyGuestNames( CFmtStr &strReason )
+{
+	strReason.sprintf( "the changed name is <%s>", s_strChangedName.Get() );
+	return V_strstr( s_strChangedName, "ss 'a' b" ) != NULL;
+}
+RD_SPLITSCREEN_CHECK( guestnames, ASW_GS_BRIEFING, &SetupGuestNames, 4.0f, &VerifyGuestNames );
+#endif
+
+//-----------------------------------------------------------------------------
+// bounds: an index that no entity can have finds nothing, and the others still find their entity
+//-----------------------------------------------------------------------------
+static bool IsNetworkIndex( int iEntity )
+{
+	return iEntity >= 0 && iEntity < MAX_EDICTS;
+}
+
+static bool IsEntityIndex( int iEntity )
+{
+	return iEntity >= 0 && iEntity < NUM_ENT_ENTRIES;
+}
+
+#ifdef CLIENT_DLL
+static bool VerifyBounds( CFmtStr &strReason )
+{
+	CClientEntityList &list = ClientEntityList();
+	int nEntities = 0, nWrong = 0, nHandles = 0, nNetworkables = 0;
+	for ( int i = -4; i < NUM_ENT_ENTRIES + 4; i++ )
+	{
+		if ( IsNetworkIndex( i ) )
+			continue;
+		nEntities += !IsEntityIndex( i ) && list.GetBaseEntity( i );
+		nHandles += list.GetNetworkableHandle( i ).IsValid();
+		nNetworkables += list.GetClientNetworkable( i ) != NULL;
+	}
+
+	int nFound = 0, nClientOnly = 0;
+	for ( C_BaseEntity *pEnt = list.FirstBaseEntity(); pEnt; pEnt = list.NextBaseEntity( pEnt ) )
+	{
+		nFound++;
+		if ( !IsNetworkIndex( pEnt->entindex() ) )
+		{
+			// the sound system finds the entity in the same way
+			nClientOnly++;
+			nWrong += list.GetBaseEntity( pEnt->GetSoundSourceIndex() ) != pEnt;
+			continue;
+		}
+		nWrong += list.GetBaseEntity( pEnt->entindex() ) != pEnt || !list.GetNetworkableHandle( pEnt->entindex() ).IsValid() || !list.GetClientNetworkable( pEnt->entindex() );
+	}
+	strReason.sprintf( "bad indices found %d entities, %d handles, %d networkables; %d of %d good indices are wrong, %d of them are only on the client", nEntities, nHandles, nNetworkables, nWrong, nFound, nClientOnly );
+	return !nEntities && !nHandles && !nNetworkables && !nWrong && nClientOnly > 0 && nFound > nClientOnly;
+}
+#else
+static bool VerifyBounds( CFmtStr &strReason )
+{
+	int nInstances = 0, nEntities = 0, nHandles = 0;
+	for ( int i = -4; i < NUM_ENT_ENTRIES + 4; i++ )
+	{
+		if ( IsNetworkIndex( i ) )
+			continue;
+		nInstances += CBaseEntity::Instance( i ) != NULL;
+		nEntities += !IsEntityIndex( i ) && gEntList.LookupEntityByNetworkIndex( i );
+		nHandles += gEntList.GetNetworkableHandle( i ).IsValid();
+	}
+
+	int nFound = 0, nWrong = 0, nWeapons = 0;
+	for ( CBaseEntity *pEnt = gEntList.FirstEnt(); pEnt; pEnt = gEntList.NextEnt( pEnt ) )
+	{
+		if ( CBaseCombatCharacter *pCharacter = pEnt->MyCombatCharacterPointer() )
+			nWeapons += pCharacter->GetWeapon( -1 ) || pCharacter->GetWeapon( MAX_WEAPONS );
+		if ( !pEnt->edict() )
+			continue;
+		nFound++;
+		nWrong += CBaseEntity::Instance( pEnt->entindex() ) != pEnt || gEntList.LookupEntityByNetworkIndex( pEnt->entindex() ) != pEnt || !gEntList.GetNetworkableHandle( pEnt->entindex() ).IsValid();
+	}
+	strReason.sprintf( "bad indices found %d instances, %d entities, %d handles, %d weapons; %d of %d good indices are wrong", nInstances, nEntities, nHandles, nWeapons, nWrong, nFound );
+	return !nInstances && !nEntities && !nHandles && !nWeapons && !nWrong && nFound > 0 && CBaseEntity::Instance( 0 ) == GetWorldEntity();
+}
+#endif
+RD_SPLITSCREEN_CHECK( bounds, ASW_GS_INGAME, NULL, 2.0f, &VerifyBounds );
 
 //-----------------------------------------------------------------------------
 // fade: a ceiling is only transparent for the player who is under it

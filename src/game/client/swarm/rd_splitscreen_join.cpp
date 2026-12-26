@@ -277,6 +277,18 @@ void CRD_SplitScreen_Join::OnGuestGone( int nSlot )
 	m_szSentNames[nSlot][0] = '\0';
 }
 
+void RD_GetGuestName( const char *pszFirstName, int nSlot, char *pszName, int nNameSize )
+{
+	CFmtStr strSuffix( " (%d)", nSlot + 1 );
+	V_strncpy( pszName, pszFirstName, nNameSize );
+	int nLength = MIN( V_strlen( pszName ), nNameSize - 1 - strSuffix.Length() );
+	while ( nLength > 0 && ( pszName[nLength] & 0xC0 ) == 0x80 )
+		nLength--;	// not in the middle of a character
+	pszName[nLength] = '\0';
+	UTIL_MakeNameCommandSafe( pszName );
+	V_strncat( pszName, strSuffix, nNameSize );
+}
+
 void CRD_SplitScreen_Join::UpdateNames()
 {
 	C_ASW_Player *pFirstPlayer = C_ASW_Player::GetLocalASWPlayer( 0 );
@@ -284,31 +296,22 @@ void CRD_SplitScreen_Join::UpdateNames()
 		return;
 	m_flNextNameTime = Plat_FloatTime() + 0.5;
 
+	// GetPlayerName() can have a number from rd_add_index_to_name, which the server adds to the name of the guest too
+	player_info_t firstInfo;
+	if ( !engine->GetPlayerInfo( pFirstPlayer->entindex(), &firstInfo ) )
+		return;
+
 	for ( int i = 1; i < MAX_SPLITSCREEN_PLAYERS; i++ )
 	{
 		C_ASW_Player *pPlayer = IsValidSplitScreenSlot( i ) ? C_ASW_Player::GetLocalASWPlayer( i ) : NULL;
 		if ( !pPlayer )
 			continue;
 
-		// "name (2)", with a shorter name if it doesn't fit
 		char szName[MAX_PLAYER_NAME_LENGTH];
-		CFmtStr strSuffix( " (%d)", i + 1 );
-		V_strncpy( szName, pFirstPlayer->GetPlayerName(), sizeof( szName ) );
-		int nLength = MIN( V_strlen( szName ), int( sizeof( szName ) ) - 1 - strSuffix.Length() );
-		while ( nLength > 0 && ( szName[nLength] & 0xC0 ) == 0x80 )
-			nLength--;	// not in the middle of a character
-		szName[nLength] = '\0';
-		// the name goes into a console command, where a quote or a new line would end it
-		for ( char *p = szName; *p; p++ )
-		{
-			if ( *p == '"' )
-				*p = '\'';
-			else if ( ( unsigned char )*p < ' ' || *p == 0x7F )
-				*p = ' ';
-		}
-		V_strncat( szName, strSuffix, sizeof( szName ) );
+		RD_GetGuestName( firstInfo.name, i, szName, sizeof( szName ) );
 
-		if ( !V_strcmp( pPlayer->GetPlayerName(), szName ) )
+		player_info_t info;
+		if ( !engine->GetPlayerInfo( pPlayer->entindex(), &info ) || !V_strcmp( info.name, szName ) )
 			continue;
 
 		// the server can refuse a name

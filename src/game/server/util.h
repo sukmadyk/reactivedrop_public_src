@@ -140,7 +140,6 @@ int	  ENTINDEX( CBaseEntity *pEnt );
 
 inline edict_t* INDEXENT( int iEdictNum )		
 {
-	Assert(iEdictNum>=0 && iEdictNum < MAX_EDICTS);
 	if ( iEdictNum < 0 || iEdictNum >= gpGlobals->maxEntities )
 		return NULL;
 
