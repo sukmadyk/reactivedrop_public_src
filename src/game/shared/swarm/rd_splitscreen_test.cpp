@@ -68,6 +68,8 @@
 #include "vgui/asw_mission_chooser_frame.h"
 #include <vgui/IInputInternal.h>
 #include <vgui/IVGui.h>
+#include "c_rumble.h"
+#include "rumble_shared.h"
 #else
 #include "asw_inhabitable_npc.h"
 #include "asw_player.h"
@@ -75,6 +77,8 @@
 #include "asw_computer_area.h"
 #include "asw_marine.h"
 #include "asw_marine_resource.h"
+#include "world.h"
+#include "rd_inventory_command.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -3314,6 +3318,21 @@ static C_ASW_Marine_Resource *GetFirstMarineResource( int nSlot, int *pIndex = N
 	return NULL;
 }
 
+// the name in the engine, without the text filter and without the number from rd_add_index_to_name
+static CUtlString GetEngineName( int nSlot )
+{
+	player_info_t info;
+	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( nSlot );
+	return pPlayer && engine->GetPlayerInfo( pPlayer->entindex(), &info ) ? info.name : "";
+}
+
+static bool HasGuestName( int nSlot )
+{
+	char szName[MAX_PLAYER_NAME_LENGTH];
+	RD_GetGuestName( GetEngineName( 0 ), nSlot, szName, sizeof( szName ) );
+	return !V_strcmp( GetEngineName( nSlot ), szName );
+}
+
 static void SetupGuests()
 {
 	s_iGuestProfile = -1;
@@ -3353,13 +3372,12 @@ static bool VerifyGuests( CFmtStr &strReason )
 	bool bPass = iFirst == s_iOldEquip && iGuest == s_iNewEquip && iOther == s_iOldEquip && iCarried == s_iNewEquip && bSave == s_bSaveBefore;
 	strReason.sprintf( "weapon %d -> %d: player 1 %d, player 2 %d (carries %d), player 3 %d, save %d (%d)", s_iOldEquip, s_iNewEquip, iFirst, iGuest, iCarried, iOther, bSave ? 1 : 0, s_bSaveBefore ? 1 : 0 );
 
-	const char *szFirstName = C_ASW_Player::GetLocalASWPlayer( 0 )->GetPlayerName();
 	for ( int i = 0; i < 4; i++ )
 	{
 		C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( i );
 		bPass &= pPlayer->GetLevel() == C_ASW_Player::GetLocalASWPlayer( 0 )->GetLevel() && pPlayer->GetExperience() >= 0 && pPlayer->HasFullyJoined();
 		if ( i > 0 )
-			bPass &= !V_strcmp( pPlayer->GetPlayerName(), CFmtStr( "%s (%d)", szFirstName, i + 1 ) );
+			bPass &= HasGuestName( i );
 		strReason.AppendFormat( "; %s, level %d, joined %d", pPlayer->GetPlayerName(), pPlayer->GetLevel(), pPlayer->HasFullyJoined() ? 1 : 0 );
 	}
 	return bPass;
@@ -3384,6 +3402,246 @@ static bool VerifyGuests( CFmtStr &strReason )
 	return bPass && IDs.Count() == 4;
 }
 RD_SPLITSCREEN_CHECK( guests, ASW_GS_BRIEFING, NULL, 4.0f, &VerifyGuests );
+#endif
+
+//-----------------------------------------------------------------------------
+// guestnames: names with quotes and control characters, long names, and names on a server that adds numbers to them
+//-----------------------------------------------------------------------------
+#ifdef CLIENT_DLL
+static void SetupGuestNames()
+{
+	engine->ClientCmd_Unrestricted( "rd_add_index_to_name 1" );
+}
+
+static bool VerifyGuestNames( CFmtStr &strReason )
+{
+	engine->ClientCmd_Unrestricted( "rd_add_index_to_name 0" );
+
+	static const char *const s_szNames[][2] =
+	{
+		{ "Player", "Player (2)" },
+		{ "a\"b\nc\x7F" "d", "a'b c d (2)" },
+		{ "abcdefghijklmnopqrstuvwxyz12345", "abcdefghijklmnopqrstuvwxyz1 (2)" },
+		{ "abcdefghijklmnopqrstuvwxyz\xC4\x8D" "123", "abcdefghijklmnopqrstuvwxyz (2)" },	// the letter doesn't fit whole
+	};
+	bool bPass = CountLocalPlayers() == 4;
+	for ( int i = 0; i < NELEMS( s_szNames ); i++ )
+	{
+		char szName[MAX_PLAYER_NAME_LENGTH];
+		RD_GetGuestName( s_szNames[i][0], 1, szName, sizeof( szName ) );
+		if ( !V_strcmp( szName, s_szNames[i][1] ) )
+			continue;
+		bPass = false;
+		strReason.AppendFormat( "\"%s\" (expected \"%s\"); ", szName, s_szNames[i][1] );
+	}
+
+	for ( int i = 1; i < 4; i++ )
+	{
+		bPass &= HasGuestName( i );
+		strReason.AppendFormat( "player %d has %s name; ", i + 1, HasGuestName( i ) ? "the right" : "a wrong" );
+	}
+	return bPass;
+}
+RD_SPLITSCREEN_CHECK( guestnames, ASW_GS_BRIEFING, &SetupGuestNames, 4.0f, &VerifyGuestNames );
+#else
+static CUtlString s_strChangedName;
+
+static void SetupGuestNames()
+{
+	s_strChangedName = "";
+	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+	{
+		CASW_Player *pPlayer = ToASW_Player( UTIL_PlayerByIndex( i ) );
+		if ( !pPlayer || !pPlayer->IsSplitScreenPlayer() )
+			continue;
+
+		// the client gives the guest the right name again
+		pPlayer->ChangeName( "ss \"a\"\nb" );
+		s_strChangedName = pPlayer->GetPlayerName();
+		return;
+	}
+}
+
+static bool VerifyGuestNames( CFmtStr &strReason )
+{
+	strReason.sprintf( "the changed name is <%s>", s_strChangedName.Get() );
+	return V_strstr( s_strChangedName, "ss 'a' b" ) != NULL;
+}
+RD_SPLITSCREEN_CHECK( guestnames, ASW_GS_BRIEFING, &SetupGuestNames, 4.0f, &VerifyGuestNames );
+#endif
+
+//-----------------------------------------------------------------------------
+// bounds: an index that no entity can have finds nothing, and the others still find their entity
+//-----------------------------------------------------------------------------
+static bool IsNetworkIndex( int iEntity )
+{
+	return iEntity >= 0 && iEntity < MAX_EDICTS;
+}
+
+static bool IsEntityIndex( int iEntity )
+{
+	return iEntity >= 0 && iEntity < NUM_ENT_ENTRIES;
+}
+
+#ifdef CLIENT_DLL
+static bool VerifyBounds( CFmtStr &strReason )
+{
+	CClientEntityList &list = ClientEntityList();
+	int nEntities = 0, nWrong = 0, nHandles = 0, nNetworkables = 0;
+	for ( int i = -4; i < NUM_ENT_ENTRIES + 4; i++ )
+	{
+		if ( IsNetworkIndex( i ) )
+			continue;
+		nEntities += !IsEntityIndex( i ) && list.GetBaseEntity( i );
+		nHandles += list.GetNetworkableHandle( i ).IsValid();
+		nNetworkables += list.GetClientNetworkable( i ) != NULL;
+	}
+
+	int nFound = 0, nClientOnly = 0;
+	for ( C_BaseEntity *pEnt = list.FirstBaseEntity(); pEnt; pEnt = list.NextBaseEntity( pEnt ) )
+	{
+		nFound++;
+		if ( !IsNetworkIndex( pEnt->entindex() ) )
+		{
+			// the sound system finds the entity in the same way
+			nClientOnly++;
+			nWrong += list.GetBaseEntity( pEnt->GetSoundSourceIndex() ) != pEnt;
+			continue;
+		}
+		nWrong += list.GetBaseEntity( pEnt->entindex() ) != pEnt || !list.GetNetworkableHandle( pEnt->entindex() ).IsValid() || !list.GetClientNetworkable( pEnt->entindex() );
+	}
+	strReason.sprintf( "bad indices found %d entities, %d handles, %d networkables; %d of %d good indices are wrong, %d of them are only on the client", nEntities, nHandles, nNetworkables, nWrong, nFound, nClientOnly );
+	return !nEntities && !nHandles && !nNetworkables && !nWrong && nClientOnly > 0 && nFound > nClientOnly;
+}
+#else
+static bool VerifyBounds( CFmtStr &strReason )
+{
+	int nInstances = 0, nEntities = 0, nHandles = 0;
+	for ( int i = -4; i < NUM_ENT_ENTRIES + 4; i++ )
+	{
+		if ( IsNetworkIndex( i ) )
+			continue;
+		nInstances += CBaseEntity::Instance( i ) != NULL;
+		nEntities += !IsEntityIndex( i ) && gEntList.LookupEntityByNetworkIndex( i );
+		nHandles += gEntList.GetNetworkableHandle( i ).IsValid();
+	}
+
+	int nFound = 0, nWrong = 0, nWeapons = 0;
+	for ( CBaseEntity *pEnt = gEntList.FirstEnt(); pEnt; pEnt = gEntList.NextEnt( pEnt ) )
+	{
+		if ( CBaseCombatCharacter *pCharacter = pEnt->MyCombatCharacterPointer() )
+			nWeapons += pCharacter->GetWeapon( -1 ) || pCharacter->GetWeapon( MAX_WEAPONS );
+		if ( !pEnt->edict() )
+			continue;
+		nFound++;
+		nWrong += CBaseEntity::Instance( pEnt->entindex() ) != pEnt || gEntList.LookupEntityByNetworkIndex( pEnt->entindex() ) != pEnt || !gEntList.GetNetworkableHandle( pEnt->entindex() ).IsValid();
+	}
+	strReason.sprintf( "bad indices found %d instances, %d entities, %d handles, %d weapons; %d of %d good indices are wrong", nInstances, nEntities, nHandles, nWeapons, nWrong, nFound );
+	return !nInstances && !nEntities && !nHandles && !nWeapons && !nWrong && nFound > 0 && CBaseEntity::Instance( 0 ) == GetWorldEntity();
+}
+#endif
+RD_SPLITSCREEN_CHECK( bounds, ASW_GS_INGAME, NULL, 2.0f, &VerifyBounds );
+
+//-----------------------------------------------------------------------------
+// badcommands: values that only a modified client sends don't get past the server, and a promotion always has an XP scale
+//-----------------------------------------------------------------------------
+#ifdef CLIENT_DLL
+static bool VerifyBadCommands( CFmtStr &strReason )
+{
+	// this is only in memory
+	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( 0 );
+	int iOldPromotion = pPlayer->m_iPromotion;
+	pPlayer->m_iPromotion = ASW_PROMOTION_CAP + 1;
+	int iHigh = pPlayer->GetPromotion();
+	pPlayer->m_iPromotion = -1;
+	int iLow = pPlayer->GetPromotion();
+	pPlayer->m_iPromotion = iOldPromotion;
+
+	strReason.sprintf( "promotions %d and -1 are used as %d and %d", ASW_PROMOTION_CAP + 1, iHigh, iLow );
+	return iHigh == ASW_PROMOTION_CAP && iLow == 0;
+}
+#else
+static int SendPromotion( CASW_Player *pPlayer, int iPromotion )
+{
+	KeyValues::AutoDelete pKV{ "XPUpdate" };
+	pKV->SetInt( "xp", pPlayer->GetExperience() );
+	pKV->SetInt( "pro", iPromotion );
+	ASWGameRules()->ClientCommandKeyValues( pPlayer->edict(), pKV );
+	return pPlayer->GetPromotion();
+}
+
+// is the server ready to receive this many bytes?
+static bool AcceptsInventoryCommand( CASW_Player *pPlayer, int nSize )
+{
+	const int iCommand = INT_MAX;
+	int nCommands = pPlayer->m_InventoryCommands.Count();
+
+	KeyValues::AutoDelete pInit{ "InvCmdInit" };
+	pInit->SetInt( "e", INVCMD_PLAYER_EQUIPS );
+	pInit->SetInt( "p", iCommand );
+	pInit->SetInt( "s", nSize );
+	for ( int i = 0; i < RD_NUM_STEAM_INVENTORY_EQUIP_SLOTS_PLAYER; i++ )
+	{
+		KeyValues *pArg = new KeyValues( "a" );
+		pArg->SetInt( NULL, -1 );
+		pInit->AddSubKey( pArg );
+	}
+	pPlayer->HandleInventoryCommandInit( pInit );
+	bool bAccepted = pPlayer->m_InventoryCommands.Count() > nCommands;
+
+	KeyValues::AutoDelete pAbort{ "InvCmdAbort" };
+	pAbort->SetInt( "p", iCommand );
+	pPlayer->HandleInventoryCommandAbort( pAbort );
+	return bAccepted;
+}
+
+static bool VerifyBadCommands( CFmtStr &strReason )
+{
+	CASW_Player *pPlayer = ToASW_Player( UTIL_PlayerByIndex( 1 ) );
+
+	int iOldPromotion = pPlayer->GetPromotion();
+	int iHigh = SendPromotion( pPlayer, ASW_PROMOTION_CAP + 1 );
+	int iLow = SendPromotion( pPlayer, -1 );
+	int iGood = SendPromotion( pPlayer, ASW_PROMOTION_CAP - 1 );
+	SendPromotion( pPlayer, iOldPromotion );
+	bool bPromotion = iHigh == ASW_PROMOTION_CAP && iLow == 0 && iGood == ASW_PROMOTION_CAP - 1;
+
+	bool bSmall = AcceptsInventoryCommand( pPlayer, 10000 );
+	bool bBig = AcceptsInventoryCommand( pPlayer, 65537 );
+
+	CUtlString strOldName = pPlayer->GetPlayerName();
+	pPlayer->SetPlayerName( "a\"b\nc" );
+	CUtlString strName = pPlayer->GetPlayerName();
+	pPlayer->SetPlayerName( strOldName );
+
+	// the slots after the marines are the objectives, and the last one is empty
+	int nMarines = ASWGameResource()->m_iNumMarinesSelected;
+	CCommand command;
+	command.Tokenize( CFmtStr( "cl_selectm 5 %d", ASW_MAX_MARINE_RESOURCES + ASW_MAX_OBJECTIVES - 1 ) );
+	pPlayer->ClientCommand( command );
+	int nAdded = ASWGameResource()->m_iNumMarinesSelected - nMarines;
+
+	strReason.sprintf( "promotions %d, -1 and %d became %d, %d and %d; 10000 bytes accepted %d, 65537 bytes accepted %d; the bad slot added %d marines; the name is <%s>",
+		ASW_PROMOTION_CAP + 1, ASW_PROMOTION_CAP - 1, iHigh, iLow, iGood, bSmall ? 1 : 0, bBig ? 1 : 0, nAdded, strName.Get() );
+	return bPromotion && bSmall && !bBig && !V_strcmp( strName, "a'b c" ) && !nAdded;
+}
+#endif
+RD_SPLITSCREEN_CHECK( badcommands, ASW_GS_BRIEFING, NULL, 1.0f, &VerifyBadCommands );
+
+//-----------------------------------------------------------------------------
+// rumble: an effect that finds no free channel is ignored. Without that, the game crashes here.
+//-----------------------------------------------------------------------------
+#ifdef CLIENT_DLL
+static bool VerifyRumble( CFmtStr &strReason )
+{
+	RumbleEffect( 0, RUMBLE_AR2, 0, RUMBLE_FLAG_LOOP );
+	RumbleEffect( 0, RUMBLE_AR2_ALT_FIRE, 0, RUMBLE_FLAG_LOOP );
+	RumbleEffect( 0, RUMBLE_JEEP_ENGINE_LOOP, 0, RUMBLE_FLAG_LOOP );
+	RumbleEffect( 0, RUMBLE_PISTOL, 0, RUMBLE_FLAG_RANDOM_AMPLITUDE );
+	StopAllRumbleEffects( 0 );
+	return true;
+}
+RD_SPLITSCREEN_CHECK( rumble, ASW_GS_BRIEFING, NULL, 1.0f, &VerifyRumble );
 #endif
 
 //-----------------------------------------------------------------------------

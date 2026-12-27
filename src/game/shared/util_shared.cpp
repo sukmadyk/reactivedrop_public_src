@@ -2091,3 +2091,14 @@ void UTIL_SafeUtf8Truncate(char* str, size_t max_size)
 	}
 	str[truncate_pos] = '\0'; // safe truncate
 }
+
+void UTIL_MakeNameCommandSafe( char *pszName )
+{
+	for ( char *p = pszName; *p; p++ )
+	{
+		if ( *p == '"' )
+			*p = '\'';
+		else if ( ( unsigned char )*p < ' ' || *p == 0x7F )
+			*p = ' ';
+	}
+}

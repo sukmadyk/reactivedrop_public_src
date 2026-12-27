@@ -787,6 +787,12 @@ bool CASW_Player::ClientCommand( const CCommand &args )
 
 				int iRosterIndex = clamp(atoi( args[1] ), 0, ASW_NUM_MARINE_PROFILES-1);
 				int nPreferredSlot = atoi( args[2] );
+				if ( nPreferredSlot < -1 || nPreferredSlot >= ASW_MAX_MARINE_RESOURCES )	// -1 is any free slot
+				{
+					Warning( "Player %s sent bad cl_selectm command\n", GetASWNetworkID() );
+					return false;
+				}
+
 				if (CASW_Marine_Resource *pMR = ASWGameRules()->RosterSelect( this, iRosterIndex, nPreferredSlot ) )
 				{
 					// did they specify a previous inventory selection too?
@@ -2598,14 +2604,16 @@ void CASW_Player::ChangeName( const char *pszNewName )
 	// make sure name is not too long
 	char trimmedName[MAX_PLAYER_NAME_LENGTH];
 	Q_strncpy( trimmedName, pszNewName, sizeof( trimmedName ) );
+	UTIL_MakeNameCommandSafe( trimmedName );
 
 	const char *pszOldName = GetPlayerName();
 
-	bool bShouldFireEvent = true;
+	// the client can keep sending a name that was already changed here
+	bool bShouldFireEvent = V_strcmp( pszOldName, trimmedName ) != 0;
 	if (rd_add_index_to_name.GetBool())
 	{
 		char tempName[MAX_PLAYER_NAME_LENGTH];
-		V_snprintf(tempName, sizeof(tempName) - 1, "%d-%s", ENTINDEX(edict()), pszNewName);
+		V_snprintf(tempName, sizeof(tempName) - 1, "%d-%s", ENTINDEX(edict()), trimmedName);
 		UTIL_SafeUtf8Truncate(tempName, sizeof(tempName));
 		if (V_strncmp(pszOldName, tempName, sizeof(tempName)) == 0)
 		{

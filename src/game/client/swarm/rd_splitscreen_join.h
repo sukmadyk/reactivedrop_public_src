@@ -10,6 +10,9 @@ class IMatchSession;
 void RD_StartSession( IMatchSession *pSession );
 
 #ifdef RD_SPLITSCREEN_ENABLED
+// "name (2)" for the second player, with a shorter name if it doesn't fit. Can be used in a console command.
+void RD_GetGuestName( const char *pszFirstName, int nSlot, char *pszName, int nNameSize );
+
 // Local co-op: up to 4 players on one computer.
 class CRD_SplitScreen_Join : public CAutoGameSystemPerFrame
 {

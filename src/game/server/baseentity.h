@@ -2444,7 +2444,9 @@ inline CBaseEntity *CBaseEntity::Instance( edict_t *pent )
 
 inline CBaseEntity* CBaseEntity::Instance( int iEnt )
 {
-	return Instance( INDEXENT( iEnt ) );
+	// without an edict, the other overload returns the world
+	edict_t *pEdict = INDEXENT( iEnt );
+	return pEdict ? Instance( pEdict ) : NULL;
 }
 
 inline int CBaseEntity::GetWaterLevel() const

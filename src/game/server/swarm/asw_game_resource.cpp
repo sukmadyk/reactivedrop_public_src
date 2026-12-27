@@ -268,6 +268,9 @@ bool CASW_Game_Resource::AddMarineResource( CASW_Marine_Resource *m, int nPrefer
 {
 	if ( nPreferredSlot != -1 )
 	{
+		if ( nPreferredSlot < 0 || nPreferredSlot >= ASW_MAX_MARINE_RESOURCES )
+			return false;
+
 		CASW_Marine_Resource *pExisting = static_cast< CASW_Marine_Resource * >( m_MarineResources[nPreferredSlot].Get() );
 		if ( pExisting != NULL )
 		{

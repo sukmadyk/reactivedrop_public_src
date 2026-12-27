@@ -129,8 +129,7 @@ inline int CBaseEntityList::GetEntInfoIndex( const CEntInfo *pEntInfo ) const
 
 inline CBaseHandle CBaseEntityList::GetNetworkableHandle( int iEntity ) const
 {
-	Assert( iEntity >= 0 && iEntity < MAX_EDICTS );
-	if ( m_EntPtrArray[iEntity].m_pEntity )
+	if ( iEntity >= 0 && iEntity < MAX_EDICTS && m_EntPtrArray[iEntity].m_pEntity )
 		return CBaseHandle( iEntity, m_EntPtrArray[iEntity].m_SerialNumber );
 	else
 		return CBaseHandle();
@@ -161,11 +160,11 @@ inline IHandleEntity* CBaseEntityList::LookupEntity( const CBaseHandle &handle )
 
 inline IHandleEntity* CBaseEntityList::LookupEntityByNetworkIndex( int edictIndex ) const
 {
-	// (Legacy support).
-	if ( edictIndex < 0 )
+	// (Legacy support). Entities that aren't networked have to be found too: the sound system gets them
+	// from C_BaseEntity::GetSoundSourceIndex().
+	if ( edictIndex < 0 || edictIndex >= NUM_ENT_ENTRIES )
 		return NULL;
 
-	Assert( edictIndex < NUM_ENT_ENTRIES );
 	return (IHandleEntity*)m_EntPtrArray[edictIndex].m_pEntity;
 }
 

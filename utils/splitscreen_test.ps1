@@ -26,6 +26,9 @@ $ErrorActionPreference = 'Stop'
 $Checks = @(
 	@{ Name = 'selftest_pass'; Server = $true; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'selftest_fail'; Server = $true; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map'; ShouldFail = $true }
+	@{ Name = 'bounds'; Server = $true; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'badcommands'; Server = $true; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'rumble'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'guestdata'; Server = $true; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'mouse'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'mouse_split'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
@@ -57,6 +60,7 @@ $Checks = @(
 	@{ Name = 'session'; Server = $true; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'prompt_full'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'guests'; Server = $true; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'guestnames'; Server = $true; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'assign'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'prompt_join'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'join'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }

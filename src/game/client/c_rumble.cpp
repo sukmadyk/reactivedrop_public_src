@@ -554,6 +554,10 @@ void CRumbleEffects::StartEffect( int userID, unsigned char effectIndex, unsigne
 		return;
 	}
 
+	// the index comes from the server
+	if( effectIndex >= NUM_RUMBLE_EFFECTS )
+		return;
+
 	if( rumbleFlags & RUMBLE_FLAG_STOP )
 	{
 		StopEffect( userID, effectIndex );
@@ -616,7 +620,8 @@ void CRumbleEffects::StartEffect( int userID, unsigned char effectIndex, unsigne
 		}
 	}
 
-	if( (rumbleFlags & RUMBLE_FLAG_RANDOM_AMPLITUDE) )
+	// there is no channel if looping effects use all of them
+	if( pChannel && (rumbleFlags & RUMBLE_FLAG_RANDOM_AMPLITUDE) )
 	{
 		pChannel->scale = random->RandomFloat( 0.1f, 1.0f );
 	}
