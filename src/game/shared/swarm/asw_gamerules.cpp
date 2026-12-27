@@ -7209,7 +7209,7 @@ void CAlienSwarm::ClientCommandKeyValues( edict_t *pEntity, KeyValues *pKeyValue
 	if ( FStrEq( szCommand, "XPUpdate" ) )
 	{
 		pPlayer->SetNetworkedExperience( pKeyValues->GetInt( "xp" ) );
-		pPlayer->SetNetworkedPromotion( pKeyValues->GetInt( "pro" ) );
+		pPlayer->SetNetworkedPromotion( clamp( pKeyValues->GetInt( "pro" ), 0, ASW_PROMOTION_CAP ) );
 	}
 	else if ( FStrEq( szCommand, "InvCmdInit" ) )
 	{

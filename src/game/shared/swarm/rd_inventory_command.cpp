@@ -506,8 +506,6 @@ static bool PreValidateInventoryCommand( CASW_Player *pPlayer, EInventoryCommand
 			Warning( "Player %s sent invalid InvCmdInit - wrong number of args for command type %d (%d, expecting %d).\n", pPlayer->GetASWNetworkID(), eCmd, args.Count(), iArgsAreIndices + iArgsAreIndicesSkip );
 			return false;
 		}
-
-		nSize = MIN( nSize, 2048u * iArgsAreIndices );
 	}
 
 	if ( nSize > nMaxSize )

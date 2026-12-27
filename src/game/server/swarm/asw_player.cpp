@@ -787,6 +787,12 @@ bool CASW_Player::ClientCommand( const CCommand &args )
 
 				int iRosterIndex = clamp(atoi( args[1] ), 0, ASW_NUM_MARINE_PROFILES-1);
 				int nPreferredSlot = atoi( args[2] );
+				if ( nPreferredSlot < -1 || nPreferredSlot >= ASW_MAX_MARINE_RESOURCES )	// -1 is any free slot
+				{
+					Warning( "Player %s sent bad cl_selectm command\n", GetASWNetworkID() );
+					return false;
+				}
+
 				if (CASW_Marine_Resource *pMR = ASWGameRules()->RosterSelect( this, iRosterIndex, nPreferredSlot ) )
 				{
 					// did they specify a previous inventory selection too?

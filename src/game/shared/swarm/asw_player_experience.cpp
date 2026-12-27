@@ -969,18 +969,19 @@ int CASW_Player::GetPromotion()
 #endif
 
 #ifdef USE_XP_FROM_STEAM
-	return m_iPromotion;		// stat taken from steam stats
+	int iPromotion = m_iPromotion;		// stat taken from steam stats
 #else
-
+	int iPromotion = m_iNetworkedPromotion.Get();	// XP networked down from the server
 #ifdef CLIENT_DLL
 	if ( IsLocalPlayer() )
 	{
-		return m_iPromotion;	// XP read from medal store
+		iPromotion = m_iPromotion;	// XP read from medal store
 	}
 #endif
-	return m_iNetworkedPromotion.Get();	// XP networked down from the server
-
 #endif
+
+	// callers use this as an index into g_flPromotionXPScale
+	return clamp( iPromotion, 0, ASW_PROMOTION_CAP );
 }
 
 #ifdef CLIENT_DLL

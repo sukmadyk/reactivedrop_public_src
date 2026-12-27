@@ -27,6 +27,8 @@ $Checks = @(
 	@{ Name = 'selftest_pass'; Server = $true; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'selftest_fail'; Server = $true; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map'; ShouldFail = $true }
 	@{ Name = 'bounds'; Server = $true; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'badcommands'; Server = $true; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'rumble'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'guestdata'; Server = $true; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'mouse'; Players = 1; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'mouse_split'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }

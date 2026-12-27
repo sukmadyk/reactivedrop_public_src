@@ -68,6 +68,8 @@
 #include "vgui/asw_mission_chooser_frame.h"
 #include <vgui/IInputInternal.h>
 #include <vgui/IVGui.h>
+#include "c_rumble.h"
+#include "rumble_shared.h"
 #else
 #include "asw_inhabitable_npc.h"
 #include "asw_player.h"
@@ -76,6 +78,7 @@
 #include "asw_marine.h"
 #include "asw_marine_resource.h"
 #include "world.h"
+#include "rd_inventory_command.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -3538,6 +3541,108 @@ static bool VerifyBounds( CFmtStr &strReason )
 }
 #endif
 RD_SPLITSCREEN_CHECK( bounds, ASW_GS_INGAME, NULL, 2.0f, &VerifyBounds );
+
+//-----------------------------------------------------------------------------
+// badcommands: values that only a modified client sends don't get past the server, and a promotion always has an XP scale
+//-----------------------------------------------------------------------------
+#ifdef CLIENT_DLL
+static bool VerifyBadCommands( CFmtStr &strReason )
+{
+	// this is only in memory
+	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( 0 );
+	int iOldPromotion = pPlayer->m_iPromotion;
+	pPlayer->m_iPromotion = ASW_PROMOTION_CAP + 1;
+	int iHigh = pPlayer->GetPromotion();
+	pPlayer->m_iPromotion = -1;
+	int iLow = pPlayer->GetPromotion();
+	pPlayer->m_iPromotion = iOldPromotion;
+
+	strReason.sprintf( "promotions %d and -1 are used as %d and %d", ASW_PROMOTION_CAP + 1, iHigh, iLow );
+	return iHigh == ASW_PROMOTION_CAP && iLow == 0;
+}
+#else
+static int SendPromotion( CASW_Player *pPlayer, int iPromotion )
+{
+	KeyValues::AutoDelete pKV{ "XPUpdate" };
+	pKV->SetInt( "xp", pPlayer->GetExperience() );
+	pKV->SetInt( "pro", iPromotion );
+	ASWGameRules()->ClientCommandKeyValues( pPlayer->edict(), pKV );
+	return pPlayer->GetPromotion();
+}
+
+// is the server ready to receive this many bytes?
+static bool AcceptsInventoryCommand( CASW_Player *pPlayer, int nSize )
+{
+	const int iCommand = INT_MAX;
+	int nCommands = pPlayer->m_InventoryCommands.Count();
+
+	KeyValues::AutoDelete pInit{ "InvCmdInit" };
+	pInit->SetInt( "e", INVCMD_PLAYER_EQUIPS );
+	pInit->SetInt( "p", iCommand );
+	pInit->SetInt( "s", nSize );
+	for ( int i = 0; i < RD_NUM_STEAM_INVENTORY_EQUIP_SLOTS_PLAYER; i++ )
+	{
+		KeyValues *pArg = new KeyValues( "a" );
+		pArg->SetInt( NULL, -1 );
+		pInit->AddSubKey( pArg );
+	}
+	pPlayer->HandleInventoryCommandInit( pInit );
+	bool bAccepted = pPlayer->m_InventoryCommands.Count() > nCommands;
+
+	KeyValues::AutoDelete pAbort{ "InvCmdAbort" };
+	pAbort->SetInt( "p", iCommand );
+	pPlayer->HandleInventoryCommandAbort( pAbort );
+	return bAccepted;
+}
+
+static bool VerifyBadCommands( CFmtStr &strReason )
+{
+	CASW_Player *pPlayer = ToASW_Player( UTIL_PlayerByIndex( 1 ) );
+
+	int iOldPromotion = pPlayer->GetPromotion();
+	int iHigh = SendPromotion( pPlayer, ASW_PROMOTION_CAP + 1 );
+	int iLow = SendPromotion( pPlayer, -1 );
+	int iGood = SendPromotion( pPlayer, ASW_PROMOTION_CAP - 1 );
+	SendPromotion( pPlayer, iOldPromotion );
+	bool bPromotion = iHigh == ASW_PROMOTION_CAP && iLow == 0 && iGood == ASW_PROMOTION_CAP - 1;
+
+	bool bSmall = AcceptsInventoryCommand( pPlayer, 10000 );
+	bool bBig = AcceptsInventoryCommand( pPlayer, 65537 );
+
+	CUtlString strOldName = pPlayer->GetPlayerName();
+	pPlayer->SetPlayerName( "a\"b\nc" );
+	CUtlString strName = pPlayer->GetPlayerName();
+	pPlayer->SetPlayerName( strOldName );
+
+	// the slots after the marines are the objectives, and the last one is empty
+	int nMarines = ASWGameResource()->m_iNumMarinesSelected;
+	CCommand command;
+	command.Tokenize( CFmtStr( "cl_selectm 5 %d", ASW_MAX_MARINE_RESOURCES + ASW_MAX_OBJECTIVES - 1 ) );
+	pPlayer->ClientCommand( command );
+	int nAdded = ASWGameResource()->m_iNumMarinesSelected - nMarines;
+
+	strReason.sprintf( "promotions %d, -1 and %d became %d, %d and %d; 10000 bytes accepted %d, 65537 bytes accepted %d; the bad slot added %d marines; the name is <%s>",
+		ASW_PROMOTION_CAP + 1, ASW_PROMOTION_CAP - 1, iHigh, iLow, iGood, bSmall ? 1 : 0, bBig ? 1 : 0, nAdded, strName.Get() );
+	return bPromotion && bSmall && !bBig && !V_strcmp( strName, "a'b c" ) && !nAdded;
+}
+#endif
+RD_SPLITSCREEN_CHECK( badcommands, ASW_GS_BRIEFING, NULL, 1.0f, &VerifyBadCommands );
+
+//-----------------------------------------------------------------------------
+// rumble: an effect that finds no free channel is ignored. Without that, the game crashes here.
+//-----------------------------------------------------------------------------
+#ifdef CLIENT_DLL
+static bool VerifyRumble( CFmtStr &strReason )
+{
+	RumbleEffect( 0, RUMBLE_AR2, 0, RUMBLE_FLAG_LOOP );
+	RumbleEffect( 0, RUMBLE_AR2_ALT_FIRE, 0, RUMBLE_FLAG_LOOP );
+	RumbleEffect( 0, RUMBLE_JEEP_ENGINE_LOOP, 0, RUMBLE_FLAG_LOOP );
+	RumbleEffect( 0, RUMBLE_PISTOL, 0, RUMBLE_FLAG_RANDOM_AMPLITUDE );
+	StopAllRumbleEffects( 0 );
+	return true;
+}
+RD_SPLITSCREEN_CHECK( rumble, ASW_GS_BRIEFING, NULL, 1.0f, &VerifyRumble );
+#endif
 
 //-----------------------------------------------------------------------------
 // fade: a ceiling is only transparent for the player who is under it

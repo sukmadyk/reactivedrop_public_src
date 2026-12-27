@@ -8796,6 +8796,9 @@ void CBasePlayer::SetPlayerName( const char *name )
 		{
 			Q_strncpy(m_szNetname, name, sizeof(m_szNetname));
 		}
+
+		// the name comes from the client, and goes into the log and into console commands
+		UTIL_MakeNameCommandSafe( m_szNetname );
 	}
 }
 
