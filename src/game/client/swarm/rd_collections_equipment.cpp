@@ -119,6 +119,7 @@ CRD_Collection_Tab_Equipment::CRD_Collection_Tab_Equipment( TabbedGridDetails *p
 
 	m_pBriefing = NULL;
 	m_nLobbySlot = -1;
+	m_nOpenSlot = parent->m_nOpenSlot;
 
 	for ( int i = 0; i < NELEMS( m_nSkillValue ); i++ )
 	{
@@ -128,11 +129,16 @@ CRD_Collection_Tab_Equipment::CRD_Collection_Tab_Equipment( TabbedGridDetails *p
 	}
 }
 
+// the last window in which each player chooses a weapon
+static CRD_Collection_Tab_Equipment *s_pChoosingTab[MAX_SPLITSCREEN_PLAYERS];
+
 CRD_Collection_Tab_Equipment::~CRD_Collection_Tab_Equipment()
 {
-	RD_SPLITSCREEN_PANEL_GUARD();
-	if ( m_pBriefing )
+	// the window is already without a parent, so it can't tell whose it is
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( m_nOpenSlot );
+	if ( m_pBriefing && s_pChoosingTab[m_nOpenSlot] == this )
 	{
+		s_pChoosingTab[m_nOpenSlot] = NULL;
 		m_pBriefing->SetChangingWeaponSlot( -1, 0 );
 	}
 }
@@ -247,6 +253,7 @@ void CRD_Collection_Tab_Equipment::SetBriefing( IBriefing *pBriefing, int nLobby
 
 	m_pBriefing = pBriefing;
 	m_nLobbySlot = nLobbySlot;
+	s_pChoosingTab[m_nOpenSlot] = this;
 
 	m_pBriefing->SetChangingWeaponSlot( m_nLobbySlot, 2 + m_nInventorySlot );
 }

@@ -25,9 +25,11 @@ namespace BaseModUI
 		int m_nOpenSlot;
 		vgui::PHandle m_hFocusBefore;
 		bool m_bBackButtonMoved;
+		bool m_bAddToControllerFocus;	// there is something new for the controller focus
 
 		virtual void ApplySchemeSettings( vgui::IScheme *pScheme ) override;
 		virtual void PerformLayout() override;
+		virtual void OnThink() override;
 		virtual void OnMouseWheeled( int delta ) override;
 		MESSAGE_FUNC_INT( OnSliderMoved, "ScrollBarSliderMoved", position );
 		virtual void OnCommand( const char *command ) override;
@@ -46,6 +48,8 @@ namespace BaseModUI
 		void SetOverridePanel( vgui::Panel *pPanel );
 		void UseCombinedGrid();
 		bool UsesControllerFocus();	// a guest has it open, who has no keyboard focus
+		bool CanTakeControllerFocus();	// not while the guest answers a question above the window or the menu of the game is open
+		vgui::Panel *GetControllerFocusTarget();	// what the guest would use now
 
 		CNB_Header_Footer *m_pHeaderFooter;
 		CNB_Button *m_pBackButton;
