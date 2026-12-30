@@ -23,12 +23,15 @@ namespace BaseModUI
 		~TabbedGridDetails();
 
 		int m_nOpenSlot;
+		vgui::PHandle m_hFocusBefore;
+		bool m_bBackButtonMoved;
 
 		virtual void ApplySchemeSettings( vgui::IScheme *pScheme ) override;
 		virtual void PerformLayout() override;
 		virtual void OnMouseWheeled( int delta ) override;
 		MESSAGE_FUNC_INT( OnSliderMoved, "ScrollBarSliderMoved", position );
 		virtual void OnCommand( const char *command ) override;
+		virtual bool IsKeyBoardInputEnabled() override;
 		virtual void OnKeyCodeTyped( vgui::KeyCode keycode ) override;
 		virtual void OnKeyCodePressed( vgui::KeyCode keycode ) override;
 		virtual void SetTitle( const char *title, bool surfaceTitle ) override;
@@ -42,6 +45,7 @@ namespace BaseModUI
 		void ActivateTab( TGD_Tab *pTab );
 		void SetOverridePanel( vgui::Panel *pPanel );
 		void UseCombinedGrid();
+		bool UsesControllerFocus();	// a guest has it open, who has no keyboard focus
 
 		CNB_Header_Footer *m_pHeaderFooter;
 		CNB_Button *m_pBackButton;

@@ -84,6 +84,7 @@ public:
 	void SetControllerMode(bool b) { m_bControllerMode = b; }
 	bool IsControllerMode() { return m_bControllerMode; }
 	bool IsInGame();
+	bool IsDirection( ButtonCode_t keynum ) { return keynum == m_KeyNum[JF_KEY_UP] || keynum == m_KeyNum[JF_KEY_DOWN] || keynum == m_KeyNum[JF_KEY_LEFT] || keynum == m_KeyNum[JF_KEY_RIGHT]; }
 	bool HasAnyPanel() { return m_FocusAreas.Count() != 0; }
 
 	// checks a panel and all its parents are visible

@@ -130,6 +130,7 @@ CRD_Collection_Tab_Equipment::CRD_Collection_Tab_Equipment( TabbedGridDetails *p
 
 CRD_Collection_Tab_Equipment::~CRD_Collection_Tab_Equipment()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( m_pBriefing )
 	{
 		m_pBriefing->SetChangingWeaponSlot( -1, 0 );
@@ -267,6 +268,7 @@ CRD_Collection_Details_Equipment::CRD_Collection_Details_Equipment( CRD_Collecti
 
 void CRD_Collection_Details_Equipment::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	LoadControlSettings( "Resource/UI/CollectionDetailsEquipment.res" );
 
 	BaseClass::ApplySchemeSettings( pScheme );
@@ -432,6 +434,7 @@ void CRD_Collection_Details_Equipment::DisplayEntry( TGD_Entry *pEntry )
 
 void CRD_Collection_Details_Equipment::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	if ( rd_swarmopedia_global_stat_window_days.GetInt() >= 0 )
@@ -471,6 +474,7 @@ CRD_Collection_Entry_Equipment::CRD_Collection_Entry_Equipment( TGD_Grid *parent
 
 void CRD_Collection_Entry_Equipment::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::ApplySchemeSettings( pScheme );
 
 	m_hButtonFont = pScheme->GetFont( "GameUIButtonsTiny", true );
@@ -591,6 +595,7 @@ void CRD_Collection_Entry_Equipment::ApplySchemeSettings( vgui::IScheme *pScheme
 
 void CRD_Collection_Entry_Equipment::OnKeyCodePressed( vgui::KeyCode keycode )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !m_pInfoButton->IsVisible() )
 	{
 		BaseClass::OnKeyCodePressed( keycode );
@@ -621,6 +626,7 @@ void CRD_Collection_Entry_Equipment::OnKeyCodePressed( vgui::KeyCode keycode )
 
 void CRD_Collection_Entry_Equipment::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !V_strcmp( command, "ShowInfo" ) )
 	{
 		m_bNoDirectEquip = true;
@@ -634,6 +640,7 @@ void CRD_Collection_Entry_Equipment::OnCommand( const char *command )
 
 void CRD_Collection_Entry_Equipment::OnThink()
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	BaseClass::OnThink();
 
 	m_pInfoButton->SetEnabled( IsCursorOver() || m_pFocusHolder->HasFocus() );
@@ -739,6 +746,7 @@ CRD_Equipment_WeaponFact::~CRD_Equipment_WeaponFact()
 
 void CRD_Equipment_WeaponFact::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	LoadControlSettings( "Resource/UI/CollectionPanelEquipmentWeaponFact.res" );
 
 	BaseClass::ApplySchemeSettings( pScheme );
@@ -1105,6 +1113,7 @@ void CRD_Equipment_WeaponFact::OnThink()
 
 void CRD_Equipment_WeaponFact::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( !V_strcmp( command, "SkillCycle" ) )
 	{
 		BaseModUI::CBaseModPanel::GetSingleton().PlayUISound( BaseModUI::UISOUND_ACCEPT );
@@ -1137,6 +1146,7 @@ CRD_Collection_Panel_Equipment::CRD_Collection_Panel_Equipment( vgui::Panel *par
 
 void CRD_Collection_Panel_Equipment::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	LoadControlSettings( "Resource/UI/CollectionPanelEquipment.res" );
 
 	BaseClass::ApplySchemeSettings( pScheme );
@@ -1182,6 +1192,7 @@ void CRD_Collection_Panel_Equipment::ApplySchemeSettings( vgui::IScheme *pScheme
 
 void CRD_Collection_Panel_Equipment::OnCommand( const char *command )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	if ( FStrEq( command, "AcceptEquip" ) )
 	{
 		const RD_Swarmopedia::Weapon *pWeapon = RD_Swarmopedia::FindWeapon( m_iEquipIndex, m_bExtra );
@@ -1231,6 +1242,7 @@ void CRD_Collection_Panel_Equipment::OnCommand( const char *command )
 
 void CRD_Collection_Panel_Equipment::OnKeyCodePressed( vgui::KeyCode keycode )
 {
+	RD_SPLITSCREEN_PANEL_GUARD();
 	int lastUser = GetJoystickForCode( keycode );
 	BaseModUI::CBaseModPanel::GetSingleton().SetLastActiveUserId( lastUser );
 

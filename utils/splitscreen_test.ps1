@@ -84,6 +84,7 @@ $Checks = @(
 	@{ Name = 'padready'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'lostinbriefing'; Players = 2; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'forceready'; Server = $true; Players = 2; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'pickweapon'; Players = 4; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	# players join and leave in the next ones
 	@{ Name = 'leavesounds'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'leavewindows'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
