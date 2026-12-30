@@ -35,6 +35,7 @@ $Checks = @(
 	@{ Name = 'gamepad'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'aim'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'autoaim'; Server = $true; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'farenemies'; Server = $true; Players = 4; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'view'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'focus'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'briefing'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }

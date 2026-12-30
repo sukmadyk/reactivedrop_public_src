@@ -69,6 +69,7 @@
 #include <vgui/IInputInternal.h>
 #include <vgui/IVGui.h>
 #include "c_rumble.h"
+#include "c_asw_alien.h"
 #include "rumble_shared.h"
 #else
 #include "asw_inhabitable_npc.h"
@@ -2014,6 +2015,78 @@ static bool VerifyNoCommander( CFmtStr &strReason )
 	return bInhabited && bDead;
 }
 RD_SPLITSCREEN_CHECK( nocommander, ASW_GS_INGAME, NULL, 0.5f, &VerifyNoCommander );
+
+//-----------------------------------------------------------------------------
+// farenemies: the client gets the enemies near every local player, also when the players are in different parts of the map
+//-----------------------------------------------------------------------------
+static EHANDLE s_hFarDrones[MAX_SPLITSCREEN_PLAYERS];
+
+static bool IsInPVSOf( const Vector &vecFrom, const Vector &vecPosition )
+{
+	byte pvs[MAX_MAP_CLUSTERS / 8];
+	engine->GetPVSForCluster( engine->GetClusterForOrigin( vecFrom ), sizeof( pvs ), pvs );
+	return engine->CheckOriginInPVS( vecPosition, pvs, sizeof( pvs ) );
+}
+
+static void SetupFarEnemies()
+{
+	CASW_Marine *pFirst = GetTestMarine( 0 );
+	for ( int n = 1; n < MAX_SPLITSCREEN_PLAYERS; n++ )
+	{
+		s_hFarDrones[n] = NULL;
+		CASW_Marine *pMarine = GetTestMarine( n );
+		if ( !pFirst || !pMarine )
+			continue;
+
+		// each guest goes to a place that the first player can't see, away from the other guests
+		CBaseEntity *pSpot = NULL;
+		while ( ( pSpot = gEntList.FindEntityByClassname( pSpot, "asw_spawner" ) ) != NULL )
+		{
+			bool bUsable = !IsInPVSOf( pFirst->WorldSpaceCenter(), pSpot->GetAbsOrigin() + Vector( 0, 0, 40 ) );
+			for ( int i = 1; i < n && bUsable; i++ )
+				bUsable = !GetTestMarine( i ) || GetTestMarine( i )->GetAbsOrigin().DistTo( pSpot->GetAbsOrigin() ) > 600.0f;
+			if ( !bUsable )
+				continue;
+
+			// there has to be room for both of them
+			trace_t tr;
+			Vector vecStart = pSpot->GetAbsOrigin() + Vector( 0, 0, 10 );
+			UTIL_TraceHull( vecStart, vecStart + Vector( 70, 0, 0 ), Vector( -35, -35, 0 ), Vector( 35, 35, 75 ), MASK_NPCSOLID, NULL, COLLISION_GROUP_NONE, &tr );
+			if ( !tr.startsolid && tr.fraction == 1.0f )
+				break;
+		}
+		if ( !pSpot )
+			break;
+
+		Vector vecPosition = pSpot->GetAbsOrigin() + Vector( 0, 0, 10 );
+		pMarine->Teleport( &vecPosition, NULL, &vec3_origin );
+		CBaseEntity *pDrone = CreateEntityByName( "asw_drone" );
+		if ( !pDrone )
+			continue;
+		pDrone->SetAbsOrigin( vecPosition + Vector( 70, 0, 0 ) );
+		DispatchSpawn( pDrone );
+		pDrone->SetMoveType( MOVETYPE_NONE );
+		s_hFarDrones[n] = pDrone;
+	}
+}
+
+static bool VerifyFarEnemies( CFmtStr &strReason )
+{
+	int nReady = 0;
+	for ( int n = 1; n < MAX_SPLITSCREEN_PLAYERS; n++ )
+	{
+		CASW_Marine *pMarine = GetTestMarine( n );
+		if ( s_hFarDrones[n].Get() && s_hFarDrones[n]->IsAlive() && pMarine )
+		{
+			nReady++;
+			strReason.AppendFormat( "drone %d at %.0f units from player %d, ", s_hFarDrones[n]->entindex(), s_hFarDrones[n]->GetAbsOrigin().DistTo( pMarine->GetAbsOrigin() ), n + 1 );
+		}
+	}
+	strReason.AppendFormat( "%d of 3 drones", nReady );
+	Msg( "[SS] farenemies server: %s\n", strReason.Access() );
+	return nReady == 3;
+}
+RD_SPLITSCREEN_CHECK( farenemies, ASW_GS_INGAME, &SetupFarEnemies, 2.5f, &VerifyFarEnemies );
 
 static CASW_Button_Area *s_pHackedButton = NULL;
 
@@ -4408,4 +4481,28 @@ static bool VerifyMultiplayer( CFmtStr &strReason )
 }
 RD_SPLITSCREEN_CHECK( multiplayer, ASW_GS_BRIEFING, &SetupMultiplayer, 6.0f, &VerifyMultiplayer );
 #endif
+#endif
+
+#if defined( RD_SPLITSCREEN_ENABLED ) && defined( CLIENT_DLL )
+static bool VerifyFarEnemies( CFmtStr &strReason )
+{
+	bool bAll = true;
+	for ( int n = 1; n < MAX_SPLITSCREEN_PLAYERS; n++ )
+	{
+		C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( n );
+		C_ASW_Inhabitable_NPC *pNPC = pPlayer ? pPlayer->GetNPC() : NULL;
+		int nNear = 0;
+		for ( int i = 0; pNPC && i <= ClientEntityList().GetHighestEntityIndex(); i++ )
+		{
+			C_ASW_Alien *pAlien = dynamic_cast<C_ASW_Alien *>( C_BaseEntity::Instance( i ) );
+			if ( pAlien && !pAlien->IsDormant() && pAlien->GetAbsOrigin().DistTo( pNPC->GetAbsOrigin() ) < 250.0f )
+				nNear++;
+		}
+		strReason.AppendFormat( "%splayer %d has %d enemies nearby", n > 1 ? ", " : "", n + 1, nNear );
+		bAll = bAll && nNear > 0;
+	}
+	Msg( "[SS] farenemies client: %s\n", strReason.Access() );
+	return bAll;
+}
+RD_SPLITSCREEN_CHECK( farenemies, ASW_GS_INGAME, NULL, 2.3f, &VerifyFarEnemies );
 #endif
