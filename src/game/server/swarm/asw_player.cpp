@@ -3340,6 +3340,22 @@ void CASW_Player::SetupVisibility( CBaseEntity *pViewEntity, unsigned char *pvs,
 		BaseClass::SetupVisibility( pViewEntity, pvs, pvssize );
 	}
 
+#ifdef RD_SPLITSCREEN_ENABLED
+	// Guests share the connection of the first player, so it has to carry everything near their marines too.
+	if ( !IsSplitScreenPlayer() )
+	{
+		for ( int i = 1; i < MAX_SPLITSCREEN_PLAYERS; i++ )
+		{
+			CASW_Player *pGuest = ToASW_Player( GetContainingEntity( engine->GetSplitScreenPlayerForEdict( entindex(), i ) ) );
+			CASW_Inhabitable_NPC *pGuestNPC = pGuest ? pGuest->GetViewNPC() : NULL;
+			if ( pGuestNPC && pGuestNPC != pNPC )
+			{
+				SetupVisibilityForNPC( pViewEntity, pvs, pvssize, pGuestNPC );
+			}
+		}
+	}
+#endif
+
 	CASW_Game_Resource *pGameResource = ASWGameResource();
 	if ( rd_force_all_marines_in_pvs.GetBool() && pGameResource )
 	{

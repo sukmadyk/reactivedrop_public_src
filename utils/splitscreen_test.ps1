@@ -35,6 +35,7 @@ $Checks = @(
 	@{ Name = 'gamepad'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'aim'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'autoaim'; Server = $true; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
+	@{ Name = 'farenemies'; Server = $true; Players = 4; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'view'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'focus'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
 	@{ Name = 'briefing'; Players = 4; Map = 'asi-jac1-landingbay_01'; Start = 'map' }
@@ -83,6 +84,11 @@ $Checks = @(
 	@{ Name = 'padready'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'lostinbriefing'; Players = 2; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'forceready'; Server = $true; Players = 2; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'pickweapon'; Players = 4; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'pickmark'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'pickmenu'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'picksection'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
+	@{ Name = 'pickreopen'; Players = 4; Alone = $true; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	# players join and leave in the next ones
 	@{ Name = 'leavesounds'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }
 	@{ Name = 'leavewindows'; Players = 2; Map = 'asi-jac1-landingbay_01'; Start = 'localcoop' }

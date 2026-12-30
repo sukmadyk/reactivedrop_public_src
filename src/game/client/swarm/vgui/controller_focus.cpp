@@ -490,6 +490,8 @@ void CControllerFocus::UpdateMenuNavigation()
 		Assert( m_FocusAreas[i].hPanel );
 		if ( !m_FocusAreas[i].hPanel )
 		{
+			if ( m_FocusAreas[i].bModal )
+				m_iModal--;
 			m_FocusAreas.Remove( i );
 		}
 	}

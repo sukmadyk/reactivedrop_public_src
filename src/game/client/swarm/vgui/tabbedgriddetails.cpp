@@ -6,6 +6,7 @@
 #include "ienginevgui.h"
 #include "nb_button.h"
 #include "nb_header_footer.h"
+#include "controller_focus.h"
 #include "clientmode_asw.h"
 #include "gameui/swarm/basemodui.h"
 #include "inputsystem/iinputsystem.h"
@@ -32,6 +33,10 @@ TabbedGridDetails::TabbedGridDetails() : BaseClass( BaseModUI::CBaseModPanel::Ge
 
 	m_nOpenSlot = GET_ACTIVE_SPLITSCREEN_SLOT();
 	g_asw_iTabbedGridDetailsOpen[m_nOpenSlot]++;
+	m_bBackButtonMoved = false;
+	m_bAddToControllerFocus = true;
+	if ( m_nOpenSlot != 0 )
+		m_hFocusBefore = GetControllerFocus( m_nOpenSlot )->GetFocusPanel();
 
 	vgui::HScheme scheme = RD_LoadSwarmScheme();
 	SetScheme( scheme );
@@ -59,6 +64,24 @@ TabbedGridDetails::TabbedGridDetails() : BaseClass( BaseModUI::CBaseModPanel::Ge
 TabbedGridDetails::~TabbedGridDetails()
 {
 	g_asw_iTabbedGridDetailsOpen[m_nOpenSlot]--;
+
+	if ( m_nOpenSlot != 0 )
+	{
+		CControllerFocus *pController = GetControllerFocus( m_nOpenSlot );
+		vgui::Panel *pFocus = pController->GetFocusPanel();
+		// something else can have the focus, for example a question or the window that replaces this one
+		bool bRestore = !pFocus || pFocus->HasParent( GetVPanel() );
+		SetVisible( false );
+		if ( bRestore )
+		{
+			// back to the button that opened the window
+			vgui::Panel *pBefore = m_hFocusBefore.Get();
+			pController->SetFocusPanel( pBefore && CControllerFocus::IsPanelReallyVisible( pBefore ) ? pBefore : NULL );
+		}
+
+		// the button doesn't do this if it was created while the menu of the game was open
+		pController->RemoveFromFocusList( m_pBackButton );
+	}
 }
 
 void TabbedGridDetails::ApplySchemeSettings( vgui::IScheme *pScheme )
@@ -150,6 +173,52 @@ void TabbedGridDetails::PerformLayout()
 		m_pCombinedScrollBar->SetRangeWindow( MIN( m_pGridParent->GetTall(), totalHeight ) );
 		m_pCombinedScrollBar->SetRange( 0, totalHeight );
 	}
+}
+
+void TabbedGridDetails::OnThink()
+{
+	BaseClass::OnThink();
+
+	if ( m_nOpenSlot != 0 && IsPopup() && GetParent() )
+	{
+		// popups don't follow their parent to the guest's part of the screen
+		RD_SPLITSCREEN_PANEL_GUARD();
+		int x, y, parentX = 0, parentY = 0;
+		GetPos( x, y );
+		GetParent()->LocalToScreen( parentX, parentY );
+		if ( x != parentX || y != parentY )
+			SetPos( 0, 0 );
+	}
+
+	if ( !UsesControllerFocus() || !CanTakeControllerFocus() )
+		return;
+
+	RD_SPLITSCREEN_PANEL_GUARD();
+	CControllerFocus *pController = GetControllerFocus( m_nOpenSlot );
+	if ( m_bAddToControllerFocus )
+	{
+		m_bAddToControllerFocus = false;
+
+		// the button was added before the window had its place on the screen
+		if ( !m_bBackButtonMoved )
+			pController->RemoveFromFocusList( m_pBackButton );
+		m_bBackButtonMoved = true;
+		pController->AddToFocusList( m_pBackButton, false, true );
+
+		FOR_EACH_VEC( m_Tabs, i )
+		{
+			TGD_Grid *pGrid = m_Tabs[i]->m_pGrid;
+			for ( int j = 0; pGrid && j < pGrid->m_Entries.Count(); j++ )
+				pController->AddToFocusList( pGrid->m_Entries[j]->m_pFocusHolder, false, true );
+		}
+
+		if ( m_hOverridePanel )
+			pController->AddToFocusList( GetControllerFocusTarget(), false, true );
+	}
+
+	// for example after a question, if what was selected before it doesn't exist anymore
+	if ( !pController->GetFocusPanel() )
+		pController->SetFocusPanel( GetControllerFocusTarget() );
 }
 
 void TabbedGridDetails::OnMouseWheeled( int delta )
@@ -343,6 +412,15 @@ void TabbedGridDetails::ShowFullScreen()
 	SetVisible( true );
 	SetMouseInputEnabled( true );
 	SetKeyBoardInputEnabled( true );
+	// VGUI has one keyboard focus, which belongs to the first player. Only the window itself refuses it,
+	// the panels in it still have to accept the buttons that the controller focus of a guest sends them.
+	if ( m_nOpenSlot != 0 )
+		vgui::ipanel()->SetKeyBoardInputEnabled( GetVPanel(), false );
+}
+
+bool TabbedGridDetails::IsKeyBoardInputEnabled()
+{
+	return m_nOpenSlot != 0 || BaseClass::IsKeyBoardInputEnabled();
 }
 
 void TabbedGridDetails::UseMainMenuLayout( int iTopButtonIndex )
@@ -464,10 +542,45 @@ void TabbedGridDetails::SetOverridePanel( vgui::Panel *pPanel )
 
 	InvalidateLayout();
 
-	if ( pPanel )
+	if ( pPanel && UsesControllerFocus() )
+	{
+		m_bAddToControllerFocus = true;
+		vgui::Panel *pTarget = GetControllerFocusTarget();
+		if ( pTarget && CanTakeControllerFocus() )
+			GetControllerFocus( m_nOpenSlot )->SetFocusPanel( pTarget );
+	}
+	else if ( pPanel )
 	{
 		NavigateToChild( pPanel );
 	}
+}
+
+bool TabbedGridDetails::UsesControllerFocus()
+{
+	// the window gets its place in the guest's part of the screen after it has been created
+	return m_nOpenSlot != 0 && RD_GetPanelSplitScreenSlot( GetVPanel() ) == m_nOpenSlot;
+}
+
+bool TabbedGridDetails::CanTakeControllerFocus()
+{
+	CControllerFocus *pController = GetControllerFocus( m_nOpenSlot );
+	return pController->IsInGame() && pController->m_iModalScope == 0;
+}
+
+vgui::Panel *TabbedGridDetails::GetControllerFocusTarget()
+{
+	if ( vgui::Panel *pOverride = m_hOverridePanel.Get() )
+	{
+		for ( int i = 0; i < pOverride->GetChildCount(); i++ )
+		{
+			if ( CNB_Button *pButton = dynamic_cast< CNB_Button * >( pOverride->GetChild( i ) ) )
+				return pButton;
+		}
+		return NULL;
+	}
+
+	TGD_Grid *pGrid = m_hCurrentTab ? m_hCurrentTab->m_pGrid : NULL;
+	return pGrid && pGrid->m_hCurrentEntry ? pGrid->m_hCurrentEntry->m_pFocusHolder : NULL;
 }
 
 void TabbedGridDetails::UseCombinedGrid()
@@ -798,6 +911,7 @@ void TGD_Grid::PerformLayout()
 	int yOffset = m_pScrollBar ? -m_pScrollBar->GetValue() : m_pTitle->GetTall();
 
 	bool bAnyFocus = false;
+	m_pParent->m_pParent->m_bAddToControllerFocus = true;
 
 	FOR_EACH_VEC( m_Entries, i )
 	{
@@ -984,6 +1098,59 @@ public:
 
 		m_bMousePressed = false;
 		m_bNoScrollOnFocus = false;
+		m_bHadControllerFocus = false;
+		m_nSlot = assert_cast< TGD_Entry * >( pParent )->m_pParent->m_pParent->m_pParent->m_nOpenSlot;
+	}
+
+	~TGD_Entry_FocusHolder()
+	{
+		if ( m_nSlot != 0 )
+			GetControllerFocus()->RemoveFromFocusList( this );
+	}
+
+	void RequestFocus( int direction = 0 ) override
+	{
+		if ( m_nSlot == 0 )
+		{
+			BaseClass::RequestFocus( direction );
+			return;
+		}
+
+		TabbedGridDetails *pWindow = assert_cast< TGD_Entry * >( GetParent() )->m_pParent->m_pParent->m_pParent;
+		if ( pWindow->UsesControllerFocus() && pWindow->CanTakeControllerFocus() )
+			GetControllerFocus( m_nSlot )->SetFocusPanel( this );
+	}
+
+	bool HasFocus() override
+	{
+		if ( m_nSlot == 0 )
+			return BaseClass::HasFocus();
+		return GetControllerFocus( m_nSlot )->GetFocusPanel() == this;
+	}
+
+	void OnThink() override
+	{
+		BaseClass::OnThink();
+
+		// the controller focus doesn't tell panels when it moves
+		if ( m_nSlot == 0 || m_bHadControllerFocus == HasFocus() )
+			return;
+
+		RD_SPLITSCREEN_PANEL_GUARD();
+		m_bHadControllerFocus = !m_bHadControllerFocus;
+		if ( m_bHadControllerFocus )
+		{
+			TGD_Entry *pParent = assert_cast< TGD_Entry * >( GetParent() );
+			TGD_Grid *pGrid = pParent->m_pParent;
+			// switches the section too, if there are more of them in the window
+			if ( pGrid->m_hCurrentEntry != pParent || pGrid->m_pParent->m_pParent->m_hCurrentTab != pGrid->m_pParent )
+				pGrid->DisplayEntry( pParent );
+			OnSetFocus();
+		}
+		else
+		{
+			OnKillFocus();
+		}
 	}
 
 	void NavigateTo() override
@@ -1042,6 +1209,10 @@ public:
 
 	void OnCursorMoved( int x, int y ) override
 	{
+		// the mouse belongs to the first player
+		if ( m_nSlot != 0 )
+			return;
+
 		m_bNoScrollOnFocus = true;
 
 		if ( GetParent() )
@@ -1052,7 +1223,8 @@ public:
 
 	void OnMousePressed( vgui::MouseCode code ) override
 	{
-		if ( code == MOUSE_LEFT && HasFocus() )
+		// the controller focus of guests clicks here too, but they choose with the key that the button sends
+		if ( m_nSlot == 0 && code == MOUSE_LEFT && HasFocus() )
 		{
 			m_bMousePressed = true;
 			return;
@@ -1083,11 +1255,17 @@ public:
 			return;
 		}
 
+		// the controller focus has already moved for these
+		if ( m_nSlot != 0 && GetControllerFocus( m_nSlot )->IsDirection( code ) )
+			return;
+
 		BaseClass::OnKeyCodePressed( code );
 	}
 
 	bool m_bMousePressed;
 	bool m_bNoScrollOnFocus;
+	bool m_bHadControllerFocus;
+	int m_nSlot;
 };
 
 TGD_Entry::TGD_Entry( TGD_Grid *parent, const char *panelName )

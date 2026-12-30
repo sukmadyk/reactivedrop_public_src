@@ -60,6 +60,9 @@
 #include "vgui/briefingtooltip.h"
 #include "vgui/nb_main_panel.h"
 #include "vgui/nb_select_marine_panel.h"
+#include "vgui/nb_lobby_row.h"
+#include "vgui/tabbedgriddetails.h"
+#include "rd_collections.h"
 #include "vgui/forcereadypanel.h"
 #include "c_gameinstructor.h"
 #include "c_baselesson.h"
@@ -69,6 +72,7 @@
 #include <vgui/IInputInternal.h>
 #include <vgui/IVGui.h>
 #include "c_rumble.h"
+#include "c_asw_alien.h"
 #include "rumble_shared.h"
 #else
 #include "asw_inhabitable_npc.h"
@@ -322,7 +326,7 @@ static void RD_SplitScreenTest_PressFakePad( const char *szBind, bool bPressed )
 }
 
 // Controllers that join and leave. They only exist in the game, so nothing depends on what is connected to the computer.
-static const InputHandle_t s_hTestPads[] = { 1001, 1002, 1003 };
+static const InputHandle_t s_hTestPads[] = { 1001, 1002, 1003, 1004 };
 
 static CRD_Steam_Controller *AddTestPad( InputHandle_t hPad, int nSlot )
 {
@@ -372,7 +376,7 @@ CON_COMMAND_F( rd_ss_test_pad, "<controller> <player 1-4, 0 for nobody>: simulat
 		FOR_EACH_VEC( g_RD_Steam_Input.m_Controllers, i )
 		{
 			CRD_Steam_Controller *pPad = g_RD_Steam_Input.m_Controllers[i];
-			if ( pPad->m_bConnected && pPad->m_hController != s_hFakePad && pPad->m_hController > 1003 )
+			if ( pPad->m_bConnected && pPad->m_hController != s_hFakePad && pPad->m_hController > 1004 )
 			{
 				g_RD_Steam_Input.AssignController( pPad->m_hController, V_atoi( args[2] ) - 1 );
 				return;
@@ -2015,6 +2019,78 @@ static bool VerifyNoCommander( CFmtStr &strReason )
 }
 RD_SPLITSCREEN_CHECK( nocommander, ASW_GS_INGAME, NULL, 0.5f, &VerifyNoCommander );
 
+//-----------------------------------------------------------------------------
+// farenemies: the client gets the enemies near every local player, also when the players are in different parts of the map
+//-----------------------------------------------------------------------------
+static EHANDLE s_hFarDrones[MAX_SPLITSCREEN_PLAYERS];
+
+static bool IsInPVSOf( const Vector &vecFrom, const Vector &vecPosition )
+{
+	byte pvs[MAX_MAP_CLUSTERS / 8];
+	engine->GetPVSForCluster( engine->GetClusterForOrigin( vecFrom ), sizeof( pvs ), pvs );
+	return engine->CheckOriginInPVS( vecPosition, pvs, sizeof( pvs ) );
+}
+
+static void SetupFarEnemies()
+{
+	CASW_Marine *pFirst = GetTestMarine( 0 );
+	for ( int n = 1; n < MAX_SPLITSCREEN_PLAYERS; n++ )
+	{
+		s_hFarDrones[n] = NULL;
+		CASW_Marine *pMarine = GetTestMarine( n );
+		if ( !pFirst || !pMarine )
+			continue;
+
+		// each guest goes to a place that the first player can't see, away from the other guests
+		CBaseEntity *pSpot = NULL;
+		while ( ( pSpot = gEntList.FindEntityByClassname( pSpot, "asw_spawner" ) ) != NULL )
+		{
+			bool bUsable = !IsInPVSOf( pFirst->WorldSpaceCenter(), pSpot->GetAbsOrigin() + Vector( 0, 0, 40 ) );
+			for ( int i = 1; i < n && bUsable; i++ )
+				bUsable = !GetTestMarine( i ) || GetTestMarine( i )->GetAbsOrigin().DistTo( pSpot->GetAbsOrigin() ) > 600.0f;
+			if ( !bUsable )
+				continue;
+
+			// there has to be room for both of them
+			trace_t tr;
+			Vector vecStart = pSpot->GetAbsOrigin() + Vector( 0, 0, 10 );
+			UTIL_TraceHull( vecStart, vecStart + Vector( 70, 0, 0 ), Vector( -35, -35, 0 ), Vector( 35, 35, 75 ), MASK_NPCSOLID, NULL, COLLISION_GROUP_NONE, &tr );
+			if ( !tr.startsolid && tr.fraction == 1.0f )
+				break;
+		}
+		if ( !pSpot )
+			break;
+
+		Vector vecPosition = pSpot->GetAbsOrigin() + Vector( 0, 0, 10 );
+		pMarine->Teleport( &vecPosition, NULL, &vec3_origin );
+		CBaseEntity *pDrone = CreateEntityByName( "asw_drone" );
+		if ( !pDrone )
+			continue;
+		pDrone->SetAbsOrigin( vecPosition + Vector( 70, 0, 0 ) );
+		DispatchSpawn( pDrone );
+		pDrone->SetMoveType( MOVETYPE_NONE );
+		s_hFarDrones[n] = pDrone;
+	}
+}
+
+static bool VerifyFarEnemies( CFmtStr &strReason )
+{
+	int nReady = 0;
+	for ( int n = 1; n < MAX_SPLITSCREEN_PLAYERS; n++ )
+	{
+		CASW_Marine *pMarine = GetTestMarine( n );
+		if ( s_hFarDrones[n].Get() && s_hFarDrones[n]->IsAlive() && pMarine )
+		{
+			nReady++;
+			strReason.AppendFormat( "drone %d at %.0f units from player %d, ", s_hFarDrones[n]->entindex(), s_hFarDrones[n]->GetAbsOrigin().DistTo( pMarine->GetAbsOrigin() ), n + 1 );
+		}
+	}
+	strReason.AppendFormat( "%d of 3 drones", nReady );
+	Msg( "[SS] farenemies server: %s\n", strReason.Access() );
+	return nReady == 3;
+}
+RD_SPLITSCREEN_CHECK( farenemies, ASW_GS_INGAME, &SetupFarEnemies, 2.5f, &VerifyFarEnemies );
+
 static CASW_Button_Area *s_pHackedButton = NULL;
 
 static CASW_Button_Area *TeleportToButton( CASW_Marine *pMarine, CASW_Button_Area *pExcept = NULL )
@@ -3084,6 +3160,414 @@ static bool VerifyKeepSelection( CFmtStr &strReason )
 RD_SPLITSCREEN_CHECK( keepselection, ASW_GS_BRIEFING, &SetupKeepSelection, 3.5f, &VerifyKeepSelection );
 
 //-----------------------------------------------------------------------------
+// pickweapon: guests choose their weapons with their controllers while the first player has the same window open
+//-----------------------------------------------------------------------------
+static int s_iWeaponBefore[MAX_SPLITSCREEN_PLAYERS], s_iWeaponPicked[MAX_SPLITSCREEN_PLAYERS];
+static bool s_bWeaponWindow[MAX_SPLITSCREEN_PLAYERS], s_bWeaponWindowAgain[MAX_SPLITSCREEN_PLAYERS], s_bWeaponInfo[MAX_SPLITSCREEN_PLAYERS];
+
+static CNB_Main_Panel *GetBriefingPanel( int nSlot )
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( nSlot );
+	BriefingFrame *pFrame = dynamic_cast<BriefingFrame *>( GetClientModeASW()->m_hBriefingFrame.Get() );
+	return pFrame ? pFrame->m_pMainPanel : NULL;
+}
+
+static TabbedGridDetails *GetWeaponWindow( int nSlot )
+{
+	CNB_Main_Panel *pPanel = GetBriefingPanel( nSlot );
+	return pPanel ? dynamic_cast<TabbedGridDetails *>( pPanel->m_hSubScreen.Get() ) : NULL;
+}
+
+static CRD_Collection_Entry_Equipment *GetFocusedWeapon( int nSlot )
+{
+	vgui::Panel *pFocus = GetControllerFocus( nSlot )->GetFocusPanel();
+	return pFocus ? dynamic_cast<CRD_Collection_Entry_Equipment *>( pFocus->GetParent() ) : NULL;
+}
+
+CON_COMMAND_F( rd_ss_test_weapon, "<first, button, move, remember, info or again>", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	if ( !V_strcmp( args[1], "first" ) )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
+		if ( CNB_Main_Panel *pPanel = GetBriefingPanel( 0 ) )
+			pPanel->ChangeWeapon( 0, ASW_INVENTORY_SLOT_PRIMARY );
+		return;
+	}
+
+	for ( int n = 1; n < MAX_SPLITSCREEN_PLAYERS; n++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( n );
+		CNB_Main_Panel *pPanel = GetBriefingPanel( n );
+		if ( !pPanel )
+			continue;
+
+		CRD_Collection_Entry_Equipment *pEntry = GetFocusedWeapon( n );
+		if ( !V_strcmp( args[1], "button" ) )
+		{
+			if ( s_iWeaponBefore[n] == -1 )
+				s_iWeaponBefore[n] = Briefing( n )->GetMarineSelectedWeapon( 0, ASW_INVENTORY_SLOT_PRIMARY );
+			GetControllerFocus( n )->SetControllerMode( true );
+			GetControllerFocus( n )->SetFocusPanel( pPanel->m_pLobbyRow0->m_pWeaponButton0 );
+		}
+		else if ( !V_strcmp( args[1], "move" ) )
+		{
+			// to the previous weapon that this marine can use, the ones at the end are only for some marines
+			if ( pEntry && ( pEntry->m_iEquipIndex == s_iWeaponBefore[n] || pEntry->m_pLockedLabel->IsVisible() || pEntry->m_pCantEquipLabel->IsVisible() ) )
+				engine->ClientCmd_Unrestricted( CFmtStr( "cmd%d +rd_menu_left; cmd%d -rd_menu_left", n + 1, n + 1 ) );
+		}
+		else if ( !V_strcmp( args[1], "remember" ) )
+		{
+			s_bWeaponWindow[n] = GetWeaponWindow( n ) != NULL;
+			s_iWeaponPicked[n] = pEntry ? pEntry->m_iEquipIndex : -1;
+		}
+		else if ( !V_strcmp( args[1], "info" ) )
+		{
+			s_bWeaponInfo[n] = GetWeaponWindow( n ) != NULL && GetWeaponWindow( n )->m_hOverridePanel.Get();
+		}
+		else if ( !V_strcmp( args[1], "again" ) )
+		{
+			s_bWeaponWindowAgain[n] = GetWeaponWindow( n ) != NULL && !GetWeaponWindow( n )->m_hOverridePanel.Get() && pEntry;
+		}
+	}
+}
+
+static void ClickGuestPads( float flDelay, const char *szBind )
+{
+	for ( int n = 1; n < MAX_SPLITSCREEN_PLAYERS; n++ )
+		ClickTestPad( flDelay, 1001 + n, szBind );
+}
+
+static void SetupPickWeapon()
+{
+	for ( int n = 0; n < MAX_SPLITSCREEN_PLAYERS; n++ )
+	{
+		AddTestPad( 1001 + n, n );
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( n );
+		Briefing( n )->SelectMarine( 0, n, -1 );
+		s_iWeaponBefore[n] = s_iWeaponPicked[n] = -1;
+		s_bWeaponWindow[n] = s_bWeaponWindowAgain[n] = s_bWeaponInfo[n] = false;
+	}
+	RD_SplitScreenTest_QueueCommand( 1.5f, "rd_ss_test_weapon first" );
+	RD_SplitScreenTest_QueueCommand( 2.0f, "rd_ss_test_weapon button" );
+	ClickGuestPads( 2.2f, "+rd_menu_confirm" );
+	for ( int i = 0; i < 20; i++ )
+		RD_SplitScreenTest_QueueCommand( 3.0f + i * 0.1f, "rd_ss_test_weapon move" );
+	RD_SplitScreenTest_QueueCommand( 5.2f, "rd_ss_test_weapon remember" );
+	RD_SplitScreenTest_QueueCommand( 5.3f, "jpeg ss_pickweapon_window" );
+	ClickGuestPads( 5.6f, "+rd_menu_confirm" );
+
+	// the second time they look at the details of the weapon and go back without choosing
+	RD_SplitScreenTest_QueueCommand( 6.8f, "rd_ss_test_weapon button" );
+	ClickGuestPads( 7.0f, "+rd_menu_confirm" );
+	ClickGuestPads( 7.8f, "+rd_menu_special_1" );
+	RD_SplitScreenTest_QueueCommand( 8.4f, "rd_ss_test_weapon info" );
+	RD_SplitScreenTest_QueueCommand( 8.5f, "jpeg ss_pickweapon_info" );
+	ClickGuestPads( 8.8f, "+rd_menu_back" );
+	RD_SplitScreenTest_QueueCommand( 9.4f, "rd_ss_test_weapon again" );
+	ClickGuestPads( 9.6f, "+rd_menu_back" );
+}
+
+static bool VerifyPickWeapon( CFmtStr &strReason )
+{
+	TabbedGridDetails *pFirst = GetWeaponWindow( 0 );
+	vgui::VPANEL hKeys = vgui::input()->GetFocus();
+	bool bKeys = pFirst && hKeys && vgui::ipanel()->HasParent( hKeys, pFirst->GetVPanel() );
+	strReason.sprintf( "player 1 has a window %d with the keyboard %d", pFirst ? 1 : 0, bKeys ? 1 : 0 );
+	bool bPass = bKeys;
+	for ( int n = 1; n < MAX_SPLITSCREEN_PLAYERS; n++ )
+	{
+		int iNow = Briefing( n )->GetMarineSelectedWeapon( 0, ASW_INVENTORY_SLOT_PRIMARY );
+		bool bClosed = !GetWeaponWindow( n );
+		CNB_Main_Panel *pBriefing = GetBriefingPanel( n );
+		bool bButton = pBriefing && GetControllerFocus( n )->GetFocusPanel() == pBriefing->m_pLobbyRow0->m_pWeaponButton0;
+		strReason.AppendFormat( "; %d: window %d, %d picked %d has %d, info %d back %d closed %d button %d", n + 1, s_bWeaponWindow[n] ? 1 : 0,
+			s_iWeaponBefore[n], s_iWeaponPicked[n], iNow, s_bWeaponInfo[n] ? 1 : 0, s_bWeaponWindowAgain[n] ? 1 : 0, bClosed ? 1 : 0, bButton ? 1 : 0 );
+		bPass &= s_bWeaponInfo[n] && bButton && s_bWeaponWindow[n] && s_iWeaponPicked[n] != -1 && s_iWeaponPicked[n] != s_iWeaponBefore[n] && s_iWeaponPicked[n] == iNow && s_bWeaponWindowAgain[n] && bClosed;
+		if ( CNB_Main_Panel *pPanel = GetBriefingPanel( n ) )
+		{
+			if ( pPanel->m_hSubScreen.Get() )
+				pPanel->m_hSubScreen->MarkForDeletion();
+		}
+	}
+	if ( pFirst )
+		pFirst->MarkForDeletion();
+	return bPass;
+}
+RD_SPLITSCREEN_CHECK( pickweapon, ASW_GS_BRIEFING, &SetupPickWeapon, 10.4f, &VerifyPickWeapon );
+
+//-----------------------------------------------------------------------------
+// The next checks are about the windows with weapons and missions when something else happens at the same time.
+//-----------------------------------------------------------------------------
+struct WindowState_t
+{
+	bool bWindow, bInList, bFocusInside, bFocusOnQuestion, bFocusOnButton;
+	int nModal, nMark, nPlayers;
+	vgui::Panel *pFocus;	// only for comparing
+};
+static WindowState_t s_WindowStates[10];
+
+static WindowState_t GetWindowState()
+{
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 1 );
+	WindowState_t state;
+	V_memset( &state, 0, sizeof( state ) );
+
+	CControllerFocus *pController = GetControllerFocus( 1 );
+	TabbedGridDetails *pWindow = GetWeaponWindow( 1 );
+	CNB_Main_Panel *pPanel = GetBriefingPanel( 1 );
+	C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( 1 );
+	state.pFocus = pController->GetFocusPanel();
+	state.bWindow = pWindow != NULL;
+	state.bFocusInside = pWindow && state.pFocus && state.pFocus->HasParent( pWindow->GetVPanel() );
+	state.bFocusOnQuestion = state.pFocus && !V_strcmp( state.pFocus->GetName(), "Stay" );
+	state.bFocusOnButton = pPanel && state.pFocus && state.pFocus == pPanel->m_pLobbyRow0->m_pWeaponButton0;
+	FOR_EACH_VEC( pController->m_FocusAreas, i )
+	{
+		if ( pWindow && pController->m_FocusAreas[i].hPanel.Get() == pWindow->m_pBackButton && pController->m_FocusAreas[i].bModal )
+			state.bInList = true;
+	}
+	state.nModal = pController->m_iModal;
+	state.nMark = pPlayer ? pPlayer->m_nChangingSlot.Get() : -1;
+	state.nPlayers = CountLocalPlayers();
+	return state;
+}
+
+static void DescribeWindowStates( CFmtStr &strReason, int nStates )
+{
+	strReason.sprintf( "window/in list/focus inside/on question/on button/modal/mark/players:" );
+	for ( int i = 0; i < nStates; i++ )
+	{
+		const WindowState_t &state = s_WindowStates[i];
+		strReason.AppendFormat( " %d%d%d%d%d/%d/%d/%d", state.bWindow ? 1 : 0, state.bInList ? 1 : 0, state.bFocusInside ? 1 : 0,
+			state.bFocusOnQuestion ? 1 : 0, state.bFocusOnButton ? 1 : 0, state.nModal, state.nMark, state.nPlayers );
+	}
+}
+
+// the second player looks at another weapon than the one under the mouse of the first player
+static void MoveMouseOverWeapon()
+{
+	TabbedGridDetails *pWindow = GetWeaponWindow( 1 );
+	TGD_Grid *pGrid = pWindow && pWindow->m_hCurrentTab ? pWindow->m_hCurrentTab->m_pGrid : NULL;
+	if ( !pGrid || pGrid->m_Entries.Count() < 2 )
+		return;
+
+	TGD_Entry *pEntry = pGrid->m_Entries[pGrid->m_Entries[0]->m_pFocusHolder->HasFocus() ? 1 : 0];
+	int x = pEntry->GetWide() / 2, y = pEntry->GetTall() / 2;
+	pEntry->LocalToScreen( x, y );
+	extern vgui::IInputInternal *g_InputInternal;
+	g_InputInternal->InternalCursorMoved( x, y );
+}
+
+CON_COMMAND_F( rd_ss_test_window, "<open [player], close, remember n, layout, mouse or section>", FCVAR_CHEAT | FCVAR_HIDDEN )
+{
+	int nSlot = !V_strcmp( args[1], "open" ) && args.ArgC() > 2 ? clamp( atoi( args[2] ) - 1, 0, MAX_SPLITSCREEN_PLAYERS - 1 ) : 1;
+	ACTIVE_SPLITSCREEN_PLAYER_GUARD( nSlot );
+	CNB_Main_Panel *pPanel = GetBriefingPanel( nSlot );
+	TabbedGridDetails *pWindow = GetWeaponWindow( nSlot );
+	if ( !V_strcmp( args[1], "open" ) && pPanel )
+	{
+		if ( nSlot != 0 )
+		{
+			GetControllerFocus( nSlot )->SetControllerMode( true );
+			GetControllerFocus( nSlot )->SetFocusPanel( pPanel->m_pLobbyRow0->m_pWeaponButton0 );
+		}
+		pPanel->ChangeWeapon( 0, ASW_INVENTORY_SLOT_PRIMARY );
+	}
+	else if ( !V_strcmp( args[1], "close" ) && pWindow )
+	{
+		pWindow->MarkForDeletion();
+	}
+	else if ( !V_strcmp( args[1], "remember" ) )
+	{
+		s_WindowStates[clamp( atoi( args[2] ), 0, NELEMS( s_WindowStates ) - 1 )] = GetWindowState();
+	}
+	else if ( !V_strcmp( args[1], "layout" ) && pWindow && pWindow->m_hCurrentTab )
+	{
+		pWindow->m_hCurrentTab->m_pGrid->InvalidateLayout();
+	}
+	else if ( !V_strcmp( args[1], "mouse" ) )
+	{
+		MoveMouseOverWeapon();
+	}
+	else if ( !V_strcmp( args[1], "section" ) )
+	{
+		TabbedGridDetails *pMissions = dynamic_cast<TabbedGridDetails *>( BaseModUI::CBaseModPanel::GetSingleton().GetWindow( BaseModUI::WT_MISSIONCHOOSER ) );
+		for ( int i = 0; pMissions && i < pMissions->m_Tabs.Count(); i++ )
+		{
+			TGD_Grid *pGrid = pMissions->m_Tabs[i]->m_pGrid;
+			if ( pMissions->m_Tabs[i] == pMissions->m_hCurrentTab.Get() || !pGrid || !pGrid->m_Entries.Count() )
+				continue;
+			GetControllerFocus( 1 )->SetFocusPanel( pGrid->m_Entries[0]->m_pFocusHolder );
+			break;
+		}
+	}
+}
+
+static void SetupWindowCheck()
+{
+	V_memset( s_WindowStates, 0, sizeof( s_WindowStates ) );
+	AddTestPad( 1002, 1 );
+	// the ones that these players would get for a mission, so that later checks don't start it with more marines
+	static const int s_iProfiles[] = { 3, 1 };
+	for ( int n = 0; n < NELEMS( s_iProfiles ); n++ )
+	{
+		ACTIVE_SPLITSCREEN_PLAYER_GUARD( n );
+		Briefing( n )->SelectMarine( 0, s_iProfiles[n], -1 );
+	}
+}
+
+//-----------------------------------------------------------------------------
+// pickmark: closing the window of a guest ends their mark, not the one of the first player, whose mouse doesn't choose for guests
+//-----------------------------------------------------------------------------
+static void SetupPickMark()
+{
+	SetupWindowCheck();
+	RD_SplitScreenTest_QueueCommand( 1.5f, "rd_ss_test_window open 1" );
+	RD_SplitScreenTest_QueueCommand( 1.6f, "rd_ss_test_window open 2" );
+	RD_SplitScreenTest_QueueCommand( 2.6f, "rd_ss_test_window remember 0" );
+	for ( int i = 0; i < 10; i++ )
+		RD_SplitScreenTest_QueueCommand( 2.7f + i * 0.05f, "rd_ss_test_window mouse" );
+	RD_SplitScreenTest_QueueCommand( 3.3f, "rd_ss_test_window remember 1" );
+	RD_SplitScreenTest_QueueCommand( 3.4f, "rd_ss_test_window close" );
+}
+
+static bool VerifyPickMark( CFmtStr &strReason )
+{
+	s_WindowStates[2] = GetWindowState();
+	C_ASW_Player *pFirst = C_ASW_Player::GetLocalASWPlayer( 0 );
+	int nFirstMark = pFirst ? pFirst->m_nChangingSlot.Get() : -1;
+	bool bSameFocus = s_WindowStates[0].bFocusInside && s_WindowStates[0].pFocus == s_WindowStates[1].pFocus;
+	DescribeWindowStates( strReason, 3 );
+	strReason.AppendFormat( "; mark of player 1 %d, same weapon with the mouse over another %d", nFirstMark, bSameFocus ? 1 : 0 );
+	if ( TabbedGridDetails *pWindow = GetWeaponWindow( 0 ) )
+		pWindow->MarkForDeletion();
+	return bSameFocus && s_WindowStates[0].nMark == 2 && s_WindowStates[2].nMark == 0 && nFirstMark == 2;
+}
+RD_SPLITSCREEN_CHECK( pickmark, ASW_GS_BRIEFING, &SetupPickMark, 4.6f, &VerifyPickMark );
+
+//-----------------------------------------------------------------------------
+// pickmenu: a window that opens while the menu of the game is open works after the menu closes, and leaves nothing behind
+//-----------------------------------------------------------------------------
+static void SetupPickMenu()
+{
+	SetupWindowCheck();
+	s_WindowStates[5] = GetWindowState();
+
+	// the window gets its layout while the menu is open
+	RD_SplitScreenTest_QueueCommand( 1.0f, "cmd1 gameui_activate" );
+	RD_SplitScreenTest_QueueCommand( 2.0f, "rd_ss_test_window open 2" );
+	RD_SplitScreenTest_QueueCommand( 3.5f, "gameui_hide;unpause" );
+	RD_SplitScreenTest_QueueCommand( 4.5f, "rd_ss_test_window remember 0" );
+	ClickTestPad( 4.6f, 1002, "+rd_menu_left" );
+	RD_SplitScreenTest_QueueCommand( 5.2f, "rd_ss_test_window remember 1" );
+	RD_SplitScreenTest_QueueCommand( 5.3f, "rd_ss_test_window close" );
+	RD_SplitScreenTest_QueueCommand( 6.3f, "rd_ss_test_window remember 2" );
+
+	// the menu closes before the window gets its layout
+	RD_SplitScreenTest_QueueCommand( 6.5f, "cmd1 gameui_activate" );
+	RD_SplitScreenTest_QueueCommand( 7.5f, "rd_ss_test_window open 2;gameui_hide;unpause" );
+	RD_SplitScreenTest_QueueCommand( 8.5f, "rd_ss_test_window remember 3" );
+	RD_SplitScreenTest_QueueCommand( 8.6f, "rd_ss_test_window close" );
+}
+
+static bool VerifyPickMenu( CFmtStr &strReason )
+{
+	s_WindowStates[4] = GetWindowState();
+	DescribeWindowStates( strReason, 6 );
+	bool bPass = s_WindowStates[0].pFocus != s_WindowStates[1].pFocus;
+	for ( int i = 0; i < 5; i++ )
+	{
+		const WindowState_t &state = s_WindowStates[i];
+		if ( i == 2 || i == 4 )
+			bPass &= !state.bWindow && state.nModal == s_WindowStates[5].nModal;
+		else
+			bPass &= state.bWindow && state.bInList && state.bFocusInside;
+	}
+	return bPass;
+}
+RD_SPLITSCREEN_CHECK( pickmenu, ASW_GS_BRIEFING, &SetupPickMenu, 9.8f, &VerifyPickMenu );
+
+//-----------------------------------------------------------------------------
+// picksection: the window with missions of a guest is in their part of the screen and shows only the section with the selected mission
+//-----------------------------------------------------------------------------
+static void SetupPickSection()
+{
+	AddTestPad( 1002, 1 );
+	GetControllerFocus( 1 )->SetControllerMode( true );
+	RD_SplitScreenTest_QueueCommand( 0.2f, "cmd2 asw_mission_chooser callvote" );
+	RD_SplitScreenTest_QueueCommand( 2.0f, "rd_ss_test_window section" );
+	RD_SplitScreenTest_QueueCommand( 3.0f, "jpeg ss_picksection_window" );
+}
+
+static bool VerifyPickSection( CFmtStr &strReason )
+{
+	TabbedGridDetails *pMissions = dynamic_cast<TabbedGridDetails *>( BaseModUI::CBaseModPanel::GetSingleton().GetWindow( BaseModUI::WT_MISSIONCHOOSER ) );
+	int nSelected = -1, nCurrent = -1, nDetails = 0;
+	vgui::Panel *pFocus = GetControllerFocus( 1 )->GetFocusPanel();
+	for ( int i = 0; pMissions && i < pMissions->m_Tabs.Count(); i++ )
+	{
+		TGD_Tab *pTab = pMissions->m_Tabs[i];
+		if ( pFocus && pTab->m_pGrid && pFocus->HasParent( pTab->m_pGrid->GetVPanel() ) )
+			nSelected = i;
+		if ( pTab == pMissions->m_hCurrentTab.Get() )
+			nCurrent = i;
+		if ( pTab->m_pDetails && pTab->m_pDetails->IsVisible() )
+			nDetails++;
+	}
+	int x = -1, y = -1, nBriefingX = -2, nBriefingY = -2;
+	CNB_Main_Panel *pBriefing = GetBriefingPanel( 1 );
+	if ( pMissions && pBriefing )
+	{
+		vgui::ipanel()->GetAbsPos( pMissions->GetVPanel(), x, y );
+		vgui::ipanel()->GetAbsPos( pBriefing->GetVPanel(), nBriefingX, nBriefingY );
+	}
+
+	strReason.sprintf( "window of player %d, at %d %d, briefing at %d %d, selected section %d, current section %d, visible details %d",
+		pMissions ? pMissions->m_nOpenSlot + 1 : 0, x, y, nBriefingX, nBriefingY, nSelected, nCurrent, nDetails );
+	engine->ClientCmd_Unrestricted( "cmd2 asw_mission_chooser exit" );
+	return pMissions && pMissions->m_nOpenSlot == 1 && x == nBriefingX && y == nBriefingY && nSelected > 0 && nSelected == nCurrent && nDetails == 1;
+}
+RD_SPLITSCREEN_CHECK( picksection, ASW_GS_BRIEFING, &SetupPickSection, 3.5f, &VerifyPickSection );
+
+//-----------------------------------------------------------------------------
+// pickreopen: the window of a guest opens again when others leave, and doesn't take the controller from the question about leaving
+//-----------------------------------------------------------------------------
+static void SetupPickReopen()
+{
+	SetupWindowCheck();
+	RD_SplitScreenTest_QueueCommand( 1.5f, "rd_ss_test_window open 2" );
+	RD_SplitScreenTest_QueueCommand( 2.5f, "rd_ss_test_leave 4" );
+	RD_SplitScreenTest_QueueCommand( 5.5f, "rd_ss_test_window remember 0" );
+	ClickTestPad( 5.6f, 1002, "+rd_menu_back" );
+	RD_SplitScreenTest_QueueCommand( 6.6f, "rd_ss_test_window remember 1" );
+
+	RD_SplitScreenTest_QueueCommand( 6.7f, "rd_ss_test_window open 2" );
+	ClickTestPad( 7.7f, 1002, "gameui_activate" );
+	RD_SplitScreenTest_QueueCommand( 8.5f, "rd_ss_test_window remember 2" );
+	RD_SplitScreenTest_QueueCommand( 8.6f, "rd_ss_test_window layout" );
+	RD_SplitScreenTest_QueueCommand( 9.1f, "rd_ss_test_window remember 3" );
+	RD_SplitScreenTest_QueueCommand( 9.2f, "rd_ss_test_leave 3" );
+	RD_SplitScreenTest_QueueCommand( 12.2f, "rd_ss_test_window remember 4" );
+	RD_SplitScreenTest_QueueCommand( 12.3f, "jpeg ss_pickreopen_question" );
+	ClickTestPad( 12.6f, 1002, "+rd_menu_confirm" );
+	RD_SplitScreenTest_QueueCommand( 13.6f, "rd_ss_test_window remember 5" );
+	ClickTestPad( 13.7f, 1002, "+rd_menu_back" );
+}
+
+static bool VerifyPickReopen( CFmtStr &strReason )
+{
+	s_WindowStates[6] = GetWindowState();
+	DescribeWindowStates( strReason, 7 );
+	const WindowState_t *s = s_WindowStates;
+	bool bFirst = s[0].bWindow && s[0].bInList && s[0].bFocusInside && s[0].nMark == 2 && s[0].nPlayers == 3 && !s[1].bWindow && s[1].bFocusOnButton && s[1].nMark == 0;
+	bool bQuestion = s[2].bFocusOnQuestion && s[3].bFocusOnQuestion && s[4].bFocusOnQuestion && s[4].bWindow;
+	bool bSecond = s[5].bWindow && s[5].bInList && s[5].bFocusInside && s[5].nPlayers == 2 && !s[6].bWindow && s[6].bFocusOnButton;
+	strReason.AppendFormat( "; after leaving %d, question %d, after the question %d", bFirst ? 1 : 0, bQuestion ? 1 : 0, bSecond ? 1 : 0 );
+	return bFirst && bQuestion && bSecond;
+}
+RD_SPLITSCREEN_CHECK( pickreopen, ASW_GS_BRIEFING, &SetupPickReopen, 14.8f, &VerifyPickReopen );
+
+//-----------------------------------------------------------------------------
 // leavewindows: a guest who left has no windows, and a new one gets them again
 //-----------------------------------------------------------------------------
 static bool VerifyLeaveWindows( CFmtStr &strReason )
@@ -3101,13 +3585,6 @@ RD_SPLITSCREEN_CHECK( leavewindows, ASW_GS_BRIEFING, &SetupLeave, 3.0f, &VerifyL
 //-----------------------------------------------------------------------------
 static int s_nPromotionScopes[2];
 static bool s_bPromotionButtons[2];
-
-static CNB_Main_Panel *GetBriefingPanel( int nSlot )
-{
-	ACTIVE_SPLITSCREEN_PLAYER_GUARD( nSlot );
-	BriefingFrame *pFrame = dynamic_cast<BriefingFrame *>( GetClientModeASW()->m_hBriefingFrame.Get() );
-	return pFrame ? pFrame->m_pMainPanel : NULL;
-}
 
 CON_COMMAND_F( rd_ss_test_promotion, "<open or close>: the promotion window of the second player", FCVAR_CHEAT | FCVAR_HIDDEN )
 {
@@ -4408,4 +4885,28 @@ static bool VerifyMultiplayer( CFmtStr &strReason )
 }
 RD_SPLITSCREEN_CHECK( multiplayer, ASW_GS_BRIEFING, &SetupMultiplayer, 6.0f, &VerifyMultiplayer );
 #endif
+#endif
+
+#if defined( RD_SPLITSCREEN_ENABLED ) && defined( CLIENT_DLL )
+static bool VerifyFarEnemies( CFmtStr &strReason )
+{
+	bool bAll = true;
+	for ( int n = 1; n < MAX_SPLITSCREEN_PLAYERS; n++ )
+	{
+		C_ASW_Player *pPlayer = C_ASW_Player::GetLocalASWPlayer( n );
+		C_ASW_Inhabitable_NPC *pNPC = pPlayer ? pPlayer->GetNPC() : NULL;
+		int nNear = 0;
+		for ( int i = 0; pNPC && i <= ClientEntityList().GetHighestEntityIndex(); i++ )
+		{
+			C_ASW_Alien *pAlien = dynamic_cast<C_ASW_Alien *>( C_BaseEntity::Instance( i ) );
+			if ( pAlien && !pAlien->IsDormant() && pAlien->GetAbsOrigin().DistTo( pNPC->GetAbsOrigin() ) < 250.0f )
+				nNear++;
+		}
+		strReason.AppendFormat( "%splayer %d has %d enemies nearby", n > 1 ? ", " : "", n + 1, nNear );
+		bAll = bAll && nNear > 0;
+	}
+	Msg( "[SS] farenemies client: %s\n", strReason.Access() );
+	return bAll;
+}
+RD_SPLITSCREEN_CHECK( farenemies, ASW_GS_INGAME, NULL, 2.3f, &VerifyFarEnemies );
 #endif

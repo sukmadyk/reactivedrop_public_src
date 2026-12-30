@@ -102,6 +102,7 @@ public:
 
 	void SetBriefing( IBriefing *pBriefing, int nLobbySlot );
 
+	int m_nOpenSlot;	// of the player who is choosing
 	CASW_Marine_Profile *m_pProfile;
 	int m_nSkillValue[ASW_NUM_MARINE_SKILLS];
 	int m_nInventorySlot;

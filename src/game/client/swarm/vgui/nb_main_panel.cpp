@@ -483,6 +483,14 @@ void CNB_Main_Panel::ChangeWeapon( int nLobbySlot, int nInventorySlot )
 	pWeaponPanel->ShowFullScreen();
 	pWeaponPanel->SetParent( this );
 
+	// if the briefing was created again, what the guest used before is in the old one
+	vgui::Panel *pBefore = pWeaponPanel->m_hFocusBefore.Get();
+	if ( pWeaponPanel->m_nOpenSlot != 0 && !( pBefore && pBefore->HasParent( GetVPanel() ) ) && nLobbySlot == m_pLobbyRow0->m_nLobbySlot )
+	{
+		pWeaponPanel->m_hFocusBefore = nInventorySlot == ASW_INVENTORY_SLOT_PRIMARY ? m_pLobbyRow0->m_pWeaponButton0 :
+			nInventorySlot == ASW_INVENTORY_SLOT_SECONDARY ? m_pLobbyRow0->m_pWeaponButton1 : m_pLobbyRow0->m_pWeaponButton2;
+	}
+
 	m_hSubScreen = pWeaponPanel;
 	m_hSelection = pWeaponPanel;
 	m_nSelectionLobbySlot = nLobbySlot;
